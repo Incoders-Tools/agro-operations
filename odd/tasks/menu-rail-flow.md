@@ -32,7 +32,7 @@ Owner round of 2026-11-30. UI only (web/app/backoffice).
 
 ## Tasks
 - T1 (S1-S6) worker: navigation model + rail + icons, login width, landing, OT focus flow, scroll spy, tests. | done
-- T2: browser verification at 1440x900 and 390 px, push.
+- T2: browser verification at 1440x900 and 390 px, push. | done
 
 ## Log
 - L1 (owner, 2026-11-30, verbatim): "Algunos ajustes: 1. El menu lateral debe poder colapsarse para que el usuario gane
@@ -52,3 +52,11 @@ Owner round of 2026-11-30. UI only (web/app/backoffice).
   icon and icon groups separated by dividers.
 - L3 (decision): "saltar" happens when a field is completed, not on each keystroke, so typing a variety, a dose or an
   area is never interrupted; Enter completes a typed field.
+- L4 (T2 evidence, browser on real data, nothing saved): login footer on one line at 1440 px (20 px); landing is
+  Órdenes de trabajo; all groups closed with 0 open; Catálogos open leaves 0 px overflow; pinned items OT, Clientes,
+  Insumos, Contratistas, Comparación de presupuestos; rail 64 px with 5 pinned icons, Catálogos flyout lists its 6
+  sections, Escape closes it and returns focus to the icon, choosing "Labores" navigates; OT sheet focus moves client ->
+  labor (firm preselected) -> stage -> contractor -> campaign, typing keeps focus, Enter in Variedad moves on and does
+  not submit; TOC follows reading (0 px: first section, 1,500 px: Campañas, 5,000 px: Labores y etapas) with its H2
+  marked and the active entry visible inside the TOC; 390 px without overflow and without the rail toggle; no page
+  errors. The dev server had stopped and was restarted with the BAT (web 3200, API 5081).
