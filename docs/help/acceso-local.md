@@ -3,7 +3,7 @@ screen: acceso-local
 title: Acceso local y administración
 summary: Inicio del sistema local, ingreso con el administrador temporal, credenciales, importación y respaldos (para el sysadmin).
 video:
-reviewed: 2026-11-25
+reviewed: 2026-11-30
 related: [procedencia, personal]
 ---
 
@@ -49,8 +49,23 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
 
 1. Si no conoces la contraseña, abre PowerShell **como el mismo usuario de Windows** y ejecuta en forma interactiva
    `tools/show-backoffice-login.ps1`. Muestra el usuario y la contraseña en pantalla.
-2. Escribe la contraseña en **Contraseña local** y pulsa **Ingresar al backoffice**.
-3. Para salir, pulsa **Cerrar sesión** en el menú lateral.
+2. Escribe la contraseña en **Contraseña local** y pulsa **Ingresar al backoffice**. El backoffice se abre en
+   **Órdenes de trabajo**.
+3. Para salir, abre el menú de tu usuario (arriba a la derecha) y pulsa **Cerrar sesión**. Al volver a ingresar, se
+   abre otra vez en Órdenes de trabajo.
+
+**Moverse por el menú lateral**
+
+1. Arriba del menú están las secciones de uso diario: **Órdenes de trabajo**, **Clientes**, **Insumos**,
+   **Contratistas** y **Comparación de presupuestos**. Debajo, los grupos **Catálogos**, **Planificación**,
+   **Auditoría**, **Administración** y **Documentación**.
+2. Pulsa el nombre de un grupo para abrirlo o cerrarlo. Al abrir uno se cierran los demás; puedes cerrar todos, también
+   el que contiene la sección abierta.
+3. Para ganar espacio, pulsa **Contraer menú** (el botón junto a la marca): el menú queda como una columna de íconos.
+   Al pasar el puntero sobre un ícono se ve su nombre. Un ícono de grupo abre la lista de sus secciones; Escape o un
+   clic afuera la cierran. **Expandir menú** lo vuelve a mostrar completo.
+4. El navegador recuerda si el menú está contraído y qué grupo dejaste abierto. En pantallas angostas el menú es una
+   franja horizontal con todas las secciones.
 
 **Hacer un respaldo antes de un cambio de esquema**
 

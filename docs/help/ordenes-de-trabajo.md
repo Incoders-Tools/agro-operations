@@ -3,7 +3,7 @@ screen: ordenes-de-trabajo
 title: Órdenes de trabajo
 summary: Alta, búsqueda, edición, cierre e impresión de las órdenes de trabajo (OT), numeradas por firma comercial.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-11-30
 related: [impresion-ot, clientes, lotes, labores, etapas, contratistas, insumos, personal, campanas, cultivos]
 ---
 
@@ -73,7 +73,19 @@ acepta se reemplazan por `-`.
    línea y **Quitar** para borrarla. Una línea sin insumo ni dosis no se guarda.
 8. Completa **Observaciones** y elige el **Ingeniero responsable**. Si no hay ingenieros activos, el formulario lo
    avisa y ofrece **Ir a Personal** para cargarlos.
-9. Pulsa **Emitir orden**. Se abre el detalle con el número asignado.
+9. Pulsa **Emitir orden** (o Ctrl+Enter). Se abre el detalle con el número asignado.
+
+**Cargar la OT con el teclado**
+
+1. Al completar un campo, el cursor salta solo al siguiente campo vacío de la hoja, en orden de lectura: al elegir una
+   opción de una lista, al elegir una fecha en el calendario y al pulsar Enter en un campo de texto o número.
+2. Mientras escribes, el cursor no se mueve: la variedad, una dosis o las ha se escriben enteras y Enter las da por
+   completas.
+3. Si todavía no marcaste lotes, el siguiente paso es **Filtrar campos y lotes**; Enter en ese filtro lleva al primer
+   lote de la lista. Los lotes se marcan con la barra espaciadora y Tab pasa de uno a otro.
+4. Al elegir el insumo de una línea, el cursor va a su **Dosis por ha**.
+5. Cuando no queda nada vacío, el cursor va a **Emitir orden** (o **Guardar cambios**). Enter ya no emite la orden
+   desde un campo: para emitirla pulsa el botón o Ctrl+Enter.
 
 **Buscar una OT**
 

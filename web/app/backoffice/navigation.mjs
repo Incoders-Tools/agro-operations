@@ -1,30 +1,69 @@
-// Collapsible sidebar groups as an accordion (S6): one group is open at a time, so the full menu always fits without
-// a scrollbar. State is { open: groupKey } when the user opened a group, or {} to follow the active section's group.
+// Sidebar navigation (S1 menu round): the pinned primary sections, then collapsible groups. To add a section, add its
+// key here and a case in workspace.jsx renderSection. The pinned set follows business use until usage is measured.
+// Collapsible groups behave as an accordion (S2): at most one group is open, so the full menu fits without a
+// scrollbar. State is {} to follow the active section's group, { open: groupKey } for the group the user opened, or
+// { open: null } when the user closed every group.
+
+import { businessDocs } from './business/document.mjs';
+import { entities } from './schema.mjs';
+
+const entity = key => ({ key, title: entities[key].title });
+
+/** The section shown right after logging in (and after logging out and in again). */
+export const landingSection = 'work-orders';
+
+export const navigationPinned = [
+  { key: 'work-orders', title: 'Órdenes de trabajo' }, entity('clients'), entity('inputs'), entity('contractors'),
+  { key: 'quote-comparisons', title: 'Comparación de presupuestos' },
+];
+
+// Planning and audit titles repeat generic.jsx genericGroups, which a node test cannot import.
+export const navigationGroups = [
+  { key: 'catalogs', title: 'Catálogos', items: [...['providers', 'labor-types', 'stages', 'crops', 'campaigns'].map(entity), { key: 'seed-analyses', title: 'Análisis de semillas' }] },
+  { key: 'planning', title: 'Planificación', items: [
+    { key: 'plot-campaign-areas', title: 'Superficie por campaña' }, { key: 'recipes', title: 'Recetas' }, { key: 'recipe-lines', title: 'Líneas de receta' }] },
+  { key: 'audit', title: 'Auditoría', items: [{ key: 'import-records', title: 'Procedencia' }] },
+  { key: 'administration', title: 'Administración', items: [{ key: 'staff', title: 'Personal' }] },
+  // The business reference documents, rendered from docs/business.
+  { key: 'documentation', title: 'Documentación', items: Object.entries(businessDocs).map(([key, title]) => ({ key, title })) },
+];
+
+/** The group holding a section; undefined for a pinned section or one outside the menu. */
+export const groupOf = section => navigationGroups.find(group => group.items.some(item => item.key === section))?.key;
+
+/** The menu title of a section, '' when it is not in the menu. */
+export const sectionTitle = section => [...navigationPinned, ...navigationGroups.flatMap(group => group.items)].find(item => item.key === section)?.title ?? '';
 
 export const menuStorageKey = 'terra-ia.backoffice.menu';
 
-/** The stored state from localStorage text; anything but { open: <group key> } is dropped. */
+/** The stored state from localStorage text; anything but { open: <group key> } or { open: null } is dropped. */
 export function readMenuState(raw) {
   let value;
   try { value = JSON.parse(raw); } catch { return {}; }
-  return value && typeof value === 'object' && !Array.isArray(value) && typeof value.open === 'string' ? { open: value.open } : {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return typeof value.open === 'string' || value.open === null ? { open: value.open } : {};
 }
 
-/** The single open group: the one the user opened, else the active section's group. */
-const openGroup = (state, active) => state.open ?? active;
-export const groupOpen = (state, group, active) => openGroup(state, active) === group;
+/** The single open group: the one the user opened (null: none), else the active section's group. */
+const openGroup = (state, active) => 'open' in state ? state.open : active;
+export const groupOpen = (state, group, active) => Boolean(group) && openGroup(state, active) === group;
 
 /**
- * { type: 'toggle', group, active } opens a group and closes the others; closing the open group returns to the active
- * section's group, whose own toggle changes nothing. { type: 'navigate', group } opens only the new section's group.
- * { type: 'load', state } replaces the state with the stored one. Unchanged state is returned as is.
+ * { type: 'toggle', group, active } opens a group and closes the others, or closes the open group (the active
+ * section's too), leaving all closed. { type: 'navigate', group } opens only the new section's group. { type: 'load',
+ * state } replaces the state with the stored one. Unchanged state is returned as is.
  */
 export function menuReducer(state, action) {
   if (action.type === 'load') return action.state;
   if (action.type === 'navigate') return state.open === action.group ? state : { open: action.group };
-  if (action.type === 'toggle') {
-    if (!groupOpen(state, action.group, action.active)) return { open: action.group };
-    return action.group === action.active ? state : { open: action.active };
-  }
+  if (action.type === 'toggle') return groupOpen(state, action.group, action.active) ? { open: null } : { open: action.group };
   return state;
+}
+
+// S1: the sidebar collapses to an icon rail; the choice is remembered per browser.
+export const railStorageKey = 'terra-ia.backoffice.rail';
+
+/** Whether the stored text turns the rail on: only a stored JSON true does. */
+export function readRailState(raw) {
+  try { return JSON.parse(raw) === true; } catch { return false; }
 }

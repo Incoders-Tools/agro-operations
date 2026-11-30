@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { AccountSection, ThemeToggle, UserMenu, useThemePreference } from './account.jsx';
 import { api, sessionEndedMessage } from './api.mjs';
 import { brandName, brandTagline } from './brand.mjs';
@@ -10,10 +10,13 @@ import CatalogSection from './catalogs.jsx';
 import ClientsSection from './clients.jsx';
 import { Field } from './field.jsx';
 import { ValidatedForm } from './form-validation.jsx';
-import GenericSection, { genericGroups } from './generic.jsx';
+import GenericSection from './generic.jsx';
 import { helpKeyFor } from './help.mjs';
 import { HelpButton, HelpPanel, HelpProvider } from './help-panel.jsx';
-import { groupOpen, menuReducer, menuStorageKey, readMenuState } from './navigation.mjs';
+import { Icon } from './icons.jsx';
+import {
+  groupOf, groupOpen, landingSection, menuReducer, menuStorageKey, navigationGroups, navigationPinned, railStorageKey, readMenuState, readRailState,
+  sectionTitle } from './navigation.mjs';
 import WorkOrdersSection from './orders.jsx';
 import ProvidersSection from './providers.jsx';
 import QuoteComparisonsSection from './quotes.jsx';
@@ -21,33 +24,62 @@ import SeedAnalysesSection from './seed-analyses.jsx';
 import { entities } from './schema.mjs';
 import StaffSection from './staff.jsx';
 
-// Sidebar navigation, in collapsible groups (S6). To add a section, add its key here and a case in renderSection.
-const navigation = [
-  {
-    key: 'operation', title: 'Operación',
-    items: [
-      { key: 'work-orders', title: 'Órdenes de trabajo' }, { key: 'clients', title: 'Clientes' },
-      { key: 'quote-comparisons', title: 'Comparación de presupuestos' },
-    ],
-  },
-  {
-    key: 'catalogs', title: 'Catálogos',
-    items: [
-      ...['contractors', 'providers', 'inputs', 'labor-types', 'stages', 'crops', 'campaigns'].map(key => ({ key, title: entities[key].title })),
-      { key: 'seed-analyses', title: 'Análisis de semillas' },
-    ],
-  },
-  { key: 'planning', title: 'Planificación', items: ['plot-campaign-areas', 'recipes', 'recipe-lines'].map(key => ({ key, title: genericGroups[key].title })) },
-  { key: 'audit', title: 'Auditoría', items: [{ key: 'import-records', title: genericGroups['import-records'].title }] },
-  { key: 'administration', title: 'Administración', items: [{ key: 'staff', title: 'Personal' }] },
-  // S4: the business reference documents, rendered from docs/business.
-  { key: 'documentation', title: 'Documentación', items: Object.entries(businessDocs).map(([key, title]) => ({ key, title })) },
-];
-const groupOf = section => navigation.find(group => group.items.some(item => item.key === section))?.key;
+// The menu (pinned sections and groups) lives in navigation.mjs; each section key needs a case in renderSection.
 // Sections outside the sidebar groups, reached from the user menu (S2).
 const accountSection = { key: 'account', title: 'Mi cuenta' };
-const titleOf = section => section === accountSection.key ? accountSection.title
-  : navigation.flatMap(group => group.items).find(item => item.key === section)?.title ?? '';
+const titleOf = section => section === accountSection.key ? accountSection.title : sectionTitle(section);
+
+// One menu entry: its icon and its title. In the rail (S1) the title is visually hidden and shown as a tooltip.
+function NavItem({ item, section, rail, onChoose }) {
+  const selected = item.key === section;
+  return <button type="button" className={selected ? 'bo-nav-item bo-selected' : 'bo-nav-item'} title={rail ? item.title : undefined}
+    onClick={() => onChoose(item.key)} aria-current={selected ? 'page' : undefined}>
+    <Icon name={item.key} /><span className="bo-nav-label">{item.title}</span></button>;
+}
+
+/**
+ * The rail's group icon and its flyout (S1): the icon opens a popover with the group's sections and the focus moves to
+ * its current or first entry. Escape closes it and returns the focus to the icon, as does choosing an entry; a click
+ * outside or tabbing away closes it.
+ */
+function RailGroup({ group, listId, section, active, open, onOpen, onClose, onChoose }) {
+  const toggle = useRef(null);
+  const panel = useRef(null);
+  const flyoutId = `${listId}-flyout`;
+  // The latest onClose, so a new callback on each render does not re-run the effect (and move the focus again).
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return undefined;
+    const onClose = () => close.current();
+    (panel.current?.querySelector('[aria-current]') ?? panel.current?.querySelector('button'))?.focus();
+    function onKey(event) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onClose();
+      toggle.current?.focus();
+    }
+    function onPointer(event) {
+      if (!panel.current?.contains(event.target) && !toggle.current?.contains(event.target)) onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPointer);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onPointer); };
+  }, [open]);
+  const leave = event => {
+    const next = event.relatedTarget;
+    if (next && !event.currentTarget.contains(next) && next !== toggle.current) onClose();
+  };
+  return <>
+    <button ref={toggle} type="button" id={`${listId}-toggle`} className={active ? 'bo-nav-group bo-nav-group-current' : 'bo-nav-group'}
+      aria-expanded={open} aria-controls={flyoutId} title={group.title} onClick={() => (open ? onClose() : onOpen())}>
+      <Icon name={group.key} /><span className="bo-nav-label">{group.title}{active && <span className="bo-sr"> (contiene la sección abierta)</span>}</span></button>
+    {open && <div ref={panel} id={flyoutId} className="bo-rail-flyout" role="group" aria-labelledby={`${flyoutId}-title`} onBlur={leave}>
+      <p id={`${flyoutId}-title`} className="bo-rail-flyout-title">{group.title}</p>
+      {group.items.map(item => <NavItem key={item.key} item={item} section={section} rail={false}
+        onChoose={key => { onChoose(key); toggle.current?.focus(); }} />)}</div>}
+  </>;
+}
 
 // `params` carries the target of a cross-section link, such as the client whose quote comparisons to show.
 function renderSection(key, identity, params, navigate, preference) {
@@ -67,25 +99,34 @@ export default function Backoffice() {
   const [identity, setIdentity] = useState(null);
   const [loading, setLoading] = useState(true);
   const [password, setPassword] = useState('');
-  const [section, setSection] = useState('clients');
+  const [section, setSection] = useState(landingSection);
   const [params, setParams] = useState({});
   const navigate = (key, next = {}) => { setSection(key); setParams(next); setError(''); };
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [menu, dispatchMenu] = useReducer(menuReducer, {});
   const [menuLoaded, setMenuLoaded] = useState(false);
+  // S1: the icon rail, and the group whose flyout is open in it.
+  const [rail, setRail] = useState(false);
+  const [flyout, setFlyout] = useState(null);
   const activeGroup = groupOf(section);
   const preference = useThemePreference(identity);
 
   // The open groups are read after mounting (the server render has no localStorage) and saved on every change.
   useEffect(() => {
-    try { dispatchMenu({ type: 'load', state: readMenuState(window.localStorage.getItem(menuStorageKey)) }); } catch { /* storage blocked */ }
+    try {
+      dispatchMenu({ type: 'load', state: readMenuState(window.localStorage.getItem(menuStorageKey)) });
+      setRail(readRailState(window.localStorage.getItem(railStorageKey)));
+    } catch { /* storage blocked */ }
     setMenuLoaded(true);
   }, []);
   useEffect(() => {
     if (!menuLoaded) return;
-    try { window.localStorage.setItem(menuStorageKey, JSON.stringify(menu)); } catch { /* storage blocked */ }
-  }, [menu, menuLoaded]);
+    try {
+      window.localStorage.setItem(menuStorageKey, JSON.stringify(menu));
+      window.localStorage.setItem(railStorageKey, JSON.stringify(rail));
+    } catch { /* storage blocked */ }
+  }, [menu, rail, menuLoaded]);
   // Leaving a section keeps its group open, so the menu does not jump under the pointer.
   useEffect(() => { if (menuLoaded && activeGroup) dispatchMenu({ type: 'navigate', group: activeGroup }); }, [activeGroup, menuLoaded]);
 
@@ -106,6 +147,8 @@ export default function Backoffice() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
       });
       setPassword('');
+      // S4: every session starts on Órdenes de trabajo.
+      setSection(landingSection); setParams({});
       setIdentity(session);
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
@@ -114,7 +157,7 @@ export default function Backoffice() {
     setBusy(true); setError('');
     try { await api('session/logout', { method: 'POST', headers: { 'X-Agro-CSRF': identity.csrfToken } }); }
     catch (cause) { setError(cause.message); }
-    finally { setIdentity(null); setSection('clients'); setBusy(false); }
+    finally { setIdentity(null); setSection(landingSection); setParams({}); setBusy(false); }
   }
 
   if (loading) return <main className="bo-login"><p role="status">Comprobando acceso local…</p></main>;
@@ -132,25 +175,39 @@ export default function Backoffice() {
       <small>La demostración de cuaderno de campo no usa estos datos.</small>
     </div><HelpPanel /></main></HelpProvider>;
 
-  return <HelpProvider sectionKey={helpKeyFor(section)}><div className="bo-app">
-    <aside className="bo-sidebar"><div className="bo-mark"><span aria-hidden="true">✳</span><strong>{brandName}</strong><small>{brandTagline}</small></div>
-      <nav aria-label="Registros operativos">{navigation.map(group => {
-        const open = groupOpen(menu, group.key, activeGroup);
-        const listId = `bo-nav-${group.key}`;
-        return <div key={group.key} className="bo-nav-section">
-          <button type="button" id={`${listId}-toggle`} className="bo-nav-group" aria-expanded={open} aria-controls={listId}
-            aria-disabled={(open && group.key === activeGroup) || undefined} title={open && group.key === activeGroup ? 'Contiene la sección abierta' : undefined}
-            onClick={() => dispatchMenu({ type: 'toggle', group: group.key, active: activeGroup })}>{group.title}</button>
-          <div id={listId} className="bo-nav-items" role="group" aria-labelledby={`${listId}-toggle`} hidden={!open}>
-            {group.items.map(item => <button key={item.key} type="button" className={item.key === section ? 'bo-selected' : ''}
-              onClick={() => navigate(item.key)} aria-current={item.key === section ? 'page' : undefined}>{item.title}</button>)}</div>
-        </div>;
-      })}</nav>
+  const closeFlyout = () => setFlyout(null);
+  const menuLabel = rail ? 'Expandir menú' : 'Contraer menú';
+  return <HelpProvider sectionKey={helpKeyFor(section)}><div className={rail ? 'bo-app bo-rail' : 'bo-app'}>
+    <aside className="bo-sidebar">
+      <div className="bo-sidebar-head">
+        <div className="bo-mark"><span aria-hidden="true">✳</span><strong>{brandName}</strong><small>{brandTagline}</small></div>
+        <button type="button" id="bo-rail-toggle" className="bo-rail-toggle" aria-controls="bo-nav" aria-expanded={!rail} aria-label={menuLabel}
+          title={menuLabel} onClick={() => { setRail(!rail); setFlyout(null); }}><Icon name={rail ? 'menu-expand' : 'menu-collapse'} /></button>
+      </div>
+      {/* S1: the pinned sections, a divider, then the groups: collapsible lists, or one icon with a flyout in the rail. */}
+      <nav id="bo-nav" aria-label="Registros operativos">
+        <div className="bo-nav-pinned">{navigationPinned.map(item => <NavItem key={item.key} item={item} section={section} rail={rail} onChoose={navigate} />)}</div>
+        <hr className="bo-nav-divider" />
+        {navigationGroups.map(group => {
+          const open = groupOpen(menu, group.key, activeGroup);
+          const listId = `bo-nav-${group.key}`;
+          // In the rail the list stays in the page, hidden, for the strip of narrow screens.
+          return <div key={group.key} className="bo-nav-section">
+            {rail ? <RailGroup group={group} listId={listId} section={section} active={group.key === activeGroup} open={flyout === group.key}
+              onOpen={() => setFlyout(group.key)} onClose={closeFlyout} onChoose={key => { navigate(key); setFlyout(null); }} />
+              : <button type="button" id={`${listId}-toggle`} className={group.key === activeGroup ? 'bo-nav-group bo-nav-group-current' : 'bo-nav-group'}
+                aria-expanded={open} aria-controls={listId} onClick={() => dispatchMenu({ type: 'toggle', group: group.key, active: activeGroup })}>
+                <Icon name={group.key} /><span className="bo-nav-label">{group.title}</span></button>}
+            <div id={listId} className="bo-nav-items" role="group" aria-label={group.title} hidden={rail || !open}>
+              {group.items.map(item => <NavItem key={item.key} item={item} section={section} rail={false} onChoose={navigate} />)}</div>
+          </div>;
+        })}
+      </nav>
     </aside>
     <div className="bo-content">
       {/* S1, S2: the top bar, with the help of the screen in view and the user's own menu at the right. */}
       <header className="bo-topbar" aria-label="Ayuda y cuenta">
-        <p className="bo-topbar-context">{activeGroup && <span>{navigation.find(group => group.key === activeGroup).title}</span>}{titleOf(section)}</p>
+        <p className="bo-topbar-context">{activeGroup && <span>{navigationGroups.find(group => group.key === activeGroup).title}</span>}{titleOf(section)}</p>
         <div className="bo-topbar-actions">
           <HelpButton />
           <ThemeToggle preference={preference} />

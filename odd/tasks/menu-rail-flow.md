@@ -31,7 +31,7 @@ Owner round of 2026-11-30. UI only (web/app/backoffice).
   scrolling, keeps the highlighted entry visible inside the TOC, and clicking an entry scrolls to it.
 
 ## Tasks
-- T1 (S1-S6) worker: navigation model + rail + icons, login width, landing, OT focus flow, scroll spy, tests.
+- T1 (S1-S6) worker: navigation model + rail + icons, login width, landing, OT focus flow, scroll spy, tests. | done
 - T2: browser verification at 1440x900 and 390 px, push.
 
 ## Log

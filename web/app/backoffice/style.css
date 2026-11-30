@@ -300,3 +300,52 @@
 .bo-confirm .bo-danger{background:var(--brand-danger);border-color:var(--brand-danger);color:var(--brand-paper)}
 .bo-form-topbar button:focus-visible,.bo-confirm button:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}
 @media(max-width:560px){.bo-form-topbar-title{display:none}.bo-form-topbar-actions{width:100%;justify-content:flex-end}}
+/* S3 (menu round): a wider login panel, so the closing line fits on one line at 1280 px. */
+.bo-login-panel{max-width:560px}
+/* S1 (menu round): the menu as pinned sections with icons, a divider and the collapsible groups (workspace.jsx); the
+   toggle at the top folds it into an icon rail of 64 px whose groups open a flyout. Under 950 px the menu is the
+   horizontal strip in both modes. */
+.bo-sidebar-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.bo-sidebar-head .bo-mark{min-width:0}
+.bo-rail-toggle{flex:none;display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--brand-sidebar-line);
+  border-radius:4px;background:transparent;color:var(--brand-sidebar-ink);cursor:pointer}
+.bo-rail-toggle:hover{background:var(--brand-sidebar-hover)}
+.bo-sidebar .bo-icon{flex:none}
+.bo-nav-pinned{display:grid;gap:2px}
+.bo-sidebar nav .bo-nav-item{justify-content:flex-start;align-items:center;gap:12px;padding:9px 12px;line-height:20px}
+.bo-sidebar nav .bo-nav-label{min-width:0;color:inherit;font-size:inherit}
+.bo-sidebar nav .bo-selected{box-shadow:inset 3px 0 0 var(--brand-sidebar-mark)}
+.bo-nav-divider{border:0;border-top:1px solid var(--brand-sidebar-line);margin:8px 4px;height:0}
+.bo-sidebar nav .bo-nav-group{justify-content:flex-start;gap:10px}
+.bo-sidebar nav .bo-nav-group .bo-icon{width:16px;height:16px}
+.bo-sidebar nav .bo-nav-group::after{margin-left:auto}
+.bo-sidebar nav .bo-nav-group-current{color:var(--brand-sidebar-ink)}
+.bo-sidebar nav .bo-nav-items .bo-nav-item{padding-left:20px}
+.bo-sidebar nav .bo-nav-items .bo-icon{width:18px;height:18px}
+.bo-rail-toggle:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}
+@media(min-width:951px){
+  .bo-app.bo-rail{grid-template-columns:64px minmax(0,1fr)}
+  .bo-rail .bo-sidebar{padding:16px 8px;gap:16px;overflow:visible;z-index:60}
+  .bo-rail .bo-sidebar-head{flex-direction:column;align-items:center;gap:12px}
+  .bo-rail .bo-mark{display:block;text-align:center}
+  .bo-rail .bo-mark span{display:block;font-size:28px;line-height:1}
+  .bo-rail .bo-mark strong,.bo-rail .bo-mark small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .bo-rail .bo-sidebar nav{overflow:visible;margin:0;padding:0;justify-items:center}
+  .bo-rail .bo-nav-pinned,.bo-rail .bo-nav-section{justify-items:center;width:100%}
+  .bo-rail .bo-nav-section{position:relative}
+  .bo-rail .bo-nav-divider{width:36px;margin:6px auto}
+  .bo-rail .bo-sidebar nav .bo-nav-pinned>.bo-nav-item,.bo-rail .bo-sidebar nav .bo-nav-section>.bo-nav-group{justify-content:center;width:44px;height:42px;
+    padding:0;margin:0;border-radius:6px;color:var(--brand-sidebar-ink)}
+  .bo-rail .bo-sidebar nav .bo-nav-section>.bo-nav-group .bo-icon{width:20px;height:20px}
+  .bo-rail .bo-nav-pinned>.bo-nav-item>.bo-nav-label,.bo-rail .bo-nav-section>.bo-nav-group>.bo-nav-label{position:absolute;width:1px;height:1px;
+    overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .bo-rail .bo-sidebar nav .bo-nav-group::after{display:none}
+  .bo-rail .bo-sidebar nav .bo-nav-group:hover,.bo-rail .bo-sidebar nav .bo-nav-group[aria-expanded=true]{background:var(--brand-sidebar-hover)}
+  .bo-rail .bo-sidebar nav .bo-nav-group-current{box-shadow:inset 3px 0 0 var(--brand-sidebar-mark)}
+  .bo-rail-flyout{position:absolute;z-index:70;left:calc(100% + 14px);top:0;display:grid;gap:2px;width:max-content;min-width:220px;max-width:300px;
+    padding:8px;background:var(--brand-sidebar);border:1px solid var(--brand-sidebar-line);border-radius:6px;
+    box-shadow:0 12px 32px color-mix(in srgb,var(--brand-shadow) 30%,transparent)}
+  .bo-sidebar .bo-rail-flyout-title{margin:0;padding:4px 10px 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--brand-sidebar-group)}
+  .bo-rail .bo-sidebar nav .bo-rail-flyout .bo-nav-item{padding:9px 12px}
+}
+@media(max-width:950px){.bo-rail-toggle,.bo-nav-divider,.bo-rail-flyout{display:none}.bo-nav-pinned{display:contents}}

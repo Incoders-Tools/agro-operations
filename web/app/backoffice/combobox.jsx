@@ -9,9 +9,10 @@ import { useClearError, useFieldError } from './form-validation.jsx';
  * like a select: the chosen option's value, '' for none. Typing filters (see combobox.mjs); ArrowDown/ArrowUp move,
  * Enter or a click choose, Escape and blur restore the chosen label. `none` labels the empty choice of an optional field.
  * A required choice is checked by the form validation (S12) from aria-required and data-value; `label`, `noun` and
- * `messages` word its message, as in Field.
+ * `messages` word its message, as in Field. `onPick(value)` runs after every choice, also of the option already chosen
+ * (the OT sheet moves the focus on, S5).
  */
-export function Combobox({ id, value, onChange, options, placeholder, none, required, disabled, describedBy, label, noun, messages }) {
+export function Combobox({ id, value, onChange, onPick, options, placeholder, none, required, disabled, describedBy, label, noun, messages }) {
   const [state, setState] = useState(comboboxIdle);
   // Focus selects the whole label so typing replaces it; the mouseup of the focusing click would undo that selection.
   const focusing = useRef(false);
@@ -27,6 +28,7 @@ export function Combobox({ id, value, onChange, options, placeholder, none, requ
     const result = comboboxStep(state, event, options, config);
     setState(result.state);
     if (result.choose !== undefined && result.choose !== value) { clearError(id); onChange(result.choose); }
+    if (result.choose !== undefined) onPick?.(result.choose);
     return result;
   }
   useEffect(() => {

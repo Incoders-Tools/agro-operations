@@ -32,3 +32,35 @@ export function tableOfContents(blocks) {
     return { level: block.level, text, id };
   });
 }
+
+// S6 (menu round): the scroll spy of the table of contents.
+
+/**
+ * The id of the heading being read: the last of `headings` ([{ id, top }] in viewport order, `top` from the viewport)
+ * whose top is at or above the reading `line`, else the first; the last one when the page is scrolled to its end.
+ */
+export function activeHeading(headings, line, { atBottom = false } = {}) {
+  if (!headings.length) return null;
+  if (atBottom) return headings[headings.length - 1].id;
+  let active = headings[0].id;
+  for (const heading of headings) if (heading.top <= line) active = heading.id;
+  return active;
+}
+
+/** { active, section }: the active entry of `toc` and the H2 it belongs to (itself when it is an H2). */
+export function tocTrail(toc, id) {
+  const index = toc.findIndex(item => item.id === id);
+  if (index === -1) return { active: null, section: null };
+  const section = toc.slice(0, index + 1).reverse().find(item => item.level === 2);
+  return { active: id, section: section?.id ?? null };
+}
+
+/**
+ * The scrollTop that brings `item` ({ top, height } inside the content of `box`) into view inside `box`
+ * ({ scrollTop, clientHeight }) with the least movement, like scrollIntoView block 'nearest'; null when already visible.
+ */
+export function nearestScrollTop(box, item) {
+  if (item.top < box.scrollTop) return item.top;
+  if (item.top + item.height > box.scrollTop + box.clientHeight) return item.top + item.height - box.clientHeight;
+  return null;
+}

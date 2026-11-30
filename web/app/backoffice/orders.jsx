@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, send } from './api.mjs';
 import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx';
+import { focusNextEmpty, submitButton } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { Busy, Loading, SectionHeader, usePending } from './records.jsx';
@@ -102,6 +103,13 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const focusLater = useFocusAfterRender();
+  // S5 (menu round): completing a field moves the focus to the next empty one, after the render that may enable it.
+  const sheet = useRef(null);
+  const typedDate = useRef(false);
+  const [flowFrom, setFlowFrom] = useState(null);
+  useEffect(() => { if (flowFrom) focusNextEmpty(sheet.current, flowFrom.id); }, [flowFrom]);
+  const advance = id => setFlowFrom({ id });
+  const advanceFrom = id => () => advance(id);
   const firm = byId(refs['commercial-firms'], form.firmId);
   // Editing keeps the firm, so the client follows from it.
   const clientId = record ? firm?.clientId ?? '' : form.clientId;
@@ -178,7 +186,30 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
     : 'Ingenieros activos de Personal.';
   const crop = [nameOf(refs.crops, form.cropId), form.variety.trim()].filter(Boolean).join(' · ');
 
-  return <section className="bo-editor bo-order-form bo-wo-sheet" aria-labelledby="bo-wo-form-title">
+  // Enter completes a typed field and moves on instead of submitting; Ctrl+Enter submits. Typing never moves the focus;
+  // a date counts as chosen only from the picker (a change without a key pressed), so typing its parts stays put.
+  function sheetKey(event) {
+    const { target } = event;
+    if (event.key !== 'Enter') { if (target.type === 'date') typedDate.current = true; return; }
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      const formElement = target.closest('form');
+      if (formElement && submitButton(formElement)) formElement.requestSubmit();
+      return;
+    }
+    if (event.defaultPrevented || event.altKey || event.shiftKey || target.tagName !== 'INPUT' || ['checkbox', 'radio'].includes(target.type)) return;
+    event.preventDefault();
+    // The plot filter leads to its plots: Enter goes to the first one shown.
+    if (target.id === 'bo-wo-plot-filter') sheet.current?.querySelector('.bo-wo-plot-pick input[type=checkbox]')?.focus();
+    else advance(target.id);
+  }
+  function sheetChange(event) {
+    const { target } = event;
+    if (target.value && (target.tagName === 'SELECT' || (target.type === 'date' && !typedDate.current))) advance(target.id);
+  }
+
+  return <section ref={sheet} className="bo-editor bo-order-form bo-wo-sheet" aria-labelledby="bo-wo-form-title"
+    onKeyDown={sheetKey} onKeyUp={() => { typedDate.current = false; }} onChange={sheetChange}>
     <h2 id="bo-wo-form-title" className="bo-sr">{title}</h2>
     <ValidatedForm onSubmit={save}>
       <FormTopBar id="bo-wo-form" title={title} dirty={dirty} onDiscard={onCancel} busy={busy} disabled={!ready}
@@ -189,28 +220,28 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
           <Readout label="Firma comercial">{firm?.name ?? 'Sin referencia'}</Readout>
           <p className="bo-hint">La firma y el número no cambian.</p></div></Cell>
           : <>
-            <Cell span={3}><ComboField id="bo-wo-client" label="Cliente" value={clientId} onChange={chooseClient} options={options(refs.clients)}
+            <Cell span={3}><ComboField id="bo-wo-client" label="Cliente" value={clientId} onChange={chooseClient} onPick={advanceFrom('bo-wo-client')} options={options(refs.clients)}
               placeholder="Busca por nombre o CUIT" hint={`${refs.clients.length} clientes. Escribe para filtrar y elige con las flechas y Enter.`} /></Cell>
-            <Cell span={3}><ComboField id="bo-wo-firm" label="Firma comercial" value={form.firmId} disabled={!client} onChange={firmId => set({ firmId })}
+            <Cell span={3}><ComboField id="bo-wo-firm" label="Firma comercial" value={form.firmId} disabled={!client} onChange={firmId => set({ firmId })} onPick={advanceFrom('bo-wo-firm')}
               options={options(firms)} placeholder={client ? 'Busca y elige una firma' : 'Primero elige el cliente'} hint={firmHint} /></Cell>
           </>}
         <Cell span={2}><Field id="bo-wo-date" label="Fecha" noun="la fecha de la orden">
           <input id="bo-wo-date" type="date" value={form.issuedOn} required onChange={event => set({ issuedOn: event.target.value })} /></Field></Cell>
-        <Cell span={4}><ComboField id="bo-wo-labor" label="Labor" value={form.laborTypeId} onChange={laborTypeId => set({ laborTypeId })}
+        <Cell span={4}><ComboField id="bo-wo-labor" label="Labor" value={form.laborTypeId} onChange={laborTypeId => set({ laborTypeId })} onPick={advanceFrom('bo-wo-labor')}
           options={laborOptionGroups(refs['labor-types'])} placeholder="Busca por nombre o abreviatura" /></Cell>
-        <Cell span={2}><ComboField id="bo-wo-stage" label="Etapa" optional value={form.stageId} onChange={stageId => set({ stageId })}
+        <Cell span={2}><ComboField id="bo-wo-stage" label="Etapa" optional value={form.stageId} onChange={stageId => set({ stageId })} onPick={advanceFrom('bo-wo-stage')}
           options={options(refs.stages)} none="Sin indicar" /></Cell>
-        <Cell span={2}><ComboField id="bo-wo-contractor" label="Contratista" value={form.contractorId} onChange={contractorId => set({ contractorId })}
+        <Cell span={2}><ComboField id="bo-wo-contractor" label="Contratista" value={form.contractorId} onChange={contractorId => set({ contractorId })} onPick={advanceFrom('bo-wo-contractor')}
           options={options(refs.contractors)} placeholder="Busca y elige un contratista" /></Cell>
         <Cell span={2}><ComboField id="bo-wo-campaign" label="Campaña" optional value={form.campaignId} options={options(refs.campaigns)} none="Sin indicar"
-          onChange={campaignId => { set({ campaignId }); prefill({ ...form, campaignId }); }}
+          onChange={campaignId => { set({ campaignId }); prefill({ ...form, campaignId }); }} onPick={advanceFrom('bo-wo-campaign')}
           hint="Con un solo lote, completa el cultivo del lote." /></Cell>
-        <Cell span={2}><ComboField id="bo-wo-crop" label="Cultivo" optional value={form.cropId} onChange={cropId => set({ cropId })}
+        <Cell span={2}><ComboField id="bo-wo-crop" label="Cultivo" optional value={form.cropId} onChange={cropId => set({ cropId })} onPick={advanceFrom('bo-wo-crop')}
           options={options(refs.crops)} none="Sin indicar" /></Cell>
         <Cell span={2}><Field id="bo-wo-variety" label="Variedad o híbrido" optional>
           <input id="bo-wo-variety" type="text" maxLength={200} value={form.variety} onChange={event => set({ variety: event.target.value })} /></Field></Cell>
         <Cell span={2}><ComboField id="bo-wo-engineer" label="Ingeniero responsable" optional={Boolean(note.legacy)} value={form.responsibleStaffId}
-          onChange={responsibleStaffId => set({ responsibleStaffId })} placeholder="Busca y elige un ingeniero" hint={engineerHint}
+          onChange={responsibleStaffId => set({ responsibleStaffId })} onPick={advanceFrom('bo-wo-engineer')} placeholder="Busca y elige un ingeniero" hint={engineerHint}
           options={refs.engineers.map(row => ({ value: row.id, label: row.fullName, detail: [row.title, row.licenseNumber && `Matrícula ${row.licenseNumber}`].filter(Boolean).join(' · ') || undefined }))} /></Cell>
       </div>
       {!refs.engineers.length && <p className="bo-warning" role="status">Aún no hay ingenieros activos para elegir. Agrégalos en Administración › Personal con el rol Ingeniero y marcados como activos.{' '}
@@ -223,7 +254,8 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
             : plotsLoading ? <Loading label="Cargando campos y lotes…" /> : <>
               <Field id="bo-wo-plot-filter" label="Filtrar campos y lotes" optional
                 hint={`${shownPlots} de ${clientPlots.length} lotes a la vista · ${form.plots.length} seleccionados. Busca por campo, lote o código.`}>{hintId =>
-                  <input id="bo-wo-plot-filter" type="search" value={plotTerm} aria-describedby={hintId} onChange={event => setPlotTerm(event.target.value)} />}</Field>
+                  <input id="bo-wo-plot-filter" type="search" value={plotTerm} aria-describedby={hintId} onChange={event => setPlotTerm(event.target.value)}
+                    data-flow-empty={form.plots.length ? 'false' : 'true'} />}</Field>
               <div className="bo-wo-plot-pick">
                 {!groups.length ? <p className="bo-muted">Sin coincidencias para “{plotTerm}”.</p> : groups.map(({ field, plots }) =>
                   <section key={field.id} className="bo-field-group" aria-labelledby={`bo-wo-group-${field.id}`}>

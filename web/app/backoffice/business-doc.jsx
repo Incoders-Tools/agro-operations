@@ -1,8 +1,8 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { brandName, brandTagline } from './brand.mjs';
-import { businessDocs, plainText, tableOfContents } from './business/document.mjs';
+import { activeHeading, businessDocs, nearestScrollTop, plainText, tableOfContents, tocTrail } from './business/document.mjs';
 import { parseFrontMatter, parseMarkdown } from './markdown.mjs';
 import { renderMarkdown } from './markdown-render.mjs';
 import { displayDate } from './work-orders.mjs';
@@ -54,19 +54,81 @@ function DocBody({ blocks, toc }) {
   return <div className="bd-body">{nodes}</div>;
 }
 
+const smoothScroll = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 function jump(event, id) {
   const target = document.getElementById(id);
   if (!target) return;
   event.preventDefault();
-  const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+  target.scrollIntoView({ behavior: smoothScroll() ? 'smooth' : 'auto', block: 'start' });
   target.focus({ preventScroll: true });
 }
 
-function Contents({ toc, interactive = true }) {
+/**
+ * S6 (menu round): the id of the heading being read, from the headings' positions under the top bar, updated while the
+ * page scrolls (once per frame) or resizes and on hash navigation. A hash that names a heading on arrival scrolls to it.
+ */
+function useScrollSpy(toc) {
+  const [activeId, setActiveId] = useState(null);
+  useEffect(() => {
+    if (!toc.length) return undefined;
+    let frame = 0;
+    function update() {
+      frame = 0;
+      const line = (document.querySelector('.bo-topbar')?.getBoundingClientRect().bottom ?? 0) + 40;
+      const headings = toc.map(item => document.getElementById(item.id)).filter(Boolean)
+        .map(element => ({ id: element.id, top: element.getBoundingClientRect().top }));
+      const atBottom = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      setActiveId(activeHeading(headings, line, { atBottom }));
+    }
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(update); };
+    const hashed = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      return toc.some(item => item.id === id) ? id : null;
+    };
+    function onHash() {
+      const id = hashed();
+      if (id) setActiveId(id); else schedule();
+    }
+    const arrival = hashed();
+    if (arrival) { document.getElementById(arrival)?.scrollIntoView({ block: 'start' }); setActiveId(arrival); } else update();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('hashchange', onHash);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('hashchange', onHash);
+    };
+  }, [toc]);
+  return [activeId, setActiveId];
+}
+
+// `trail` ({ active, section }) marks the entry being read (aria-current="location") and its H2.
+function Contents({ toc, interactive = true, trail = {}, onJump }) {
   if (!toc.length) return null;
+  const className = item => [item.id === trail.active && 'bd-toc-active', item.id === trail.section && 'bd-toc-section'].filter(Boolean).join(' ') || undefined;
   return <ol className="bd-toc-list">{toc.map(item => <li key={item.id} className={item.level === 3 ? 'bd-toc-sub' : undefined}>
-    {interactive ? <a href={`#${item.id}`} onClick={event => jump(event, item.id)}>{item.text}</a> : <span>{item.text}</span>}</li>)}</ol>;
+    {interactive ? <a href={`#${item.id}`} className={className(item)} aria-current={item.id === trail.active ? 'location' : undefined}
+      onClick={event => { jump(event, item.id); onJump?.(item.id); }}>{item.text}</a> : <span>{item.text}</span>}</li>)}</ol>;
+}
+
+/** The sticky table of contents with the scroll spy; the active entry stays in view inside it. */
+function TableOfContents({ toc }) {
+  const [activeId, setActiveId] = useScrollSpy(toc);
+  const nav = useRef(null);
+  const trail = tocTrail(toc, activeId);
+  useEffect(() => {
+    const box = nav.current;
+    const link = box?.querySelector('[aria-current=location]');
+    if (!link) return;
+    const top = link.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    const next = nearestScrollTop({ scrollTop: box.scrollTop, clientHeight: box.clientHeight }, { top: top - 8, height: link.offsetHeight + 16 });
+    if (next !== null) box.scrollTo?.({ top: next, behavior: smoothScroll() ? 'smooth' : 'auto' });
+  }, [activeId]);
+  return <nav ref={nav} className="bd-toc" aria-labelledby="bd-toc-title"><details open>
+    <summary id="bd-toc-title">Contenido</summary><Contents toc={toc} trail={trail} onJump={setActiveId} /></details></nav>;
 }
 
 const facts = meta => [meta.reviewed && `Revisado el ${displayDate(meta.reviewed)}`, meta.version && `Versión ${meta.version}`].filter(Boolean).join(' · ');
@@ -89,8 +151,7 @@ export function BusinessDocSection({ identity, docKey }) {
       <p className="bo-empty">Cuando el archivo <code>docs/business/{docKey}.md</code> esté en el repositorio, se mostrará aquí con su índice y la
         opción de descargarlo en PDF.</p></section>}
     {doc.status === 'ready' && <div className="bd-layout">
-      {doc.toc.length > 0 && <nav className="bd-toc" aria-labelledby="bd-toc-title"><details open>
-        <summary id="bd-toc-title">Contenido</summary><Contents toc={doc.toc} /></details></nav>}
+      {doc.toc.length > 0 && <TableOfContents toc={doc.toc} />}
       <article id="bo-doc-article" className="bd-article" aria-label={title}><DocBody blocks={doc.blocks} toc={doc.toc} />
         {meta.source && <p className="bd-source">Fuente: {meta.source}.</p>}</article>
     </div>}

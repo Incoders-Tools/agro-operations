@@ -3,7 +3,7 @@ screen: personal
 title: Personal
 summary: Personal de la empresa (ingenieros, administrativos y otros); los ingenieros activos son los responsables elegibles en las OT.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-11-30
 related: [ordenes-de-trabajo, impresion-ot, acceso-local]
 ---
 
@@ -44,7 +44,8 @@ una de ellas, elige al responsable de la lista.
 
 **Abrir la pantalla**
 
-1. En el menú lateral, abre el grupo **Administración** y elige **Personal**.
+1. En el menú lateral, abre el grupo **Administración** y elige **Personal** (con el menú contraído, pulsa el ícono de
+   Administración).
 
 **Buscar a una persona**
 
