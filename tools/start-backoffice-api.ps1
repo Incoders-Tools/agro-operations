@@ -1,5 +1,14 @@
 # Local-only protected API. Never serve customer data through the synthetic notebook.
+param([int]$ApiPort = 0)
 $ErrorActionPreference = 'Stop'
+$portsModule = Join-Path $PSScriptRoot 'local-ports.ps1'
+. $portsModule
+if ($ApiPort -le 0) {
+    # Run on its own: reuse the last API port when free, else 5081, else the next free port in 5081-5099.
+    $last = Read-LocalPorts (Join-Path (Split-Path $PSScriptRoot -Parent) '.local\local-ports.json')
+    $preferred = if ($last) { [int]$last.api } else { 5081 }
+    $ApiPort = Find-FreeLocalPort -Preferred $preferred -First 5081 -Last 5099
+}
 # Windows PowerShell pipes text to native commands as US-ASCII by default; migrations carry accented seed names.
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $root = Split-Path $PSScriptRoot -Parent
@@ -135,10 +144,10 @@ $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:AGRO_LOCAL_ADMIN_EMAIL = $settings.email
 $env:AGRO_LOCAL_ADMIN_PASSWORD = $adminPassword
 $env:AGRO_LOCAL_DATABASE = "Host=127.0.0.1;Port=5433;Database=agro_operations;Username=agro_dev;Password=$databasePassword"
-Write-Host 'Protected local API at http://127.0.0.1:5081/ (backoffice UI at http://127.0.0.1:3000/backoffice).'
+Write-Host "Protected local API at http://127.0.0.1:$ApiPort/ (open the backoffice with tools/start-local.ps1)."
 Write-Host 'Stop this window with Ctrl+C. PostgreSQL data remains in its private Docker volume.'
 Push-Location $root
 try {
-    & dotnet.exe run --project (Join-Path $root 'src\AgroOperations.Api\AgroOperations.Api.csproj') --no-launch-profile -- --urls http://127.0.0.1:5081
+    & dotnet.exe run --project (Join-Path $root 'src\AgroOperations.Api\AgroOperations.Api.csproj') --no-launch-profile -- --urls "http://127.0.0.1:$ApiPort"
     if ($LASTEXITCODE -ne 0) { throw "Local API stopped with code $LASTEXITCODE" }
 } finally { Pop-Location }

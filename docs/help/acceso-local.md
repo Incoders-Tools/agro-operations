@@ -21,8 +21,8 @@ datos y los respaldos. Está pensada para el sysadmin; quien solo usa el backoff
 | Pieza | Dónde | Qué hace |
 | --- | --- | --- |
 | Base de datos privada | PostgreSQL en Docker, proyecto `agro-operations-local`, puerto 5433 | Guarda los datos reales. Persiste entre reinicios. |
-| API protegida | `http://127.0.0.1:5081` | Atiende al backoffice; exige sesión. |
-| Vista web | `http://127.0.0.1:3000/backoffice` | El backoffice. En `/` hay una demostración con datos inventados que nunca usa la base privada. |
+| API protegida | `http://127.0.0.1:5081` (o el siguiente puerto libre hasta 5099) | Atiende al backoffice; exige sesión. |
+| Vista web | `http://127.0.0.1:3200/backoffice` (o el siguiente puerto libre hasta 3299) | El backoffice. En `/` hay una demostración con datos inventados que nunca usa la base privada. |
 
 **Administrador local temporal**: un único usuario de desarrollo para ingresar mientras no existan las cuentas con
 invitación. Solo funciona en modo desarrollo y en esta computadora. No es el personal de la empresa (ver Personal).
@@ -73,7 +73,7 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
 | La sesión venció o se cerró | La sesión terminó. Ingresa de nuevo. |
 | La API no está corriendo | La API privada no responde. Inicia el servidor local. |
 | El token de seguridad no coincide | No se pudo validar la solicitud. Actualiza la sesión. |
-| El puerto 3000 lo usa otro programa | El puerto local 3000 está ocupado por otro servicio o no se pudo verificar la vista. No se abrirá ese servicio. |
+| Otro programa usa el puerto 3200 o 5081 | No es un error: el lanzador avisa "El puerto ... está ocupado por otra aplicación" y usa el siguiente libre. Los puertos elegidos quedan en `.local/local-ports.json`. |
 
 - Nunca copies la contraseña en chats, tickets, capturas ni registros; `show-backoffice-login.ps1` se ejecuta solo en
   forma interactiva y se niega si su salida se redirige.

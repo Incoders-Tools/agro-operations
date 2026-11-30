@@ -93,6 +93,7 @@ try
         throw new Exception("Production exposed temporary local login");
     Console.WriteLine("PASS: local bootstrap not mapped in production");
     if (OperatingSystem.IsWindows()) CheckLauncherPipesUtf8(root);
+    if (OperatingSystem.IsWindows()) CheckLauncherFindsFreePort(root);
 }
 finally
 {
@@ -119,3 +120,32 @@ static void CheckLauncherPipesUtf8(string testsRoot)
     if (!bytes.Contains("C3-B3")) throw new Exception("Launcher pipe loses accents: " + bytes.Trim());
     Console.WriteLine("PASS: launcher pipes migrations to psql as UTF-8");
 }
+
+// The local launcher must not collide with other local apps: when its preferred port is taken it picks the next free
+// one in its range, and it never returns a port something else is listening on.
+static void CheckLauncherFindsFreePort(string testsRoot)
+{
+    var module = Path.GetFullPath(Path.Combine(testsRoot, "..", "tools", "local-ports.ps1"));
+    if (!File.Exists(module)) throw new Exception("Launcher port module tools/local-ports.ps1 is missing");
+    using var busy = new TcpListener(IPAddress.Loopback, 0);
+    busy.Start();
+    var taken = ((IPEndPoint)busy.LocalEndpoint).Port;
+    var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+    string Run(string expression)
+    {
+        var script = ". '" + module + "'; " + expression;
+        var start = new ProcessStartInfo(shell, "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " +
+            Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script))) { RedirectStandardOutput = true, UseShellExecute = false };
+        using var child = Process.Start(start) ?? throw new Exception("Unable to start Windows PowerShell");
+        var output = child.StandardOutput.ReadToEnd().Trim();
+        child.WaitForExit();
+        return output;
+    }
+    var moved = Run($"Find-FreeLocalPort -Preferred {taken} -First {taken} -Last {taken + 20}");
+    if (!int.TryParse(moved, out var port) || port == taken || port < taken || port > taken + 20)
+        throw new Exception($"Launcher kept a busy port or left its range: taken {taken}, got '{moved}'");
+    if (Run($"Test-LocalPortFree {taken}") != "False") throw new Exception("Launcher reported a busy port as free");
+    if (Run($"Test-LocalPortFree {port}") != "True") throw new Exception("Launcher reported its chosen port as busy");
+    Console.WriteLine("PASS: launcher moves to a free port when its preferred one is taken");
+}
+
