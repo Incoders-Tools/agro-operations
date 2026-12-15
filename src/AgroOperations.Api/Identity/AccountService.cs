@@ -18,13 +18,14 @@ public sealed record SessionAccount(Guid Id, string Email, string DisplayName, s
 /// Personal accounts created by an administrator (no self sign-up, no email delivery yet). A new or reset account gets a
 /// temporary password shown once and must change it at its next login; every password change or reset rotates the security
 /// stamp, which revokes the sessions issued before. Accounts are deactivated, never deleted, and at least one active
-/// administrator always remains.
+/// administrator always remains; a change of the active flag also rotates the stamp, so a reactivation never revives a session.
 /// </summary>
 public sealed class AccountService(string connectionString)
 {
     public const string Administrator = "administrador";
     public const string Engineer = "ingeniero";
     public const string PolicyMessage = "Password must have at least 12 characters, with upper and lower case letters and a digit";
+    public const string IncorrectPasswordMessage = "Current password is incorrect";
 
     private const string Columns = "id,email,coalesce(display_name,email),role,staff_id,active,must_change_password,last_login_at,revision";
     // Serializes the writes that count active administrators, so two concurrent demotions cannot both pass the check.
@@ -211,9 +212,11 @@ public sealed class AccountService(string connectionString)
         if ((role != Administrator || !change.Active) && ActiveAdministrators(db, transaction, except: id) == 0)
             throw new DomainStateException("At least one active administrator is required");
         using var update = new NpgsqlCommand($"""
-            UPDATE identity_accounts SET display_name=@name,role=@role,staff_id=@staff,active=@active,revision=revision+1
+            UPDATE identity_accounts SET display_name=@name,role=@role,staff_id=@staff,active=@active,revision=revision+1,
+                security_stamp=CASE WHEN active IS DISTINCT FROM @active THEN @stamp ELSE security_stamp END
             WHERE id=@id RETURNING {Columns}
             """, db, transaction);
+        update.Parameters.AddWithValue("stamp", NewSecurityStamp());
         update.Parameters.AddWithValue("id", id);
         update.Parameters.AddWithValue("name", displayName);
         update.Parameters.AddWithValue("role", role);
@@ -265,7 +268,7 @@ public sealed class AccountService(string connectionString)
         }
         var account = new IdentityAccount { Id = id, Email = "" };
         if (Hasher.VerifyHashedPassword(account, hash, currentPassword ?? "") == PasswordVerificationResult.Failed)
-            throw new DomainValidationException("Current password is incorrect");
+            throw new DomainValidationException(IncorrectPasswordMessage);
         if (newPassword == currentPassword) throw new DomainValidationException("New password must be different");
         if (!MeetsPolicy(newPassword)) throw new DomainValidationException(PolicyMessage);
         using var change = new NpgsqlCommand("""

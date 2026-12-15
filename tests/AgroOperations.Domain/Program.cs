@@ -1937,6 +1937,10 @@ try
     Check(viaUrl.Code == 0 && Recorded(run) == recorded, "migrate through a postgres URL");
 
     var baseline = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = baselineSchema }.ConnectionString;
+    // A baseline describes a database the old launcher created, so an empty one (no clients table) is refused untouched.
+    var emptyBaseline = RunMigrate(baseline, null, "--baseline", "014_user_preferences.sql");
+    Check(emptyBaseline.Code == 1 && emptyBaseline.Output.Contains("A baseline needs an existing database: the clients table is missing") &&
+          Tables(baseline) == "", $"baseline on an empty database: {emptyBaseline.Code} {emptyBaseline.Output}");
     // What the old launcher applied by table checks: everything up to 014 except 002.
     Migrate(baseline, [.. previousMigrations, "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql",
         "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql"]);

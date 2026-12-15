@@ -81,12 +81,19 @@ public static class AccountRoutes
             await context.SignOutAsync(Scheme);
             return Results.NoContent();
         }).RequireAuthorization().AddEndpointFilter(BackofficeRoutes.RequireCsrf);
-        // The cookie is re-issued with the new stamp, so this session continues and every other one ends.
+        // The cookie is re-issued with the new stamp, so this session continues and every other one ends. Wrong current passwords
+        // count per account, so a stolen session cannot guess the password without limit.
         api.MapPost("/session/password", async (HttpContext context, ClaimsPrincipal principal, PasswordInput input) =>
         {
+            var id = Guid.Parse(principal.FindFirstValue("account_id")!);
+            if (!throttle.PasswordChangeAllowed(id)) return Results.Json(new { error = "Too many login attempts" }, statusCode: 429);
             SessionAccount account;
-            try { account = accounts.ChangePassword(Guid.Parse(principal.FindFirstValue("account_id")!), input.CurrentPassword, input.NewPassword); }
-            catch (DomainValidationException error) { return Results.BadRequest(new { error = error.Message }); }
+            try { account = accounts.ChangePassword(id, input.CurrentPassword, input.NewPassword); }
+            catch (DomainValidationException error)
+            {
+                if (error.Message == AccountService.IncorrectPasswordMessage) throttle.PasswordChangeFailed(id);
+                return Results.BadRequest(new { error = error.Message });
+            }
             await context.SignInAsync(Scheme, Principal(account, principal.FindFirstValue("csrf")!));
             return Results.NoContent();
         }).RequireAuthorization().AddEndpointFilter(BackofficeRoutes.RequireCsrf);
@@ -110,8 +117,8 @@ public static class AccountRoutes
 }
 
 /// <summary>
-/// Login attempts per client address and per email, in fixed windows. The address is the first X-Forwarded-For value (set by
-/// the web proxy) or the connection address.
+/// Login attempts per client address and per email, and wrong current passwords per account, in fixed windows. The address is
+/// the first X-Forwarded-For value (set by the web proxy) or the connection address.
 /// </summary>
 public sealed class LoginThrottle
 {
@@ -121,6 +128,9 @@ public sealed class LoginThrottle
     private readonly PartitionedRateLimiter<string> emails = PartitionedRateLimiter.Create<string, string>(email =>
         RateLimitPartition.GetFixedWindowLimiter(email, _ => new FixedWindowRateLimiterOptions
             { PermitLimit = 10, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
+    private readonly PartitionedRateLimiter<Guid> passwords = PartitionedRateLimiter.Create<Guid, Guid>(account =>
+        RateLimitPartition.GetFixedWindowLimiter(account, _ => new FixedWindowRateLimiterOptions
+            { PermitLimit = 5, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
 
     public static string ClientAddress(HttpContext context)
     {
@@ -134,5 +144,13 @@ public sealed class LoginThrottle
         if (!address.IsAcquired) return false;
         using var account = emails.AttemptAcquire(email?.Trim().ToLowerInvariant() ?? "");
         return account.IsAcquired;
+    }
+
+    /// <summary>Only wrong current passwords spend a permit, so successful and policy-rejected changes are never refused.</summary>
+    public bool PasswordChangeAllowed(Guid account) => passwords.GetStatistics(account)?.CurrentAvailablePermits > 0;
+
+    public void PasswordChangeFailed(Guid account)
+    {
+        using var _ = passwords.AttemptAcquire(account);
     }
 }

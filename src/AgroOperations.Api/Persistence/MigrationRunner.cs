@@ -33,7 +33,8 @@ public static class MigrationRunner
 
     /// <summary>
     /// Returns the names applied now. With a baseline, which needs an empty schema_migrations, every migration up to and including
-    /// it is recorded without running (a database created by the old launcher), then the rest are applied.
+    /// it is recorded without running (a database created by the old launcher), then the rest are applied. A database without the
+    /// clients table was never migrated, so a baseline there is refused before anything is recorded.
     /// </summary>
     public static IReadOnlyList<string> Apply(string connectionString, IReadOnlyList<Migration> migrations, string? baseline = null)
     {
@@ -45,6 +46,12 @@ public static class MigrationRunner
         Execute(db, null, $"SELECT pg_advisory_lock({LockKey})");
         try
         {
+            if (baseline is not null)
+            {
+                using var clients = new NpgsqlCommand("SELECT to_regclass('clients') IS NOT NULL", db);
+                if (clients.ExecuteScalar() is not true)
+                    throw new MigrationException("A baseline needs an existing database: the clients table is missing");
+            }
             Execute(db, null, "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
             var recorded = new HashSet<string>(StringComparer.Ordinal);
             using (var read = new NpgsqlCommand("SELECT name FROM schema_migrations", db))

@@ -66,8 +66,11 @@ internal static class AccountsModeTests
                     server = Start(project, scoped, port);
                     await WaitHealthy(http, server);
                 });
+                // Outside Development the framework logs at Warning, so request paths stay out of the logs; the host still reports at Information.
+                if (server.Log.Any(line => line.Contains("/api/v1/")) || !server.Log.Any(line => line.Contains("Application started")))
+                    throw new Exception($"Accounts API log levels: {string.Join(Environment.NewLine, server.Log)}");
                 Console.WriteLine("PASS: accounts mode sessions, password change, administration, revocation, last administrator, CSRF, " +
-                    "per-account preferences, restart-safe sessions and login rate limits");
+                    "per-account preferences, restart-safe sessions, reactivation, password change and login rate limits and log levels");
             }
             finally { await Stop(server.Process); }
         }
@@ -80,8 +83,9 @@ internal static class AccountsModeTests
 
     private static async Task Exercise(HttpClient http, string database, string bootstrapPassword, Func<Task> restart)
     {
+        // Without `forwarded` the request carries no X-Forwarded-For, so the API sees only the connection address.
         async Task<HttpResponseMessage> Call(HttpMethod method, string path, Session? session = null, object? body = null, bool csrf = true,
-            string? address = null)
+            string? address = null, bool forwarded = true)
         {
             using var request = new HttpRequestMessage(method, "/api/v1" + path);
             if (body is not null) request.Content = JsonContent.Create(body);
@@ -90,7 +94,7 @@ internal static class AccountsModeTests
                 request.Headers.Add("Cookie", session.Cookie);
                 if (csrf) request.Headers.Add("X-Agro-CSRF", session.Csrf);
             }
-            request.Headers.Add("X-Forwarded-For", address ?? NextAddress());
+            if (forwarded) request.Headers.Add("X-Forwarded-For", address ?? NextAddress());
             return await http.SendAsync(request);
         }
         static async Task<JsonElement> Body(HttpResponseMessage response) =>
@@ -100,9 +104,9 @@ internal static class AccountsModeTests
         static string[] SessionCookies(HttpResponseMessage response) =>
             response.Headers.TryGetValues("Set-Cookie", out var values) ? [.. values.Where(value => value.StartsWith("agro_session"))] : [];
         static string CookieHeader(string[] setCookies) => string.Join("; ", setCookies.Select(value => value.Split(';')[0]));
-        async Task<(HttpResponseMessage Response, Session? Session)> Login(string email, string password, string? address = null)
+        async Task<(HttpResponseMessage Response, Session? Session)> Login(string email, string password, string? address = null, bool forwarded = true)
         {
-            var response = await Call(HttpMethod.Post, "/session", body: new { email, password }, address: address);
+            var response = await Call(HttpMethod.Post, "/session", body: new { email, password }, address: address, forwarded: forwarded);
             if (response.StatusCode != HttpStatusCode.OK) return (response, null);
             var body = await Body(response);
             return (response, new Session { Cookie = CookieHeader(SessionCookies(response)), Csrf = body.GetProperty("csrfToken").GetString()! });
@@ -298,6 +302,25 @@ internal static class AccountsModeTests
             !await IsError((await Login("engineer@example.test", engineerPassword)).Response, HttpStatusCode.Unauthorized, "Invalid credentials"))
             throw new Exception("Deactivation kept the session or the login");
 
+        // Reactivation must not revive sessions issued before the deactivation.
+        var reactivated = await Call(HttpMethod.Put, $"/accounts/{engineerId}", adminSession,
+            update with { active = true, revision = engineerRevision + 2 });
+        if (reactivated.StatusCode != HttpStatusCode.OK || (await Call(HttpMethod.Get, "/clients", engineerSession)).StatusCode != HttpStatusCode.Unauthorized)
+            throw new Exception("Reactivation revived a session issued before the deactivation");
+
+        // Password change attempts: 5 wrong current passwords per account in 15 minutes, then even the right one is refused unchanged.
+        engineerSession = await LoginAs("engineer@example.test", engineerPassword);
+        for (var attempt = 0; attempt < 5; attempt++)
+            if (!await IsError(await Call(HttpMethod.Post, "/session/password", engineerSession,
+                    new { currentPassword = $"Wrong-Password-{attempt}0", newPassword = "Engineer-Password-88" }), HttpStatusCode.BadRequest,
+                    "Current password is incorrect"))
+                throw new Exception("Password change limit reached early");
+        accountsBefore = Accounts();
+        if (!await IsError(await Call(HttpMethod.Post, "/session/password", engineerSession,
+                new { currentPassword = engineerPassword, newPassword = "Engineer-Password-88" }), (HttpStatusCode)429, "Too many login attempts") ||
+            Accounts() != accountsBefore || (await Call(HttpMethod.Get, "/clients", engineerSession)).StatusCode != HttpStatusCode.OK)
+            throw new Exception("Password change limit not enforced, or it changed the account or ended the session");
+
         // At least one active administrator: the only one cannot deactivate or demote itself; with a second one it can be demoted.
         var adminRevision = (await Body(await Call(HttpMethod.Get, "/accounts", adminSession))).EnumerateArray()
             .Single(row => row.GetProperty("id").GetGuid() == adminId).GetProperty("revision").GetInt64();
@@ -339,6 +362,13 @@ internal static class AccountsModeTests
                 throw new Exception("Email limit reached early");
         if ((await Login("TARGET@example.test", "Wrong-Password-42")).Response.StatusCode != (HttpStatusCode)429)
             throw new Exception("Email limit not enforced");
+        // Without X-Forwarded-For every request shares the connection address bucket.
+        for (var attempt = 0; attempt < 10; attempt++)
+            if ((await Login($"direct{attempt}@example.test", "Wrong-Password-42", forwarded: false)).Response.StatusCode != HttpStatusCode.Unauthorized)
+                throw new Exception("Connection address limit reached early");
+        if (!await IsError((await Login("direct-last@example.test", "Wrong-Password-42", forwarded: false)).Response, (HttpStatusCode)429,
+                "Too many login attempts"))
+            throw new Exception("Connection address limit not enforced");
         if ((await Login("admin@example.test", adminPassword)).Session is null) throw new Exception("Limits leaked to other emails and addresses");
     }
 

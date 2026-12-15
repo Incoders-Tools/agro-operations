@@ -6,6 +6,7 @@
 !src/AgroOperations.Api/**
 src/AgroOperations.Api/bin/
 src/AgroOperations.Api/obj/
+src/AgroOperations.Api/.local/
 src/AgroOperations.Api/.env*
 !web/
 !web/**
