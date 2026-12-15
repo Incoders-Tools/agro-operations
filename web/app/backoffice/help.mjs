@@ -21,6 +21,7 @@ export const helpScreens = {
   cultivos: 'Cultivos',
   campanas: 'Campañas',
   personal: 'Personal',
+  usuarios: 'Usuarios',
   'superficie-por-campana': 'Superficie por campaña',
   recetas: 'Recetas',
   procedencia: 'Procedencia',
@@ -33,7 +34,7 @@ const sections = {
   'work-orders': 'ordenes-de-trabajo', clients: 'clientes', 'seed-analyses': 'analisis-de-semillas', contractors: 'contratistas',
   providers: 'proveedores', 'quote-comparisons': 'comparacion-de-presupuestos', inputs: 'insumos', 'labor-types': 'labores',
   stages: 'etapas', crops: 'cultivos', campaigns: 'campanas', staff: 'personal', 'plot-campaign-areas': 'superficie-por-campana',
-  recipes: 'recetas', 'recipe-lines': 'recetas', 'import-records': 'procedencia', account: 'acceso-local',
+  recipes: 'recetas', 'recipe-lines': 'recetas', 'import-records': 'procedencia', account: 'acceso-local', users: 'usuarios',
 };
 
 /** The help key of a backoffice section; null for a section without help. */

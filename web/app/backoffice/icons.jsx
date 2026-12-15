@@ -27,6 +27,7 @@ const paths = {
   'recipe-lines': 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   'import-records': 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4l3 2',
   staff: 'M4 5h16v14H4zM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16c.4-2 1.5-3 3-3s2.6 1 3 3M14.5 9h3M14.5 13h3',
+  users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.3M17 12.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM17 17.5v4M17 20h2',
   'operacion-del-negocio': 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
   // Controls.
   'menu-collapse': 'M4 4h16v16H4zM9 4v16M15.5 9.5L13 12l2.5 2.5',

@@ -1,17 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { identityName, identityRole, initialsOf, isPersonalAccount } from './accounts.mjs';
 import { api, errorMessage, send } from './api.mjs';
 import { Field } from './field.jsx';
 import { usePageHelp } from './help-panel.jsx';
+import { PasswordChangeForm } from './password.jsx';
 import {
   applyTheme, lastIdentityKey, readTheme, resolveTheme, themeLabel, themeStorageKey, toggleTheme,
 } from './theme.mjs';
 
 // The logged-in user's own settings (S2): the top-right user menu, the quick theme toggle and the "Mi cuenta" section.
-// Accounts are the temporary local administrator until invitation-based accounts are wired (L3).
+// The identity is a personal account or, in local development, the temporary local administrator (railway-staging S2).
 
-export const accountType = 'Administrador local temporal';
 const staleMessage = errorMessage(409, { error: 'Stale revision' });
 
 function readLocal(key) {
@@ -27,7 +28,8 @@ function writeLocal(key, value) {
  * reloads the stored preference and says so.
  */
 export function useThemePreference(identity) {
-  const email = identity?.email ?? null;
+  // Nothing loads until a temporary password is changed: the API answers every other request with 403.
+  const email = identity && !identity.mustChangePassword ? identity.email : null;
   const csrfToken = identity?.csrfToken;
   const storageKey = themeStorageKey(email);
   const [state, setState] = useState({ theme: null, revision: 0, status: 'idle', saving: false, error: '', notice: '' });
@@ -73,14 +75,6 @@ export function useThemePreference(identity) {
   return { ...state, theme: state.theme ?? 'light', choose };
 }
 
-/** Up to two capitals from the email's name part: "ana.perez@…" is AP, "admin@…" is AD. */
-export function initialsOf(email) {
-  const name = String(email ?? '').split('@')[0];
-  const words = name.split(/[._-]+/).filter(Boolean);
-  const letters = words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2);
-  return (letters || '?').toUpperCase();
-}
-
 const moon = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
   <path d="M15.5 12.6A6.5 6.5 0 0 1 7.4 4.5a6.5 6.5 0 1 0 8.1 8.1Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>;
 const sun = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
@@ -96,7 +90,8 @@ export function ThemeToggle({ preference }) {
 }
 
 /**
- * The identity button (initials and email) and its menu: the quick theme toggle, "Mi cuenta" and "Cerrar sesión".
+ * The identity button (initials and name: the display name, else the email) and its menu, headed by the name, the email
+ * and the role: the quick theme toggle, "Mi cuenta" and "Cerrar sesión".
  * Escape, a click outside or a choice close it; the focus returns to the button.
  */
 export function UserMenu({ identity, preference, onAccount, onLogout, busy }) {
@@ -114,14 +109,15 @@ export function UserMenu({ identity, preference, onAccount, onLogout, busy }) {
   }, [open, close]);
   const choose = action => () => { close(); action(); };
   const next = toggleTheme(preference.theme);
+  const name = identityName(identity);
   return <div ref={root} className="bo-user" onKeyDown={event => { if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); } }}>
     <button ref={button} type="button" id="bo-user-menu-button" className="bo-user-button" aria-expanded={open} aria-controls="bo-user-menu"
-      aria-label={`Cuenta de ${identity.email}`} onClick={() => setOpen(value => !value)}>
-      <span className="bo-avatar" aria-hidden="true">{initialsOf(identity.email)}</span>
-      <span className="bo-user-email">{identity.email}</span>
+      aria-label={`Cuenta de ${name}`} onClick={() => setOpen(value => !value)}>
+      <span className="bo-avatar" aria-hidden="true">{initialsOf(name)}</span>
+      <span className="bo-user-email">{name}</span>
       <span className="bo-chevron" aria-hidden="true" /></button>
     <div id="bo-user-menu" className="bo-user-menu" hidden={!open}>
-      <p className="bo-user-menu-head"><strong>{identity.email}</strong><small>{accountType}</small></p>
+      <p className="bo-user-menu-head"><strong>{name}</strong>{name !== identity.email && <small>{identity.email}</small>}<small>{identityRole(identity)}</small></p>
       <ul>
         <li><button ref={first} type="button" id="bo-menu-theme" disabled={preference.saving}
           onClick={() => preference.choose(next)}>
@@ -133,18 +129,29 @@ export function UserMenu({ identity, preference, onAccount, onLogout, busy }) {
   </div>;
 }
 
-/** "Mi cuenta": who is logged in and their preferences, for now the theme (saved at once on change). */
-export function AccountSection({ identity, preference }) {
+/**
+ * "Mi cuenta": who is logged in, their preferences (for now the theme, saved at once on change) and, for a personal
+ * account, the password change. `onPasswordChanged()` reloads the session after a change.
+ */
+export function AccountSection({ identity, preference, onPasswordChanged }) {
   usePageHelp();
+  const [notice, setNotice] = useState('');
   const busy = preference.status === 'loading' || preference.saving;
+  const personal = isPersonalAccount(identity);
+  async function changed() {
+    setNotice('Tu contraseña se cambió. Úsala la próxima vez que ingreses.');
+    await onPasswordChanged();
+  }
   return <>
     <header><div><p className="bo-kicker">Tu cuenta · {identity.email}</p><h1>Mi cuenta</h1>
       <p>Tus datos de acceso y tus preferencias. Se guardan para tu usuario y te siguen en cualquier navegador.</p></div></header>
     <div className="bo-account">
       <section className="bo-list bo-detail" aria-labelledby="bo-account-identity"><h2 id="bo-account-identity">Identidad</h2>
         <dl>
+          {personal && <div><dt>Nombre</dt><dd>{identityName(identity)}</dd></div>}
           <div><dt>Email</dt><dd>{identity.email}</dd></div>
-          <div><dt>Tipo de cuenta</dt><dd>{accountType}<small className="bo-cell-note">Las cuentas por invitación todavía no están habilitadas.</small></dd></div>
+          <div><dt>{personal ? 'Rol' : 'Tipo de cuenta'}</dt><dd>{identityRole(identity)}{!personal
+            && <small className="bo-cell-note">Solo para desarrollo local. En el servidor cada persona ingresa con su propia cuenta.</small>}</dd></div>
         </dl>
       </section>
       <section className="bo-editor bo-preferences" aria-labelledby="bo-account-preferences"><h2 id="bo-account-preferences">Preferencias</h2>
@@ -160,6 +167,10 @@ export function AccountSection({ identity, preference }) {
         {preference.notice && <p className="bo-notice" role="status">{preference.notice}</p>}
         {preference.error && <p className="bo-error" role="alert">{preference.error}</p>}
       </section>
+      {personal && <section className="bo-editor bo-password" aria-labelledby="bo-account-password"><h2 id="bo-account-password">Cambiar contraseña</h2>
+        <PasswordChangeForm identity={identity} idPrefix="bo-account-password" submitLabel="Cambiar contraseña" onChanged={changed} />
+        {notice && <p className="bo-notice" role="status">{notice}</p>}
+      </section>}
     </div>
   </>;
 }

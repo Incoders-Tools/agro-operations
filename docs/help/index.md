@@ -19,7 +19,8 @@ Una ayuda por pantalla del backoffice. Formato, carga en la interfaz y regla de 
 | [cultivos](cultivos.md) | Cultivos | Catálogo de cultivos usado en el historial de los lotes, en las órdenes de trabajo y en los análisis de semillas. |
 | [campanas](campanas.md) | Campañas | Catálogo de campañas agrícolas que ordena el historial de lotes, análisis, superficies y órdenes de trabajo. |
 | [personal](personal.md) | Personal | Personal de la empresa (ingenieros, administrativos y otros); los ingenieros activos son los responsables elegibles en las OT. |
+| [usuarios](usuarios.md) | Usuarios | Cuentas personales para ingresar al backoffice; el administrador las crea, les asigna un rol y restablece contraseñas. |
 | [superficie-por-campana](superficie-por-campana.md) | Superficie por campaña | Superficie de un lote en una campaña determinada, cuando difiere de la superficie de referencia del lote. |
 | [recetas](recetas.md) | Recetas | Planes internos de tratamiento por lote y campaña con sus líneas de producto; no son prescripciones oficiales. |
 | [procedencia](procedencia.md) | Procedencia | Registro de solo lectura del origen de cada dato importado de la planilla y de si ya fue verificado. |
-| [acceso-local](acceso-local.md) | Acceso local y administración | Inicio del sistema local, ingreso con el administrador temporal, credenciales, importación y respaldos (para el sysadmin). |
+| [acceso-local](acceso-local.md) | Acceso local y administración | Ingreso con cuenta personal o con el administrador local, contraseña temporal, sistema local, importación y respaldos. |

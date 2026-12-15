@@ -13,6 +13,9 @@ const conflicts = {
   'Duplicate link': 'Ese proveedor ya está vinculado a este cliente.',
   'Comparison is not open': 'Esta comparación ya está decidida. Reábrela para cambiarla.',
   'Comparison is not decided': 'Esta comparación ya está abierta. Actualiza la vista.',
+  // Personal accounts (railway-staging S2).
+  'Duplicate email': 'Ya existe una cuenta con ese email.',
+  'At least one active administrator is required': 'Debe quedar al menos un administrador activo.',
 };
 
 const required = {
@@ -35,12 +38,15 @@ const required = {
   'Requested on': 'Indica la fecha de solicitud.',
   Title: 'El título es obligatorio.',
   'Full name': 'El nombre completo es obligatorio.',
+  Email: 'El email es obligatorio.',
+  'Display name': 'El nombre es obligatorio.',
 };
 
 // "<Field> must be at most N characters": the field as the subject of the Spanish message.
 const limitedFields = {
   'Full name': 'El nombre completo', Title: 'El título', 'License number': 'La matrícula', Description: 'La descripción',
-  Parameter: 'El parámetro', Unit: 'La unidad', Depth: 'La profundidad', Station: 'La estación',
+  Parameter: 'El parámetro', Unit: 'La unidad', Depth: 'La profundidad', Station: 'La estación', Email: 'El email',
+  'Display name': 'El nombre',
 };
 const limited = /^(.+) must be at most (\d+) characters$/;
 
@@ -88,6 +94,16 @@ const validations = {
   'Thousand seed weight must be positive and fit numeric(10,4)': 'El peso de 1000 semillas debe ser mayor que 0 y tener hasta 4 decimales.',
   // User preferences (S2 of the shell round).
   'Theme must be light or dark': 'Elige el tema claro u oscuro.',
+  // Personal accounts and the password change (railway-staging S2).
+  'Role must be one of: administrador, ingeniero': 'Elige el rol: Administrador o Ingeniero.',
+  'Role must be administrador or ingeniero': 'Elige el rol: Administrador o Ingeniero.',
+  'Invalid email': 'Revisa el email: no tiene un formato válido.',
+  'Display name must have at most 200 characters': 'El nombre admite hasta 200 caracteres.',
+  'Email and password are required': 'Indica tu email y tu contraseña.',
+  'Current password is incorrect': 'La contraseña actual no es correcta.',
+  'Password must have at least 12 characters, with upper and lower case letters and a digit':
+    'La contraseña debe tener al menos 12 caracteres, con mayúsculas, minúsculas y un número.',
+  'New password must be different': 'La nueva contraseña debe ser distinta de la actual.',
 };
 
 // The same API text can mean different things per request: "Reason is required" cancels an order or decides a comparison.
@@ -120,24 +136,47 @@ function validationMessage(text, path) {
   return choices.find(([prefix]) => text.startsWith(prefix))?.[1] ?? generic;
 }
 
+// 403 answers that are not a failed CSRF check (railway-staging S2).
+export const passwordChangeRequired = 'Password change required';
+const forbidden = {
+  [passwordChangeRequired]: 'Cambia tu contraseña temporal para continuar.',
+  'Administrator role required': 'Solo un administrador puede gestionar usuarios.',
+};
+
+/**
+ * The Spanish message of an API failure. `login` marks the login request: 'accounts' (email and password) or true /
+ * 'local-admin' (the single local password), which word a 401 differently.
+ */
 export function errorMessage(status, body, { login = false, path } = {}) {
   const text = body && typeof body === 'object' ? body.error : undefined;
+  if (status === 401 && login === 'accounts') return 'Email o contraseña incorrectos.';
   if (status === 401) return login ? 'Contraseña incorrecta. Inténtalo de nuevo.' : 'La sesión terminó. Ingresa de nuevo.';
-  if (status === 403) return 'No se pudo validar la solicitud. Actualiza la sesión.';
+  if (status === 429) return 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.';
+  if (status === 403) return forbidden[text] ?? 'No se pudo validar la solicitud. Actualiza la sesión.';
   if (status === 409) return conflicts[text] ?? stale;
   if (status === 404) return 'El registro relacionado ya no existe. Actualiza los listados.';
-  if (status >= 500) return 'La API privada no responde. Inicia el servidor local.';
+  if (status >= 500) return 'La API no responde. Inténtalo de nuevo en unos minutos.';
   if (status === 400) return validationMessage(text, path);
   return generic;
 }
 
 export const sessionEndedMessage = errorMessage(401, null);
 
-export async function api(path, options = {}) {
+/** Dispatched on window when the API asks for the temporary password to be changed first; the workspace listens. */
+export const passwordChangeEvent = 'terra-ia:password-change-required';
+
+// `login` words a failed login for its mode (errorMessage). The thrown Error carries the HTTP `status` and the API's own
+// `apiError` text, so a caller can react to one answer without matching Spanish words.
+export async function api(path, options = {}, { login } = {}) {
   const response = await fetch(`/api/v1/${path}`, { cache: 'no-store', credentials: 'same-origin', ...options });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(errorMessage(response.status, body, { login: path === 'session' && options.method === 'POST', path }));
+    const isLogin = path === 'session' && options.method === 'POST';
+    const error = new Error(errorMessage(response.status, body, { login: isLogin ? login ?? true : false, path }));
+    error.status = response.status;
+    error.apiError = body && typeof body === 'object' ? body.error : undefined;
+    if (response.status === 403 && error.apiError === passwordChangeRequired) globalThis.window?.dispatchEvent(new Event(passwordChangeEvent));
+    throw error;
   }
   return response.status === 204 ? null : response.json();
 }

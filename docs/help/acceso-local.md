@@ -1,20 +1,27 @@
 ---
 screen: acceso-local
 title: Acceso local y administración
-summary: Inicio del sistema local, ingreso con el administrador temporal, credenciales, importación y respaldos (para el sysadmin).
+summary: Ingreso con cuenta personal o con el administrador local, contraseña temporal, sistema local, importación y respaldos.
 video:
-reviewed: 2026-11-30
-related: [procedencia, personal]
+reviewed: 2026-12-14
+related: [usuarios, procedencia, personal]
 ---
 
 # Acceso local y administración
 
 ## Para qué sirve
 
-Explica cómo se pone en marcha el sistema en la computadora local, cómo se ingresa y dónde quedan las credenciales, los
-datos y los respaldos. Está pensada para el sysadmin; quien solo usa el backoffice necesita los pasos de "Ingresar".
+Explica cómo se ingresa al backoffice, en el servidor de staging con una cuenta personal o en la computadora local con
+el administrador temporal, cómo se cambia la contraseña y cómo se pone en marcha el sistema local (credenciales, datos
+y respaldos). Quien solo usa el backoffice necesita los pasos de "Ingresar con tu cuenta" y "Cambiar la contraseña".
 
 ## Conceptos
+
+**Cuenta personal**: en el servidor de staging cada persona ingresa con su email y su contraseña. Las cuentas las crea
+un administrador en **Administración › Usuarios** (ver Usuarios); no hay registro abierto.
+
+**Contraseña temporal**: la genera el sistema al crear la cuenta o al restablecer la contraseña, y el administrador la
+entrega por un canal privado. Sirve solo para el primer ingreso: antes de abrir el backoffice se pide elegir una propia.
 
 **Sistema local**: tres piezas que corren solo en esta computadora (dirección `127.0.0.1`, no accesibles desde la red):
 
@@ -24,8 +31,8 @@ datos y los respaldos. Está pensada para el sysadmin; quien solo usa el backoff
 | API protegida | `http://127.0.0.1:5081` (o el siguiente puerto libre hasta 5099) | Atiende al backoffice; exige sesión. |
 | Vista web | `http://127.0.0.1:3200/backoffice` (o el siguiente puerto libre hasta 3299) | El backoffice. En `/` hay una demostración con datos inventados que nunca usa la base privada. |
 
-**Administrador local temporal**: un único usuario de desarrollo para ingresar mientras no existan las cuentas con
-invitación. Solo funciona en modo desarrollo y en esta computadora. No es el personal de la empresa (ver Personal).
+**Administrador local temporal**: un único usuario de desarrollo para ingresar en la computadora local, con una sola
+contraseña. Solo funciona en modo desarrollo y en esta computadora; en el servidor se usan cuentas personales. No es el personal de la empresa (ver Personal).
 
 **Credenciales**: se generan solas la primera vez y se guardan protegidas para el usuario de Windows que las creó
 (DPAPI) en `.local/backoffice-credentials.json`, dentro de la carpeta del repositorio e ignoradas por git.
@@ -37,7 +44,27 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
 
 ## Cómo se hace
 
-**Iniciar el sistema**
+**Ingresar con tu cuenta (servidor de staging)**
+
+1. Abre la dirección del backoffice que te dio el administrador.
+2. Escribe tu **Email** y tu **Contraseña** y pulsa **Ingresar al backoffice**. El backoffice se abre en
+   **Órdenes de trabajo**.
+3. Si es tu primer ingreso o te restablecieron la contraseña, se abre "Cambia tu contraseña temporal": escribe la
+   **Contraseña temporal**, la **Contraseña nueva** y repítela, y pulsa **Cambiar y entrar**. La nueva necesita al
+   menos 12 caracteres, con mayúsculas, minúsculas y un número, y debe ser distinta de la temporal.
+4. Arriba a la derecha ves tu nombre y tu rol (Administrador o Ingeniero).
+
+**Cambiar la contraseña**
+
+1. Abre el menú de tu usuario (arriba a la derecha) y elige **Mi cuenta**.
+2. En **Cambiar contraseña**, escribe la actual, la nueva y repítela, y pulsa **Cambiar contraseña**.
+
+**Si olvidaste la contraseña**
+
+1. Pídele a un administrador que la restablezca en **Administración › Usuarios**. Te entregará una contraseña
+   temporal nueva; al ingresar con ella, elige una propia.
+
+**Iniciar el sistema local**
 
 1. Ejecuta `C:\shortcuts\run-agro-operations-local.bat` (o el acceso directo del menú Inicio). Es el único lanzador.
 2. El lanzador ejecuta `tools/start-local.ps1`, que inicia Docker Desktop si hace falta, levanta la base de datos,
@@ -45,7 +72,7 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
    backoffice en el navegador.
 3. Deja abierta la ventana de la API mientras trabajas.
 
-**Ingresar**
+**Ingresar en el sistema local**
 
 1. Si no conoces la contraseña, abre PowerShell **como el mismo usuario de Windows** y ejecuta en forma interactiva
    `tools/show-backoffice-login.ps1`. Muestra el usuario y la contraseña en pantalla.
@@ -84,7 +111,14 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
 
 | Situación | Mensaje |
 | --- | --- |
-| Contraseña incorrecta | Contraseña incorrecta. Inténtalo de nuevo. |
+| Email o contraseña incorrectos (staging) | Email o contraseña incorrectos. |
+| Contraseña local incorrecta | Contraseña incorrecta. Inténtalo de nuevo. |
+| Demasiados intentos de ingreso seguidos | Demasiados intentos. Espera un minuto e inténtalo de nuevo. |
+| La contraseña nueva no cumple la política | Al menos 12 caracteres, con mayúsculas, minúsculas y un número. |
+| Las dos contraseñas nuevas no coinciden | Las contraseñas nuevas no coinciden. |
+| La nueva es igual a la actual | La nueva contraseña debe ser distinta de la actual. |
+| La contraseña actual no es la correcta | La contraseña actual no es correcta. |
+| Falta cambiar la contraseña temporal | Se abre la pantalla "Cambia tu contraseña temporal". |
 | La sesión venció o se cerró | La sesión terminó. Ingresa de nuevo. |
 | La API no está corriendo | La API privada no responde. Inicia el servidor local. |
 | El token de seguridad no coincide | No se pudo validar la solicitud. Actualiza la sesión. |
@@ -96,21 +130,30 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
   con un error en lugar de resetear.
 - No hay borrado de datos desde el backoffice. Restaurar un respaldo reemplaza la base completa: es una acción
   destructiva y requiere una decisión explícita.
-- Este acceso es solo para desarrollo local; nunca se habilita en un servidor público.
+- El administrador local temporal es solo para desarrollo local; nunca se habilita en un servidor público. En el
+  servidor de staging se ingresa solo con cuentas personales.
+- El mensaje de ingreso fallido es el mismo para un email desconocido y para una contraseña equivocada.
 
 ## Preguntas abiertas
 
-Ninguna por ahora. Las cuentas con invitación por email están en `docs/identity-contract.md`.
+Ninguna por ahora. Las invitaciones por email llegarán cuando exista un dominio de correo verificado
+(`docs/identity-contract.md`).
 
 ## Notas técnicas
 
 - Requisitos de la API: `ASPNETCORE_ENVIRONMENT=Development`, `AGRO_LOCAL_ADMIN_EMAIL`, `AGRO_LOCAL_ADMIN_PASSWORD` (24
   caracteres o más) y `AGRO_LOCAL_DATABASE` apuntando a un PostgreSQL en `127.0.0.1`; los arma
   `tools/start-backoffice-api.ps1`.
-- Sesión: `POST /api/v1/session` (contraseña), `GET /api/v1/session` (identidad y token CSRF),
-  `POST /api/v1/session/logout` (con `X-Agro-CSRF`). Cookie HttpOnly, SameSite=Strict, ocho horas. Las claves de
+- Modo de ingreso: `GET /api/v1/session/options` responde `accounts` (email y contraseña) o `local-admin` (solo la
+  contraseña local); la pantalla de ingreso se arma según eso.
+- Sesión: `POST /api/v1/session` (email y contraseña), `GET /api/v1/session` (identidad, rol, `mustChangePassword` y
+  token CSRF), `POST /api/v1/session/logout` y `POST /api/v1/session/password` (con `X-Agro-CSRF`). Mientras falte
+  cambiar la contraseña temporal, la API responde 403 "Password change required" a todo lo demás. Cookie HttpOnly, SameSite=Strict, ocho horas. Las claves de
   protección de datos viven en `.local/keys`.
 - Toda escritura requiere la cabecera `X-Agro-CSRF`; sin sesión, la API responde 401.
 - Las migraciones se aplican en orden (`001`, `003` en adelante), solo las que faltan, enviadas a `psql` como UTF-8 para
   conservar los acentos.
+- Servidor de staging (Railway): el servicio web (`web/Dockerfile`) habilita el backoffice con `AGRO_BACKOFFICE=1` y
+  envía `/api/v1` a la API por la red privada (`AGRO_API_URL`); la demostración de `/` no existe ahí. La cookie de
+  sesión es HttpOnly, Secure y SameSite=Strict, a través del mismo origen.
 - Contratos: `docs/local-access-contract.md`, `docs/local-preview-contract.md`, `docs/platform-contract.md`.

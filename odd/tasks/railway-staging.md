@@ -25,9 +25,9 @@ no secrets, no client data; real data travels only from the private local databa
   pre-deploy step tracked in a `schema_migrations` table so later environments are created the same way.
 
 ## Tasks
-- T1 (S2, S4) worker: API accounts, production auth wiring, data-protection keys in PostgreSQL, migration runner
+- T1 (S2, S4) worker | done: API accounts, production auth wiring, data-protection keys in PostgreSQL, migration runner
   (pre-deploy), bootstrap admin, tests.
-- T2 (S1, S2) worker, parallel with T1: web production mode (Next standalone Dockerfile, env-driven API proxy,
+- T2 (S1, S2) worker | done: web production mode (Next standalone Dockerfile, env-driven API proxy,
   backoffice enabled outside dev by flag, demo notebook still local-only, help/business docs in the image), login with
   email + password, change-password screen, Administración › Usuarios screen.
 - T3 (S1, S4): Railway project, Postgres, services, variables, domain, first deploy, health; independent security

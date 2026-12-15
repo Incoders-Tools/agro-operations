@@ -3,8 +3,8 @@ screen: personal
 title: Personal
 summary: Personal de la empresa (ingenieros, administrativos y otros); los ingenieros activos son los responsables elegibles en las OT.
 video:
-reviewed: 2026-11-30
-related: [ordenes-de-trabajo, impresion-ot, acceso-local]
+reviewed: 2026-12-14
+related: [ordenes-de-trabajo, impresion-ot, acceso-local, usuarios]
 ---
 
 # Personal
@@ -15,8 +15,8 @@ Registra a las personas de la empresa que intervienen en el trabajo. Su uso prin
 **Ingeniero responsable** de una OT se elige de esta lista, y la OT impresa muestra su nombre, título, matrícula y
 teléfono. Hoy los únicos usuarios del sistema son ingenieros, pero en el futuro otra persona podrá cargar datos.
 
-Una persona del personal **no es una cuenta de acceso**: no inicia sesión. Cuando existan cuentas con invitación, cada
-cuenta podrá vincularse con su persona del personal.
+Una persona del personal **no es una cuenta de acceso**: no inicia sesión. Las cuentas se crean en **Administración ›
+Usuarios**, y cada cuenta puede vincularse con su persona del personal (ver Usuarios).
 
 ## Conceptos
 
@@ -102,4 +102,4 @@ Los mensajes de un campo aparecen debajo de él al guardar, y un resumen arriba 
   ("Responsible must be an active engineer") y bloquea sus datos hasta confirmar la OT.
 - Dominio: `src/AgroOperations.Api/Domain/StaffCatalog.cs`. Pantalla: `web/app/backoffice/staff.jsx` y `staff.mjs`; campos en la
   entidad `staff` de `schema.mjs`.
-- Las cuentas de acceso (identidad por invitación) siguen separadas: ver `docs/identity-contract.md`.
+- Las cuentas de acceso siguen separadas del personal: ver Usuarios y `docs/identity-contract.md`.

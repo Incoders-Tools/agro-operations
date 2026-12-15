@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation';
+import { demoEnabled } from './deployment.mjs';
 import Notebook from './preview.jsx';
 
 export const dynamic = 'force-dynamic';
 export default function Page() {
-  if (process.env.NODE_ENV !== 'development' || process.env.LOCAL_PREVIEW !== '1') notFound();
+  if (!demoEnabled(process.env)) notFound();
   return <Notebook />;
 }

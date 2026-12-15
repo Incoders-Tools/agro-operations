@@ -1,4 +1,5 @@
-# Send only the API sources required by the multi-stage build.
+# Send only what the two images build from: the API sources (Dockerfile) and the web app with the help and business
+# documents (web/Dockerfile). Everything else, including .local/, .env files, odd/ and tools/, stays out.
 **
 !src/
 !src/AgroOperations.Api/
@@ -6,3 +7,15 @@
 src/AgroOperations.Api/bin/
 src/AgroOperations.Api/obj/
 src/AgroOperations.Api/.env*
+!web/
+!web/**
+web/node_modules/
+web/.next/
+web/tests/
+web/AGENTS.md
+web/.env*
+!docs/help/
+!docs/help/**
+!docs/business/
+!docs/business/**
+**/.env*

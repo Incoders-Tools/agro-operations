@@ -2,7 +2,8 @@
 
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { AccountSection, ThemeToggle, UserMenu, useThemePreference } from './account.jsx';
-import { api, sessionEndedMessage } from './api.mjs';
+import { canManageAccounts, loginMode, loginPayload } from './accounts.mjs';
+import { api, passwordChangeEvent, sessionEndedMessage } from './api.mjs';
 import { brandName, brandTagline } from './brand.mjs';
 import { BusinessDocSection } from './business-doc.jsx';
 import { businessDocs } from './business/document.mjs';
@@ -15,14 +16,16 @@ import { helpKeyFor } from './help.mjs';
 import { HelpButton, HelpPanel, HelpProvider } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
 import {
-  groupOf, groupOpen, landingSection, menuReducer, menuStorageKey, navigationGroups, navigationPinned, railStorageKey, readMenuState, readRailState,
+  groupOf, groupOpen, landingSection, menuReducer, menuStorageKey, navigationGroupsFor, navigationPinned, railStorageKey, readMenuState, readRailState,
   sectionTitle } from './navigation.mjs';
 import WorkOrdersSection from './orders.jsx';
+import { PasswordChangeForm } from './password.jsx';
 import ProvidersSection from './providers.jsx';
 import QuoteComparisonsSection from './quotes.jsx';
 import SeedAnalysesSection from './seed-analyses.jsx';
 import { entities } from './schema.mjs';
 import StaffSection from './staff.jsx';
+import UsersSection from './users.jsx';
 
 // The menu (pinned sections and groups) lives in navigation.mjs; each section key needs a case in renderSection.
 // Sections outside the sidebar groups, reached from the user menu (S2).
@@ -82,8 +85,9 @@ function RailGroup({ group, listId, section, active, open, onOpen, onClose, onCh
 }
 
 // `params` carries the target of a cross-section link, such as the client whose quote comparisons to show.
-function renderSection(key, identity, params, navigate, preference) {
-  if (key === accountSection.key) return <AccountSection identity={identity} preference={preference} />;
+function renderSection(key, identity, params, navigate, preference, reloadSession) {
+  if (key === accountSection.key) return <AccountSection identity={identity} preference={preference} onPasswordChanged={() => reloadSession({ land: false })} />;
+  if (key === 'users' && canManageAccounts(identity)) return <UsersSection identity={identity} />;
   if (businessDocs[key]) return <BusinessDocSection key={key} identity={identity} docKey={key} />;
   if (key === 'work-orders') return <WorkOrdersSection identity={identity} navigate={navigate} />;
   if (key === 'staff') return <StaffSection identity={identity} />;
@@ -98,6 +102,9 @@ function renderSection(key, identity, params, navigate, preference) {
 export default function Backoffice() {
   const [identity, setIdentity] = useState(null);
   const [loading, setLoading] = useState(true);
+  // railway-staging S2: 'accounts' (email and password) or 'local-admin' (one local password), from session/options.
+  const [mode, setMode] = useState('accounts');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [section, setSection] = useState(landingSection);
   const [params, setParams] = useState({});
@@ -132,26 +139,50 @@ export default function Backoffice() {
 
   useEffect(() => {
     let active = true;
-    api('session').then(session => {
-      if (active) setIdentity(session);
-    }).catch(cause => {
+    const options = api('session/options').then(value => loginMode(value)).catch(() => loginMode(null));
+    const session = api('session').catch(cause => {
       if (active && cause.message !== sessionEndedMessage) setError(cause.message);
-    }).finally(() => { if (active) setLoading(false); });
+      return null;
+    });
+    Promise.all([options, session]).then(([nextMode, value]) => {
+      if (!active) return;
+      setMode(nextMode);
+      setIdentity(value);
+      setLoading(false);
+    });
     return () => { active = false; };
+  }, []);
+  // Any business request answered "Password change required" (api.mjs) brings back the change screen.
+  useEffect(() => {
+    const required = () => setIdentity(current => current && { ...current, mustChangePassword: true });
+    window.addEventListener(passwordChangeEvent, required);
+    return () => window.removeEventListener(passwordChangeEvent, required);
   }, []);
 
   async function login() {
     setBusy(true); setError('');
     try {
       const session = await api('session', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }),
-      });
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(loginPayload(mode, { email, password })),
+      }, { login: mode });
       setPassword('');
       // S4: every session starts on Órdenes de trabajo.
       setSection(landingSection); setParams({});
       setIdentity(session);
-    } catch (cause) { setError(cause.message); }
+    } catch (cause) { setPassword(''); setError(cause.message); }
     finally { setBusy(false); }
+  }
+  // After a password change: the session again (a new CSRF token, mustChangePassword off). `land` opens Órdenes de
+  // trabajo, as after logging in. If the change ended this session, the login screen says why.
+  async function reloadSession({ land }) {
+    try {
+      const session = await api('session');
+      if (land) { setSection(landingSection); setParams({}); }
+      setIdentity(session);
+    } catch (cause) {
+      setIdentity(null); setSection(landingSection); setParams({});
+      setError(cause.status === 401 ? 'Tu contraseña cambió. Ingresa de nuevo con la contraseña nueva.' : cause.message);
+    }
   }
   async function logout() {
     setBusy(true); setError('');
@@ -160,21 +191,39 @@ export default function Backoffice() {
     finally { setIdentity(null); setSection(landingSection); setParams({}); setBusy(false); }
   }
 
-  if (loading) return <main className="bo-login"><p role="status">Comprobando acceso local…</p></main>;
+  if (loading) return <main className="bo-login"><p role="status">Comprobando acceso…</p></main>;
+  const accounts = mode === 'accounts';
   // The login screen keeps its own help (acceso-local) as a link under the form.
   if (!identity) return <HelpProvider sectionKey="acceso-local"><main className="bo-login">
     <div className="bo-login-panel"><span className="bo-symbol" aria-hidden="true">✳</span><p className="bo-kicker">{brandName} · {brandTagline}</p>
       <h1>Tu espacio de trabajo</h1>
-      <p>Este registro es privado. Usa el administrador local temporal para consultar o cargar información.</p>
+      <p>{accounts ? 'Este registro es privado. Ingresa con el email y la contraseña de tu cuenta.'
+        : 'Este registro es privado. Usa el administrador local temporal para consultar o cargar información.'}</p>
       <ValidatedForm onSubmit={login}>
-        <Field id="bo-password" label="Contraseña local" messages={{ required: 'Escribe la contraseña local.' }}>
+        {accounts && <Field id="bo-email" label="Email" messages={{ required: 'Escribe tu email.' }}>
+          <input id="bo-email" type="email" autoComplete="username" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} required /></Field>}
+        <Field id="bo-password" label={accounts ? 'Contraseña' : 'Contraseña local'}
+          messages={{ required: accounts ? 'Escribe tu contraseña.' : 'Escribe la contraseña local.' }}>
           <input id="bo-password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></Field>
         <button type="submit" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar al backoffice'}</button></ValidatedForm>
       {error && <p className="bo-error" role="alert">{error}</p>}
       <p className="bo-login-help"><HelpButton variant="link" label="Ayuda para ingresar" /></p>
-      <small>La demostración de cuaderno de campo no usa estos datos.</small>
+      {!accounts && <small>La demostración de cuaderno de campo no usa estos datos.</small>}
     </div><HelpPanel /></main></HelpProvider>;
 
+  // railway-staging S2: a temporary password is changed before anything else opens.
+  if (identity.mustChangePassword) return <HelpProvider sectionKey="acceso-local"><main className="bo-login">
+    <div className="bo-login-panel"><span className="bo-symbol" aria-hidden="true">✳</span><p className="bo-kicker">{brandName} · {identity.email}</p>
+      <h1>Cambia tu contraseña temporal</h1>
+      <p>Ingresaste con una contraseña temporal. Elige una propia para entrar al backoffice; la temporal deja de servir.</p>
+      <PasswordChangeForm identity={identity} idPrefix="bo-forced-password" currentLabel="Contraseña temporal" submitLabel="Cambiar y entrar"
+        onChanged={() => reloadSession({ land: true })} />
+      {error && <p className="bo-error" role="alert">{error}</p>}
+      <p className="bo-login-help"><HelpButton variant="link" label="Ayuda para ingresar" />
+        <button type="button" id="bo-forced-logout" className="bo-link-button" disabled={busy} onClick={logout}>Cerrar sesión</button></p>
+    </div><HelpPanel /></main></HelpProvider>;
+
+  const navigationGroups = navigationGroupsFor(identity);
   const closeFlyout = () => setFlyout(null);
   const menuLabel = rail ? 'Expandir menú' : 'Contraer menú';
   return <HelpProvider sectionKey={helpKeyFor(section)}><div className={rail ? 'bo-app bo-rail' : 'bo-app'}>
@@ -217,7 +266,7 @@ export default function Backoffice() {
       <main className="bo-main">
         {error && <p className="bo-error" role="alert">{error}</p>}
         {preference.error && section !== accountSection.key && <p className="bo-error" role="alert">{preference.error}</p>}
-        {renderSection(section, identity, params, navigate, preference)}
+        {renderSection(section, identity, params, navigate, preference, reloadSession)}
       </main>
     </div>
     <HelpPanel />

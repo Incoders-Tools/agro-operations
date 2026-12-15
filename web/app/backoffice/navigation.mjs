@@ -4,6 +4,7 @@
 // scrollbar. State is {} to follow the active section's group, { open: groupKey } for the group the user opened, or
 // { open: null } when the user closed every group.
 
+import { canManageAccounts } from './accounts.mjs';
 import { businessDocs } from './business/document.mjs';
 import { entities } from './schema.mjs';
 
@@ -28,11 +29,18 @@ export const navigationGroups = [
   { key: 'documentation', title: 'Documentación', items: Object.entries(businessDocs).map(([key, title]) => ({ key, title })) },
 ];
 
+// railway-staging S2: Administración › Usuarios shows only to an administrator account (accounts.mjs canManageAccounts).
+const usersItem = { key: 'users', title: 'Usuarios' };
+const withUsers = navigationGroups.map(group => group.key === 'administration' ? { ...group, items: [...group.items, usersItem] } : group);
+
+/** The groups the identity sees: every group, with Usuarios only for an administrator account. */
+export const navigationGroupsFor = identity => canManageAccounts(identity) ? withUsers : navigationGroups;
+
 /** The group holding a section; undefined for a pinned section or one outside the menu. */
-export const groupOf = section => navigationGroups.find(group => group.items.some(item => item.key === section))?.key;
+export const groupOf = section => withUsers.find(group => group.items.some(item => item.key === section))?.key;
 
 /** The menu title of a section, '' when it is not in the menu. */
-export const sectionTitle = section => [...navigationPinned, ...navigationGroups.flatMap(group => group.items)].find(item => item.key === section)?.title ?? '';
+export const sectionTitle = section => [...navigationPinned, ...withUsers.flatMap(group => group.items)].find(item => item.key === section)?.title ?? '';
 
 export const menuStorageKey = 'terra-ia.backoffice.menu';
 

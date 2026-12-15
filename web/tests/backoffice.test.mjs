@@ -33,8 +33,8 @@ test('session, CSRF, missing record and server errors keep their existing wordin
   assert.equal(errorMessage(401, null), 'La sesión terminó. Ingresa de nuevo.');
   assert.equal(errorMessage(403, null), 'No se pudo validar la solicitud. Actualiza la sesión.');
   assert.equal(errorMessage(404, { error: 'Record not found' }), 'El registro relacionado ya no existe. Actualiza los listados.');
-  assert.equal(errorMessage(500, null), 'La API privada no responde. Inicia el servidor local.');
-  assert.equal(errorMessage(502, null), 'La API privada no responde. Inicia el servidor local.');
+  assert.equal(errorMessage(500, null), 'La API no responde. Inténtalo de nuevo en unos minutos.');
+  assert.equal(errorMessage(502, null), 'La API no responde. Inténtalo de nuevo en unos minutos.');
 });
 
 test('client payload trims text, sends empty optional values as null and passes the CUIT through', () => {

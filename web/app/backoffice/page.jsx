@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { backofficeEnabled } from '../deployment.mjs';
 import { brandTitle } from './brand.mjs';
 import { themeBootScript, themeRootId } from './theme.mjs';
 import Backoffice from './workspace.jsx';
@@ -13,7 +14,7 @@ export const metadata = { title: brandTitle(), robots: { index: false, follow: f
 // S2: the inline script marks the root with the cached theme before the first paint; the client changes data-theme after
 // hydration, so the root does not compare it with the server render.
 export default function Page() {
-  if (process.env.NODE_ENV !== 'development' || process.env.LOCAL_PREVIEW !== '1') notFound();
+  if (!backofficeEnabled(process.env)) notFound();
   return <div id={themeRootId} className="bo-root" suppressHydrationWarning>
     <script dangerouslySetInnerHTML={{ __html: themeBootScript() }} />
     <Backoffice />
