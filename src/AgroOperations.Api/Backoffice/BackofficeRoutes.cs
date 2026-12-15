@@ -5,13 +5,26 @@ using Npgsql;
 
 namespace AgroOperations.Api.Backoffice;
 
-/// <summary>Development-only local routes; production identity and authorization are separate work.</summary>
+/// <summary>
+/// Business routes behind a session: the Development local administrator (loopback database only) or personal accounts in a
+/// deployed environment, whose database is private to it.
+/// </summary>
 public static class BackofficeRoutes
 {
-    public static void Map(RouteGroupBuilder local, string connectionString)
+    /// <summary>Writes need the session's CSRF token in X-Agro-CSRF; reads do not.</summary>
+    public static async ValueTask<object?> RequireCsrf(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        if (HttpMethods.IsGet(context.HttpContext.Request.Method)) return await next(context);
+        var token = context.HttpContext.Request.Headers["X-Agro-CSRF"].ToString();
+        var claim = context.HttpContext.User.FindFirstValue("csrf");
+        return string.IsNullOrEmpty(token) || token != claim
+            ? Results.StatusCode(403) : await next(context);
+    }
+
+    public static void Map(RouteGroupBuilder local, string connectionString, bool loopbackDatabase = true)
     {
         var database = new NpgsqlConnectionStringBuilder(connectionString);
-        if (database.Host is not ("127.0.0.1" or "localhost"))
+        if (loopbackDatabase && database.Host is not ("127.0.0.1" or "localhost"))
             throw new InvalidOperationException("Local backoffice requires a loopback-only PostgreSQL host");
         // Refuse to advertise a healthy private API if the persisted database rejects these credentials.
         using (var probe = new NpgsqlConnection(connectionString)) probe.Open();
@@ -34,14 +47,7 @@ public static class BackofficeRoutes
         var seedAnalyses = new SeedAnalysisService(new PostgresSeedAnalysisRepository(connectionString));
         var staff = new StaffCatalog(new PostgresStaffRepository(connectionString));
         var preferences = new UserPreferenceService(new PostgresUserPreferenceRepository(connectionString));
-        var protectedRoutes = local.MapGroup("").RequireAuthorization().AddEndpointFilter(async (context, next) =>
-        {
-            if (HttpMethods.IsGet(context.HttpContext.Request.Method)) return await next(context);
-            var token = context.HttpContext.Request.Headers["X-Agro-CSRF"].ToString();
-            var claim = context.HttpContext.User.FindFirstValue("csrf");
-            return string.IsNullOrEmpty(token) || token != claim
-                ? Results.StatusCode(403) : await next(context);
-        });
+        var protectedRoutes = local.MapGroup("").RequireAuthorization().AddEndpointFilter(RequireCsrf);
         protectedRoutes.MapGet("/clients", () => Results.Json(operations.ListClients()));
         // Optional parent filters navigate client -> fields -> plots; without one, every row.
         protectedRoutes.MapGet("/fields", (Guid? clientId) => Results.Json(operations.ListFields(clientId)));
@@ -173,7 +179,7 @@ public static class BackofficeRoutes
     private static IResult Create<T>(Func<T> action) => Run(() => Results.Json(action(), statusCode: 201));
     private static IResult Change<T>(Func<T> action) => Run(() => Results.Json(action(), statusCode: 200));
     private static IResult Remove(Action action) => Run(() => { action(); return Results.NoContent(); });
-    private static IResult Run(Func<IResult> action)
+    internal static IResult Run(Func<IResult> action)
     {
         try { return action(); }
         catch (DomainValidationException error) { return Results.BadRequest(new { error = error.Message }); }

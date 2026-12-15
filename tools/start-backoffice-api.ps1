@@ -140,14 +140,33 @@ Ensure-Migration '012_analyses.sql' 'public.soil_analyses,public.soil_analysis_r
 Ensure-Migration '013_staff.sql' 'public.staff'
 Ensure-Migration '014_user_preferences.sql' 'public.user_preferences'
 
+$localDatabase = "Host=127.0.0.1;Port=5433;Database=agro_operations;Username=agro_dev;Password=$databasePassword"
+$apiProject = Join-Path $root 'src\AgroOperations.Api\AgroOperations.Api.csproj'
+# From 015 on, the API's migration runner applies migrations and records them in schema_migrations, as in staging. The
+# table checks above end at 014, so an untracked database is baselined there once: 001-014 are recorded, not rerun.
+$tracked = & docker.exe compose -p $project -f $compose exec -T postgres psql -U agro_dev -d agro_operations -tAc "SELECT to_regclass('public.schema_migrations') IS NOT NULL"
+if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect local PostgreSQL schema.' }
+$recorded = 0
+if ($tracked.Trim() -eq 't') {
+    $recorded = & docker.exe compose -p $project -f $compose exec -T postgres psql -U agro_dev -d agro_operations -tAc 'SELECT count(*) FROM public.schema_migrations'
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect local PostgreSQL schema.' }
+}
+$runnerArguments = @('migrate')
+if ([int]$recorded -eq 0) { $runnerArguments += @('--baseline', '014_user_preferences.sql') }
+$env:AGRO_DATABASE = $localDatabase
+try {
+    & dotnet.exe run --project $apiProject --no-launch-profile -- @runnerArguments
+    if ($LASTEXITCODE -ne 0) { throw "Local schema migration runner failed ($LASTEXITCODE)" }
+} finally { Remove-Item Env:AGRO_DATABASE -ErrorAction SilentlyContinue }
+
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:AGRO_LOCAL_ADMIN_EMAIL = $settings.email
 $env:AGRO_LOCAL_ADMIN_PASSWORD = $adminPassword
-$env:AGRO_LOCAL_DATABASE = "Host=127.0.0.1;Port=5433;Database=agro_operations;Username=agro_dev;Password=$databasePassword"
+$env:AGRO_LOCAL_DATABASE = $localDatabase
 Write-Host "Protected local API at http://127.0.0.1:$ApiPort/ (open the backoffice with tools/start-local.ps1)."
 Write-Host 'Stop this window with Ctrl+C. PostgreSQL data remains in its private Docker volume.'
 Push-Location $root
 try {
-    & dotnet.exe run --project (Join-Path $root 'src\AgroOperations.Api\AgroOperations.Api.csproj') --no-launch-profile -- --urls "http://127.0.0.1:$ApiPort"
+    & dotnet.exe run --project $apiProject --no-launch-profile -- --urls "http://127.0.0.1:$ApiPort"
     if ($LASTEXITCODE -ne 0) { throw "Local API stopped with code $LASTEXITCODE" }
 } finally { Pop-Location }

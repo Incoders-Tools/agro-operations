@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using AgroOperations.Api.Domain;
+using AgroOperations.Api.Identity;
 using AgroOperations.Api.Persistence;
 using Npgsql;
 
@@ -13,10 +15,13 @@ var schema = "test_" + Guid.NewGuid().ToString("N");
 var seedSchema = "test_" + Guid.NewGuid().ToString("N");
 var builder = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = schema };
 var seedBuilder = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = seedSchema };
+var runSchema = "test_" + Guid.NewGuid().ToString("N");
+var baselineSchema = "test_" + Guid.NewGuid().ToString("N");
 var migrations = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/AgroOperations.Api/Persistence/Migrations"));
 using var admin = new NpgsqlConnection(baseConnection);
 admin.Open();
-using (var create = new NpgsqlCommand($"CREATE SCHEMA \"{schema}\"; CREATE SCHEMA \"{seedSchema}\"", admin)) create.ExecuteNonQuery();
+using (var create = new NpgsqlCommand($"CREATE SCHEMA \"{schema}\"; CREATE SCHEMA \"{seedSchema}\"; CREATE SCHEMA \"{runSchema}\"; CREATE SCHEMA \"{baselineSchema}\"", admin))
+    create.ExecuteNonQuery();
 try
 {
     void Migrate(string connectionString, params string[] files)
@@ -31,7 +36,7 @@ try
     }
     string[] previousMigrations = ["001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql"];
     Migrate(builder.ConnectionString, [.. previousMigrations, "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql",
-        "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql"]);
+        "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql"]);
     var service = new OperationsService(new PostgresOperationsRepository(builder.ConnectionString));
     static void Check(bool condition, string label)
     {
@@ -1828,11 +1833,158 @@ try
     Check(StateBefore014(seedBuilder.ConnectionString) + "|" + PreferenceStateOf(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString) == rerunBefore &&
           seedPreferences.Get("owner@example.test") == new UserPreferences("dark", 1), "rerunning 014 changed stored rows or constraints");
 
-    Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, and the 014 user preferences");
+    // 015 on a database with rows in every earlier table keeps them and their constraints; a rerun over its own rows changes nothing.
+    string ConstraintsBefore015(string connectionString)
+    {
+        using var connection = new NpgsqlConnection(connectionString);
+        connection.Open();
+        using var command = new NpgsqlCommand("""
+            SELECT string_agg(conrelid::regclass::text || ':' || conname || ':' || pg_get_constraintdef(oid), ',' ORDER BY conrelid::regclass::text, conname)
+            FROM pg_constraint WHERE connamespace = current_schema()::regnamespace
+              AND conrelid::regclass::text NOT IN ('identity_accounts', 'data_protection_keys')
+            """, connection);
+        return (string)command.ExecuteScalar()!;
+    }
+    string? Text(string connectionString, string sql)
+    {
+        using var connection = new NpgsqlConnection(connectionString);
+        connection.Open();
+        using var command = new NpgsqlCommand(sql, connection);
+        return command.ExecuteScalar() is { } value and not DBNull ? Convert.ToString(value) : null;
+    }
+    string AccountStateOf(string connectionString) => Text(connectionString, """
+        SELECT string_agg(concat_ws(':', id, email, password_hash, active, security_stamp, display_name, role, staff_id, must_change_password,
+            revision, created_at, last_login_at), ',' ORDER BY id) FROM identity_accounts
+        """) ?? "";
+    string StateBefore015(string connectionString) => SnapshotOf(connectionString) + "|" + AttributeTablesOf(connectionString) + "|" +
+        WorkOrderStateOf(connectionString) + "|" + ProviderStateOf(connectionString) + "|" + AnalysisStateOf(connectionString) + "|" +
+        StaffStateOf(connectionString) + "|" + PreferenceStateOf(connectionString) + "|" + ConstraintsBefore015(connectionString);
+    var before015 = StateBefore015(seedBuilder.ConnectionString);
+    Migrate(seedBuilder.ConnectionString, "015_accounts.sql");
+    Check(StateBefore015(seedBuilder.ConnectionString) == before015, "015 changed rows or constraints of earlier tables");
+    var seedAccounts = new AccountService(seedBuilder.ConnectionString);
+    var seedAccount = seedAccounts.Create(new AccountDraft("Cuenta015@Example.test", "Cuenta 015", "ingeniero", seedEngineer.Id));
+    Check(seedAccount.Account is { Email: "cuenta015@example.test", Role: "ingeniero", Active: true, MustChangePassword: true, Revision: 1 } &&
+          seedAccount.Account.StaffId == seedEngineer.Id && AccountService.MeetsPolicy(seedAccount.TemporaryPassword) &&
+          seedAccount.TemporaryPassword.Length >= 16, "015 account create");
+    var accountState = AccountStateOf(seedBuilder.ConnectionString);
+    Check(Rejected<DomainDuplicateException>(() => seedAccounts.Create(new AccountDraft("CUENTA015@example.test", "Otra", "ingeniero", null)),
+              "case-insensitive duplicate email").Message == "Duplicate email" &&
+          Rejected<DomainValidationException>(() => seedAccounts.Create(new AccountDraft("otra@example.test", "Otra", "gerente", null)),
+              "unknown role").Message == "Role must be administrador or ingeniero" &&
+          AccountStateOf(seedBuilder.ConnectionString) == accountState, "rejected accounts changed stored rows");
+    Reject<DomainNotFoundException>(() => seedAccounts.Create(new AccountDraft("otra@example.test", "Otra", "ingeniero", Guid.NewGuid())), "missing staff");
+    Check(AccountStateOf(seedBuilder.ConnectionString) == accountState, "account with a missing staff member stored a row");
+    rerunBefore = StateBefore015(seedBuilder.ConnectionString) + "|" + accountState + "|" + ConstraintsOf(seedBuilder.ConnectionString);
+    Migrate(seedBuilder.ConnectionString, "015_accounts.sql");
+    Check(StateBefore015(seedBuilder.ConnectionString) + "|" + AccountStateOf(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString) ==
+          rerunBefore, "rerunning 015 changed stored rows or constraints");
+
+    // S4: the migration runner applies every migration once, in name order, records it in schema_migrations and does nothing on
+    // a rerun; --baseline records the migrations an old launcher applied without running them; a failing migration rolls back.
+    var apiAssembly = Path.Combine(AppContext.BaseDirectory, "AgroOperations.Api.dll");
+    (int Code, string Output) RunMigrate(string? connectionString, Dictionary<string, string>? variables, params string[] arguments)
+    {
+        var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add(apiAssembly);
+        start.ArgumentList.Add("migrate");
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var name in new[] { "AGRO_DATABASE", "AGRO_BOOTSTRAP_ADMIN_EMAIL", "AGRO_BOOTSTRAP_ADMIN_PASSWORD" }) start.Environment.Remove(name);
+        if (connectionString is not null) start.Environment["AGRO_DATABASE"] = connectionString;
+        foreach (var (name, value) in variables ?? []) start.Environment[name] = value;
+        using var process = Process.Start(start) ?? throw new Exception("Unable to start the migration runner");
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(120_000)) { process.Kill(entireProcessTree: true); throw new Exception("Migration runner did not finish"); }
+        return (process.ExitCode, output.Result + error.Result);
+    }
+    string Recorded(string connectionString) => Text(connectionString, "SELECT to_regclass('schema_migrations')::text") is null ? "" :
+        Text(connectionString, "SELECT string_agg(name || '@' || applied_at, ',' ORDER BY name) FROM schema_migrations") ?? "";
+    string RecordedNames(string connectionString) => Text(connectionString, "SELECT to_regclass('schema_migrations')::text") is null ? "" :
+        Text(connectionString, "SELECT string_agg(name, ',' ORDER BY name) FROM schema_migrations") ?? "";
+    string Tables(string connectionString) =>
+        Text(connectionString, "SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = current_schema()") ?? "";
+    string[] migrationFiles = [.. Directory.GetFiles(migrations, "*.sql").Select(file => Path.GetFileName(file)).Order(StringComparer.Ordinal)];
+    var allMigrations = string.Join(",", migrationFiles);
+    Check(string.Join(",", MigrationRunner.Embedded().Select(migration => migration.Name)) == allMigrations, "the API ships every migration file");
+    var run = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = runSchema }.ConnectionString;
+    var fresh = RunMigrate(run, null);
+    Check(fresh.Code == 0 && RecordedNames(run) == allMigrations, $"fresh migrate did not record every migration: {fresh.Code} {fresh.Output}");
+    Check(Text(run, """
+        SELECT count(*) FROM pg_tables WHERE schemaname = current_schema()
+          AND tablename IN ('clients', 'identity_accounts', 'identity_invitations', 'staff', 'user_preferences', 'data_protection_keys')
+        """) == "6", "fresh migrate did not create the schema");
+    var recorded = Recorded(run);
+    var runTables = Tables(run);
+    var rerun = RunMigrate(run, null);
+    Check(rerun.Code == 0 && Recorded(run) == recorded && Tables(run) == runTables, $"rerunning migrate changed the database: {rerun.Output}");
+    Check(Rejected<MigrationException>(() => MigrationRunner.Apply(run, [.. MigrationRunner.Embedded(),
+              new Migration("999_failing.sql", "CREATE TABLE failing_probe (id int); SELECT 1 / 0;")]), "failing migration").Message.Contains("999_failing.sql") &&
+          Recorded(run) == recorded && Tables(run) == runTables, "a failing migration was not rolled back");
+    Check(RunMigrate(null, null).Code != 0, "migrate without AGRO_DATABASE succeeded");
+    Check(RunMigrate(new NpgsqlConnectionStringBuilder(run) { Password = "invalid-test-password" }.ConnectionString, null).Code != 0,
+        "migrate with rejected credentials succeeded");
+    Check(RunMigrate(run, null, "--unknown").Code != 0 && Recorded(run) == recorded, "migrate accepted an unknown argument");
+
+    // Railway hands out postgres:// URLs; both forms reach the same database.
+    var url = new NpgsqlConnectionStringBuilder(DatabaseConnection.Normalize("postgresql://user%40x:p%3Ass@db.internal:6543/rail%20way?sslmode=disable"));
+    Check(url is { Host: "db.internal", Port: 6543, Username: "user@x", Password: "p:ss", Database: "rail way", SslMode: SslMode.Disable } &&
+          new NpgsqlConnectionStringBuilder(DatabaseConnection.Normalize("postgres://u:p@h/db")).Port == 5432, "postgres URL parsing");
+    var runParts = new NpgsqlConnectionStringBuilder(run);
+    var runUrl = $"postgres://{Uri.EscapeDataString(runParts.Username!)}:{Uri.EscapeDataString(runParts.Password!)}@{runParts.Host}:{runParts.Port}/" +
+        $"{Uri.EscapeDataString(runParts.Database!)}?search_path={runSchema}";
+    var viaUrl = RunMigrate(runUrl, null);
+    Check(viaUrl.Code == 0 && Recorded(run) == recorded, "migrate through a postgres URL");
+
+    var baseline = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = baselineSchema }.ConnectionString;
+    // What the old launcher applied by table checks: everything up to 014 except 002.
+    Migrate(baseline, [.. previousMigrations, "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql",
+        "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql"]);
+    var oldTables = Tables(baseline);
+    Check(RunMigrate(baseline, null, "--baseline", "099_missing.sql").Code != 0 && RecordedNames(baseline) == "" && Tables(baseline) == oldTables,
+        "an unknown baseline changed the database");
+    var baselined = RunMigrate(baseline, null, "--baseline", "014_user_preferences.sql");
+    Check(baselined.Code == 0 && RecordedNames(baseline) == allMigrations, $"baseline did not record every migration: {baselined.Output}");
+    Check(Text(baseline, "SELECT to_regclass('identity_invitations')::text") is null &&
+          Text(baseline, "SELECT to_regclass('identity_accounts')::text") is not null &&
+          Text(baseline, "SELECT to_regclass('data_protection_keys')::text") is not null, "baseline ran a recorded migration or skipped 015");
+    var baselineRecorded = Recorded(baseline);
+    Check(RunMigrate(baseline, null, "--baseline", "014_user_preferences.sql").Code != 0 && Recorded(baseline) == baselineRecorded,
+        "baseline over a tracked database");
+
+    // The first administrator comes from the deployment only while no active administrator exists; the password never shows.
+    Dictionary<string, string> Bootstrap(string email, string password) =>
+        new() { ["AGRO_BOOTSTRAP_ADMIN_EMAIL"] = email, ["AGRO_BOOTSTRAP_ADMIN_PASSWORD"] = password };
+    string Accounts(string connectionString) => Text(connectionString, """
+        SELECT string_agg(concat_ws(':', email, role, active, must_change_password), ',' ORDER BY email) FROM identity_accounts
+        """) ?? "";
+    var weak = RunMigrate(run, Bootstrap("first@example.test", "Short-1a"));
+    Check(weak.Code != 0 && !weak.Output.Contains("Short-1a") && Accounts(run) == "", "a weak bootstrap password created an administrator");
+    const string bootstrapPassword = "Bootstrap-Password-42";
+    var bootstrapped = RunMigrate(run, Bootstrap("First@Example.test", bootstrapPassword));
+    Check(bootstrapped.Code == 0 && !bootstrapped.Output.Contains(bootstrapPassword) && Accounts(run) == "first@example.test:administrador:t:t",
+        $"bootstrap administrator: {bootstrapped.Output}");
+    Check(Text(run, $"SELECT count(*) FROM identity_accounts WHERE password_hash LIKE '%{bootstrapPassword}%'") == "0" &&
+          new AccountService(run).Login("FIRST@example.test", bootstrapPassword) is { Role: "administrador", MustChangePassword: true },
+        "bootstrap administrator cannot log in or stores the plain password");
+    Check(RunMigrate(run, Bootstrap("second@example.test", bootstrapPassword)).Code == 0 && Accounts(run) == "first@example.test:administrador:t:t",
+        "bootstrap created a second administrator while one is active");
+    using (var connection = new NpgsqlConnection(run))
+    {
+        connection.Open();
+        using var deactivate = new NpgsqlCommand("UPDATE identity_accounts SET active = false", connection);
+        deactivate.ExecuteNonQuery();
+    }
+    Check(RunMigrate(run, Bootstrap("second@example.test", bootstrapPassword)).Code == 0 &&
+          Accounts(run) == "first@example.test:administrador:f:t,second@example.test:administrador:t:t",
+        "bootstrap did not create an administrator when none is active");
+
+    Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, the 014 user preferences, the 015 accounts and the migration runner with its baseline and bootstrap administrator");
     return 0;
 }
 finally
 {
-    using var drop = new NpgsqlCommand($"DROP SCHEMA \"{schema}\" CASCADE; DROP SCHEMA \"{seedSchema}\" CASCADE", admin);
+    using var drop = new NpgsqlCommand(
+        $"DROP SCHEMA \"{schema}\" CASCADE; DROP SCHEMA \"{seedSchema}\" CASCADE; DROP SCHEMA \"{runSchema}\" CASCADE; DROP SCHEMA \"{baselineSchema}\" CASCADE", admin);
     drop.ExecuteNonQuery();
 }

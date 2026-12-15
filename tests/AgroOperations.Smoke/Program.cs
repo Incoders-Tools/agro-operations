@@ -23,6 +23,9 @@ var start = new ProcessStartInfo("dotnet")
 start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
 start.Environment["AGRO_LOCAL_ADMIN_PASSWORD"] = password;
 start.Environment["AGRO_LOCAL_ADMIN_EMAIL"] = "owner@example.test";
+// Neither run has a database: Development stays local-admin and Production maps nothing private.
+start.Environment.Remove("AGRO_DATABASE");
+start.Environment.Remove("PORT");
 using var server = Process.Start(start) ?? throw new Exception("Unable to start API");
 try
 {
@@ -50,6 +53,9 @@ try
         throw new Exception($"Unexpected anonymous domain read status: {(int)domainRead.StatusCode}");
     var anonymousSession = await client.GetAsync("/api/v1/session");
     if (anonymousSession.StatusCode != HttpStatusCode.Unauthorized) throw new Exception("Session was accessible anonymously");
+    var options = await client.GetAsync("/api/v1/session/options");
+    if (options.StatusCode != HttpStatusCode.OK || await options.Content.ReadAsStringAsync() != "{\"mode\":\"local-admin\"}")
+        throw new Exception("Local session options");
     var incorrect = await client.PostAsJsonAsync("/api/v1/session", new { password = "incorrect" });
     if (incorrect.StatusCode != HttpStatusCode.Unauthorized) throw new Exception("Invalid password accepted");
     if (handler.CookieContainer.GetCookies(client.BaseAddress!).Count != 0) throw new Exception("Rejected login set a cookie");
@@ -60,6 +66,20 @@ try
     using var parsed = JsonDocument.Parse(await session.Content.ReadAsStringAsync());
     var csrf = parsed.RootElement.GetProperty("csrfToken").GetString();
     if (string.IsNullOrEmpty(csrf)) throw new Exception("Missing session CSRF token");
+    if (parsed.RootElement.GetProperty("email").GetString() != "owner@example.test" ||
+        parsed.RootElement.GetProperty("role").GetString() != "administrador" ||
+        parsed.RootElement.GetProperty("accountType").GetString() != "local-admin" ||
+        parsed.RootElement.GetProperty("mustChangePassword").GetBoolean())
+        throw new Exception($"Local session body: {parsed.RootElement}");
+    // Accounts exist only outside Development: the local administrator has no password change and no administration.
+    using (var passwordChange = new HttpRequestMessage(HttpMethod.Post, "/api/v1/session/password")
+           { Content = JsonContent.Create(new { currentPassword = password, newPassword = "Another-Password-42" }) })
+    {
+        passwordChange.Headers.Add("X-Agro-CSRF", csrf);
+        if ((await client.SendAsync(passwordChange)).StatusCode != HttpStatusCode.NotFound ||
+            (await client.GetAsync("/api/v1/accounts")).StatusCode != HttpStatusCode.NotFound)
+            throw new Exception("Local admin mode mapped account routes");
+    }
     var noCsrf = await client.PostAsync("/api/v1/session/logout", null);
     if (noCsrf.StatusCode != HttpStatusCode.Forbidden) throw new Exception("Logout accepted without CSRF");
     using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/session/logout");
@@ -89,8 +109,11 @@ try
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { await Task.Delay(250); }
     }
     if (ready?.StatusCode != HttpStatusCode.OK ||
-        (await check.GetAsync("/api/v1/session")).StatusCode != HttpStatusCode.NotFound)
-        throw new Exception("Production exposed temporary local login");
+        (await check.GetAsync("/api/v1/session")).StatusCode != HttpStatusCode.NotFound ||
+        (await check.GetAsync("/api/v1/session/options")).StatusCode != HttpStatusCode.NotFound ||
+        (await check.GetAsync("/api/v1/accounts")).StatusCode != HttpStatusCode.NotFound ||
+        (await check.GetAsync("/api/v1/clients")).StatusCode != HttpStatusCode.NotFound)
+        throw new Exception("Production without a database exposed a session or private route");
     Console.WriteLine("PASS: local bootstrap not mapped in production");
     if (OperatingSystem.IsWindows()) CheckLauncherPipesUtf8(root);
     if (OperatingSystem.IsWindows()) CheckLauncherFindsFreePort(root);
