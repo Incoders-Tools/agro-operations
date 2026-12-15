@@ -30,9 +30,9 @@ no secrets, no client data; real data travels only from the private local databa
 - T2 (S1, S2) worker | done: web production mode (Next standalone Dockerfile, env-driven API proxy,
   backoffice enabled outside dev by flag, demo notebook still local-only, help/business docs in the image), login with
   email + password, change-password screen, Administración › Usuarios screen.
-- T3 (S1, S4): Railway project, Postgres, services, variables, domain, first deploy, health; independent security
+- T3 (S1, S4) | done: Railway project, Postgres, services, variables, domain, first deploy, health; independent security
   verification (risk items 1, 2, 5).
-- T4 (S3): data migration local -> staging, counts compared, first administrator handed to the owner.
+- T4 (S3) | done: data migration local -> staging, counts compared, first administrator handed to the owner.
 
 ## Log
 - L1 (owner, 2026-12-14, verbatim): "Este proyecto debemos levantarlo en mi instancia de railway de incoders-clients
@@ -46,3 +46,17 @@ no secrets, no client data; real data travels only from the private local databa
   web returns 404 outside `NODE_ENV=development` + `LOCAL_PREVIEW=1`; `002_identity.sql` (identity_accounts with
   password hash, active, security stamp) exists but was never applied to the private database nor wired to HTTP; the
   launcher applies migrations by table existence, not by a migrations table; the Dockerfile builds only the API.
+- L4 (verify): independent security review found no code blockers; fixed before exposure: reactivation revived old
+  sessions (stamp now rotates on active changes), unthrottled password change, --baseline on an empty database,
+  request logging, API build context. Commit 5692cfb.
+- L5 (T3 evidence): project terra-ia (workspace incoders-clients), environment staging, services Postgres (private, no
+  TCP proxy), api (private, no domain, pre-deploy migrate) and web (public domain). Staging applied 15 migrations and
+  created one administrator with a forced change; anonymous business routes 401, demo `/` 404, CSP/HSTS/frame/nosniff
+  headers present, spoofed X-Forwarded-For ignored. The bootstrap password was generated locally and set from the CLI;
+  it was never printed.
+- L6 (T4 evidence): staging volume backup "before-data-migration", then one transaction piped through `railway ssh`:
+  29 business tables, row counts identical to the private local database (28 clients, 174 fields, 468 plots, 367
+  inputs, 28 contractors, 82 labors, 1,064 provenance rows, 2 staff, 2 work orders, ...), 0 orphaned references,
+  accents intact, 28 firm next numbers. Administrator login on the public domain: 200, Secure cookie scoped to
+  /api/v1, business routes 403 until the temporary password is changed. Runbook in docs/deployment-staging.md.
+
