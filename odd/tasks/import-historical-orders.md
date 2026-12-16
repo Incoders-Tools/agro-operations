@@ -42,9 +42,9 @@ values here; the workbook is read at run time and the data goes only to the priv
  "products":[{"name":"<PRODUCTO>","dose":1.0,"unit":"<UNIDAD>"}]}],"raw":{...cells...}}
 
 ## Tasks
-- T1 worker (API): migration 016 (status importada, import types work_order), list paging + plotId filter, `dotnet
+- T1 worker (API) | done: migration 016 (status importada, import types work_order), list paging + plotId filter, `dotnet
   AgroOperations.Api.dll import-orders [--dry-run]` reading the JSON lines from stdin, tests.
-- T2 worker (tool), parallel with T1: `--export-orders <file>` in the WorkbookImport tool producing the JSON lines from
+- T2 worker (tool) | done: `--export-orders <file>` in the WorkbookImport tool producing the JSON lines from
   Registros (no database needed), tests with a synthetic workbook.
 - T3 worker (web): status importada, paging, notebook by plotId, badges, tests.
 - T4: independent verification; local backup + dry run + import + checks; staging deploy (api, web) by commit;

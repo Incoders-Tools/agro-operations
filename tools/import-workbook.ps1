@@ -1,9 +1,12 @@
 # Imports contractors, inputs, clients, fields and plots from the owner's workbook into the private local database and
 # continues each client's firm work order numbering after the workbook's highest number.
 # Start the database first with tools/start-local.ps1. The screen shows counts and row numbers only.
+# -ExportOrders <file> instead writes the historical work orders of Registros as JSON lines for the API importer
+# (no database, nothing else written).
 param(
     [Parameter(Mandatory = $true)][string]$Workbook,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [string]$ExportOrders
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -19,6 +22,24 @@ function Unprotect-Password([string]$ciphertext) {
 
 if (-not (Get-Command dotnet.exe -ErrorAction SilentlyContinue)) { throw '.NET SDK is required for the workbook import.' }
 if (-not (Test-Path -LiteralPath $Workbook -PathType Leaf)) { throw 'Workbook file not found.' }
+
+if ($ExportOrders) {
+    if ($DryRun) { throw '-ExportOrders cannot be combined with -DryRun.' }
+    # Resolved before Push-Location so a relative path stays relative to the caller's folder.
+    $target = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ExportOrders)
+    $arguments = @('run', '--project', $project, '--', '--workbook', (Resolve-Path -LiteralPath $Workbook).ProviderPath, '--export-orders', $target)
+    $env:OutputPath = 'bin\import\'
+    Push-Location $root
+    try {
+        & dotnet.exe @arguments
+        if ($LASTEXITCODE -ne 0) { throw "Order export failed with code $LASTEXITCODE" }
+    } finally {
+        Pop-Location
+        Remove-Item Env:OutputPath -ErrorAction SilentlyContinue
+    }
+    return
+}
+
 if (-not (Test-Path -LiteralPath $settingsFile)) { throw 'Private local credentials not found; run tools/start-local.ps1 first.' }
 $settings = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $databasePassword = Unprotect-Password $settings.databasePassword

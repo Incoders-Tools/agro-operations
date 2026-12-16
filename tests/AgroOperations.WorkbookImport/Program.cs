@@ -8,6 +8,18 @@ using AgroOperations.WorkbookImport;
 using Npgsql;
 
 // Every record value here is invented; the importer runs against a synthetic workbook built below.
+// The order export needs no database; "--export-only" runs just those checks.
+var exportTemp = Directory.CreateTempSubdirectory("agro-order-export-");
+try { OrderExportTests.Run(exportTemp.FullName, WriteWorkbook); }
+catch (Exception failure)
+{
+    Console.Error.WriteLine("FAIL: " + failure.Message);
+    return 1;
+}
+finally { exportTemp.Delete(recursive: true); }
+Console.WriteLine("PASS: order export of Registros as JSON lines with header lookup, grouping, dates, Excel errors and skipped products");
+if (args is ["--export-only"]) return 0;
+
 var baseConnection = Environment.GetEnvironmentVariable("AGRO_TEST_DATABASE");
 if (string.IsNullOrWhiteSpace(baseConnection))
 {
@@ -30,7 +42,7 @@ try
     {
         connection.Open();
         foreach (var file in new[] { "001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql",
-                     "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql", "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql" })
+                     "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql", "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql", "016_imported_orders.sql" })
         {
             using var command = new NpgsqlCommand(File.ReadAllText(Path.Combine(migrations, file)), connection);
             command.ExecuteNonQuery();
@@ -146,6 +158,8 @@ try
     OrderRow(6, Cell.Number("30"), "CLIENTE PRUEBA EXISTENTE");
     OrderRow(7, Cell.Number("9"), "Firma Sin Cliente");
     OrderRow(8, Cell.Number("99"), null);
+    // An error cell reads as empty in the import, as it did before the export kept errors.
+    orderRows[(8, 2)] = new("#REF!", Kind.Error);
 
     var workbook = Path.Combine(temp.FullName, "synthetic.xlsm");
     WriteWorkbook(workbook, new() { ["ACTIV-INSUMOS-MOMENTOS"] = cells, ["BASEDATOS"] = plotRows, ["Registros"] = orderRows });
@@ -367,6 +381,12 @@ static void WriteWorkbook(string path, Dictionary<string, Dictionary<(int Row, i
                     case Kind.Number:
                         xml.Append($"<c r=\"{reference}\"><v>{text}</v></c>");
                         break;
+                    case Kind.Error:
+                        xml.Append($"<c r=\"{reference}\" t=\"e\"><v>{text}</v></c>");
+                        break;
+                    case Kind.Date:
+                        xml.Append($"<c r=\"{reference}\" t=\"d\"><v>{text}</v></c>");
+                        break;
                     case Kind.Inline:
                         xml.Append($"<c r=\"{reference}\" t=\"inlineStr\"><is><t xml:space=\"preserve\">{text}</t></is></c>");
                         break;
@@ -416,7 +436,7 @@ static string ColumnName(int index)
     return name;
 }
 
-enum Kind { Shared, Inline, RichShared, Number }
+enum Kind { Shared, Inline, RichShared, Number, Error, Date }
 
 sealed record Cell(string Text, Kind Kind = Kind.Shared)
 {

@@ -223,8 +223,10 @@ public static partial class WorkbookImporter
         return false;
     }
 
+    private static string RowPayload(Dictionary<int, string> header, Dictionary<int, string> cells) => Payload(RowCells(header, cells));
+
     // Every cell of the row, keyed by its header text or, without one, by its column letter.
-    private static string RowPayload(Dictionary<int, string> header, Dictionary<int, string> cells)
+    private static Dictionary<string, string?> RowCells(Dictionary<int, string> header, Dictionary<int, string> cells)
     {
         var payload = new Dictionary<string, string?>();
         foreach (var (column, value) in cells.OrderBy(c => c.Key))
@@ -232,7 +234,7 @@ public static partial class WorkbookImporter
             var key = header.TryGetValue(column, out var name) && !string.IsNullOrWhiteSpace(name) ? name.Trim() : ColumnName(column);
             payload[payload.ContainsKey(key) ? $"{key} ({ColumnName(column)})" : key] = value;
         }
-        return Payload(payload);
+        return payload;
     }
 
     private static string ColumnName(int index)

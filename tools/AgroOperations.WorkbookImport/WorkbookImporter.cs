@@ -15,7 +15,7 @@ namespace AgroOperations.WorkbookImport;
 public static partial class WorkbookImporter
 {
     public const string SheetName = "ACTIV-INSUMOS-MOMENTOS";
-    private const string Usage = "Usage: AgroOperations.WorkbookImport --workbook <path> [--dry-run]";
+    private const string Usage = "Usage: AgroOperations.WorkbookImport --workbook <path> [--dry-run | --export-orders <file>]";
 
     private sealed record ContractorRow(int Row, ContractorDraft Draft, string Payload);
     private sealed record InputRow(int Row, InputDraft Draft, string Payload);
@@ -28,16 +28,20 @@ public static partial class WorkbookImporter
 
     public static int Run(string[] args, string? connectionString, TextWriter output, TextWriter error)
     {
-        string? workbook = null;
+        string? workbook = null, exportOrders = null;
         var dryRun = false;
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] == "--dry-run") dryRun = true;
             else if (args[i] == "--workbook" && i + 1 < args.Length) workbook = args[++i];
+            else if (args[i] == "--export-orders" && i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1])) exportOrders = args[++i];
             else return Fail(error, 2, $"Unknown argument at position {i + 1}. {Usage}");
         }
         if (string.IsNullOrWhiteSpace(workbook)) return Fail(error, 2, Usage);
         if (!File.Exists(workbook)) return Fail(error, 2, "Workbook file not found.");
+        // The export reads Registros only and never opens the database.
+        if (exportOrders is not null)
+            return dryRun ? Fail(error, 2, $"--export-orders cannot be combined with --dry-run. {Usage}") : ExportOrders(workbook, exportOrders, output, error);
         var hasDatabase = !string.IsNullOrWhiteSpace(connectionString);
         if (!hasDatabase && !dryRun) return Fail(error, 2, "AGRO_LOCAL_DATABASE is required to import.");
         if (hasDatabase)
