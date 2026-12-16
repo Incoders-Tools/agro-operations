@@ -64,7 +64,7 @@ estaba.
 | Nombre ya usado | Ya existe un registro con ese nombre. |
 | CUIT sin 11 dígitos | El CUIT debe tener 11 dígitos. |
 | Email inválido (se muestra mientras escribes) | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
-| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
+| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido: al menos 6 números; también admite espacios y + - ( ). |
 | Sitio web con espacios | El sitio web no puede tener espacios. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
 | Respuesta vacía o de más de 2000 caracteres | El botón **Responder** queda desactivado; si la API la rechaza: "Escribe una respuesta de hasta 2000 caracteres." |

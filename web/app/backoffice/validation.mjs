@@ -37,7 +37,7 @@ export const isPhone = value => {
   const text = String(value ?? '').trim();
   return /^[0-9 +\-()]*$/.test(text) && (text.match(/\d/g) ?? []).length >= 6;
 };
-export const phoneMessage = 'Escribe un teléfono válido, solo números, espacios y + - ( ).';
+export const phoneMessage = 'Escribe un teléfono válido: al menos 6 números; también admite espacios y + - ( ).';
 
 const indefinite = { el: 'un', la: 'una' };
 

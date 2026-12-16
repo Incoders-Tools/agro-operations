@@ -82,7 +82,7 @@ email, el formulario avisa si el formato no es válido; el aviso se va cuando el
 | Texto más largo que el máximo | El nombre completo no puede superar los 200 caracteres. (El título, 100; la matrícula, 50.) |
 | Una OT con un responsable inactivo o que no es ingeniero | El ingeniero responsable debe ser una persona activa con rol Ingeniero. Revisa Personal. |
 | Email inválido (se muestra mientras escribes) | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
-| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
+| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido: al menos 6 números; también admite espacios y + - ( ). |
 | Rol inválido | Elige el rol: Ingeniero, Administrativo u Otro. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
 

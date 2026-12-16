@@ -119,7 +119,7 @@ estaba.
 | Nombre vacío | Indica el nombre. |
 | CUIT sin 11 dígitos | El CUIT debe tener 11 dígitos. |
 | Email inválido (se muestra mientras escribes) | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
-| Celular con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
+| Celular con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido: al menos 6 números; también admite espacios y + - ( ). |
 | Nombre de firma ya usado | Ya existe un registro con ese nombre. |
 | Cliente nuevo cuyo nombre ya es una firma | Se crea sin firma y se avisa: "Ya existe una firma con ese nombre; agrega una firma comercial para este cliente." |
 | Próximo Nº menor o igual que la última OT | El próximo número debe ser mayor que N. |

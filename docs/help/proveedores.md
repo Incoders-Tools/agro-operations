@@ -110,7 +110,7 @@ estaba.
 | Rol de contacto inválido | Elige el rol del contacto: Ventas, Técnico u Otro. |
 | CUIT ya usado por otro proveedor (al escribirlo) | Ya existe un proveedor con este CUIT: Agro Ejemplo. (con el nombre del proveedor) |
 | CUIT ya usado por otro proveedor (al guardar) | Ya existe un proveedor con este CUIT. |
-| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
+| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido: al menos 6 números; también admite espacios y + - ( ). |
 | CUIT, email o sitio web inválidos | El CUIT debe tener 11 dígitos. / Escribe un email válido, por ejemplo nombre@empresa.com.ar. / El sitio web no puede tener espacios. |
 | Cliente ya vinculado | Ese proveedor ya está vinculado a este cliente. |
 | Precio en cero o negativo | El precio debe ser mayor que cero y tener hasta 4 decimales. |

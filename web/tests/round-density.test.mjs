@@ -35,7 +35,7 @@ test('S4d a phone needs at least 6 digits and only the allowed characters', () =
 });
 
 test('S4d a short or malformed phone shows the phone message; an empty optional phone passes', () => {
-  assert.equal(phoneMessage, 'Escribe un teléfono válido, solo números, espacios y + - ( ).');
+  assert.equal(phoneMessage, 'Escribe un teléfono válido: al menos 6 números; también admite espacios y + - ( ).');
   assert.equal(fieldError({ label: 'Teléfono', kind: 'tel' }, { value: '12345' }), phoneMessage);
   assert.equal(fieldError({ label: 'Celular', kind: 'tel' }, { value: '11 4555-1234' }), null);
   assert.equal(fieldError({ label: 'Teléfono', kind: 'tel' }, { value: '' }), null);
