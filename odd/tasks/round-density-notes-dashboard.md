@@ -116,7 +116,7 @@ list and form side by side without page scroll at 1440x900, help docs updated wh
 - T4 (S2, S5, S19): plot detail and notebook density. worker | done
 - T5 (S15, S20 note, S21): engineer notes and producer chips; docs/engineer-questions Q23-Q25. worker | done
 - T6 (S22): plot dashboard. worker | done
-- T7: browser check, backup, push, deploy api and web by commit, staging check. | in progress
+- T7: browser check, backup, push, deploy api and web by commit, staging check. | done
 
 ## Log
 - L1 (owner, 2026-12-16, verbatim): "1. Los resultados del buscador de lotes deberian arrojar cards identicas en
@@ -198,4 +198,7 @@ list and form side by side without page scroll at 1440x900, help docs updated wh
   re-measured (one 49 px row per order, 1 pill, no broken values, codes whole, 5 KPI in one row, 0 overflow at 390).
   Staging pre-check (read-only): 0 phones failing the new rule, 0 shared provider tax ids, 0 client emails failing
   the email rule; Railway backup before-017-layout-notes.
+- L5 (T7 deploy): main 6a4e933 pushed; api and web deployed by commit, both SUCCESS; staging records 017, keeps 5,469
+  orders, serves the new strings (dashboard banner, engineer note, panel hide, close notice, CUIT duplicate) and
+  answers 401 to anonymous /engineer-notes; /backoffice, /lotes and /cuaderno 200.
 
