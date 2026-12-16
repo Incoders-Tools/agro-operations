@@ -72,7 +72,7 @@ function SoilForm({ plot, record, campaigns, labs, csrfToken, onSaved, onCancel 
         submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'} />
       <div className="bo-pair">
         <ComboField id="bo-soil-campaign" label="Campaña" value={form.campaignId} onChange={campaignId => set({ campaignId })}
-          options={options(campaigns)} placeholder="Busca y elige una campaña" />
+          options={options(campaigns)} placeholder="Campaña" />
         <TextInput id="bo-soil-sampled" label="Fecha de muestreo" type="date" optional={false} value={form.sampledOn} noun="la fecha de muestreo"
           onChange={sampledOn => set({ sampledOn })} />
         <TextInput id="bo-soil-analyzed" label="Fecha de análisis" type="date" value={form.analyzedOn} onChange={analyzedOn => set({ analyzedOn })} />

@@ -27,7 +27,7 @@ export function Select({ id, label, value, onChange, options, placeholder, optio
 
 /** A catalog input chosen in one search field (S2), by commercial name or active ingredient. */
 export function InputPicker({ id, label, inputs, value, onChange }) {
-  return <ComboField id={id} label={label} value={value} onChange={onChange} placeholder="Busca por nombre o principio activo"
+  return <ComboField id={id} label={label} value={value} onChange={onChange} placeholder="Nombre o principio activo"
     options={inputs.map(input => ({ value: input.id, label: `${input.commercialName} (${displayUnit(input.unit)})`, detail: input.activeIngredient ?? undefined }))} />;
 }
 
@@ -70,7 +70,7 @@ export function ClientProviderLinks({ side, ownerId, options, csrfToken, title, 
           aria-label={`Quitar ${label(link[other])}`}>Quitar</button></li>)}</ul>}
     <ValidatedForm className="bo-inline-form" onSubmit={add}>
       <ComboField id={id} label={side === 'client' ? 'Agregar proveedor' : 'Agregar cliente'} noun={side === 'client' ? 'el proveedor' : 'el cliente'} value={choice} onChange={setChoice}
-        disabled={!available.length} placeholder={available.length ? 'Busca y elige' : 'No quedan registros para vincular'}
+        disabled={!available.length} placeholder={available.length ? 'Nombre o CUIT' : 'Todos ya vinculados'}
         options={available.map(row => ({ value: row.id, label: describe(row), detail: row.taxId ? `CUIT ${row.taxId}` : undefined }))} />
       <div className="bo-actions"><button type="submit" disabled={busy || !choice}>{busy ? 'Guardando…' : 'Vincular'}</button></div>
     </ValidatedForm>

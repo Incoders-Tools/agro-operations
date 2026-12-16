@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { passwordPolicyHint, passwordProblem } from './accounts.mjs';
 import { send } from './api.mjs';
-import { Field } from './field.jsx';
+import { PasswordField } from './field.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 
 const empty = { currentPassword: '', newPassword: '', repeatPassword: '' };
@@ -38,12 +38,12 @@ export function PasswordChangeForm({ identity, idPrefix, submitLabel, currentLab
   return <ValidatedForm onSubmit={submit}>
     {/* The account's email lets a password manager save the new password for the right user. */}
     <input type="email" autoComplete="username" value={identity.email} readOnly hidden />
-    <Field id={id('current')} label={currentLabel} messages={{ required: `Escribe tu ${currentLabel.toLowerCase()}.` }}>
-      <input id={id('current')} type="password" autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')} required /></Field>
-    <Field id={id('new')} label="Contraseña nueva" hint={passwordPolicyHint} messages={{ required: 'Escribe la contraseña nueva.' }}>
-      <input id={id('new')} type="password" autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} required /></Field>
-    <Field id={id('repeat')} label="Repite la contraseña nueva" messages={{ required: 'Repite la contraseña nueva.' }}>
-      <input id={id('repeat')} type="password" autoComplete="new-password" value={form.repeatPassword} onChange={set('repeatPassword')} required /></Field>
+    <PasswordField id={id('current')} label={currentLabel} messages={{ required: `Escribe tu ${currentLabel.toLowerCase()}.` }}
+      autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')} required />
+    <PasswordField id={id('new')} label="Contraseña nueva" hint={passwordPolicyHint} messages={{ required: 'Escribe la contraseña nueva.' }}
+      autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} required />
+    <PasswordField id={id('repeat')} label="Repite la contraseña nueva" messages={{ required: 'Repite la contraseña nueva.' }}
+      autoComplete="new-password" value={form.repeatPassword} onChange={set('repeatPassword')} required />
     {error && <p className="bo-error" role="alert">{error}</p>}
     <div className="bo-actions"><button type="submit" disabled={busy}>{busy ? 'Guardando…' : submitLabel}</button></div>
   </ValidatedForm>;

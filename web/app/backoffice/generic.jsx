@@ -113,7 +113,7 @@ export default function GenericSection({ group, identity }) {
             dirty={dirty} canDiscard={Boolean(editing)} onDiscard={() => { start(emptyForm, null); setError(''); }} busy={busy}
             disabled={!editing && !parentsReady} submitLabel={busy ? 'Guardando…' : editing ? 'Guardar cambios' : `Crear ${meta.singular}`} />
           {!editing && meta.parents.map(parent => <ComboField key={parent.key} id={`bo-parent-${parent.key}`} label={parent.label}
-            value={form.parents[parent.key] ?? ''} placeholder="Busca y elige un registro"
+            value={form.parents[parent.key] ?? ''} placeholder="Elige un registro"
             options={(rows[parent.group] ?? []).map(option => ({ value: option.id, label: labelOf(parent.group, option) }))}
             onChange={value => setForm(current => ({ ...current, parents: { ...current.parents, [parent.key]: value } }))} />)}
           {meta.area && text('bo-area', 'Superficie (ha)', 'area', { type: 'number', min: '0.0001', max: '99999999.9999', step: '0.0001' })}

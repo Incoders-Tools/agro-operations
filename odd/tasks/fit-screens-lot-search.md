@@ -36,7 +36,7 @@ Owner round of 2026-12-16 after the first staging use. Web only.
   `/backoffice` (login) wherever the demo is disabled.
 
 ## Tasks
-- T1 (S1-S7) worker: UI changes and help.
+- T1 (S1-S7) worker: UI changes and help. | done
 - T2 (S8) worker: lot search screen, `/lotes` route, root redirect.
 - T3: local browser verification (1440x900, 2560x1440, 390 px), push, staging check.
 

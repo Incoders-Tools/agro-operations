@@ -1,4 +1,4 @@
-.bo-app,.bo-login{min-height:100vh;background:var(--brand-canvas);color:var(--brand-ink);font-family:var(--brand-font)}.bo-app{display:grid;grid-template-columns:260px minmax(0,1fr)}.bo-sidebar{background:var(--brand-sidebar);color:var(--brand-sidebar-ink);padding:34px 24px;display:flex;flex-direction:column;gap:42px}.bo-mark{display:grid;grid-template-columns:32px 1fr;align-items:center;column-gap:10px}.bo-mark span{grid-row:span 2;color:var(--brand-sidebar-mark);font-size:32px}.bo-mark strong{font-size:27px;line-height:1}.bo-mark small{font-size:12px;color:var(--brand-sidebar-muted);letter-spacing:.1em}.bo-sidebar nav{display:grid;gap:4px}.bo-sidebar nav button,.bo-logout{border:0;background:transparent;color:var(--brand-sidebar-ink);text-align:left;padding:13px 12px;cursor:pointer}.bo-sidebar nav button{display:flex;justify-content:space-between;border-radius:4px}.bo-sidebar nav button:hover,.bo-sidebar nav .bo-selected{background:var(--brand-sidebar-hover)}.bo-sidebar nav span{color:var(--brand-sidebar-badge);font-size:12px}.bo-sidebar p{font-size:12px;line-height:1.65;color:var(--brand-sidebar-note);margin:0}.bo-logout{margin-top:auto;border-top:1px solid var(--brand-sidebar-line)}.bo-main{padding:52px clamp(25px,5vw,85px);min-width:0;max-width:1500px;width:100%;margin:auto}.bo-main header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:1px solid var(--brand-line-strong);padding-bottom:35px;margin-bottom:32px}.bo-kicker{font-size:12px;color:var(--brand-kicker);margin:0 0 10px}.bo-main h1,.bo-login h1{font-size:clamp(38px,4vw,58px);letter-spacing:-.05em;line-height:1;margin:0}.bo-main header p:last-child{font-size:14px;color:var(--brand-muted);margin:16px 0 0}.bo-count{white-space:nowrap;color:var(--brand-text-soft);font-size:13px}.bo-columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,0.8fr);gap:32px;align-items:start}.bo-list,.bo-editor{background:var(--brand-surface);border:1px solid var(--brand-line);padding:26px;min-width:0}.bo-list h2,.bo-editor h2{font-size:22px;margin:0 0 22px}.bo-section-head{display:flex;justify-content:space-between;align-items:baseline}.bo-section-head button,.bo-list li button,.bo-actions button+button{border:0;background:transparent;color:var(--brand-link);cursor:pointer;text-decoration:underline;padding:8px}.bo-list ul{list-style:none;padding:0;margin:0}.bo-list li{border-top:1px solid var(--brand-line-soft);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}.bo-list li strong,.bo-list li small{display:block}.bo-list li small{font-size:12px;color:var(--brand-text-faint);margin-top:6px}.bo-empty{border-top:1px solid var(--brand-line-soft);padding-top:25px;color:var(--brand-text-note);font-size:14px;line-height:1.6}.bo-editor form,.bo-login form{display:grid;gap:10px}.bo-editor label,.bo-login label{font-size:13px;font-weight:700}.bo-editor input,.bo-editor select,.bo-login input{width:100%;padding:12px;border:1px solid var(--brand-input-line);background:var(--brand-paper);color:var(--brand-ink);border-radius:3px;margin-bottom:12px}.bo-field{display:grid;gap:10px}.bo-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.bo-actions button:first-child,.bo-login form button{border:0;border-radius:3px;padding:13px 18px;background:var(--brand-primary);color:var(--brand-on-primary);font-weight:700;cursor:pointer}.bo-actions button:disabled,.bo-login form button:disabled{opacity:.5;cursor:not-allowed}.bo-editor form p{font-size:12px;color:var(--brand-text-soft)}.bo-error{background:var(--brand-error-bg);color:var(--brand-danger);border-left:3px solid var(--brand-error-line);padding:13px 16px;font-size:13px;margin:15px 0}.bo-login{display:grid;place-items:center;padding:25px}.bo-login-panel{background:var(--brand-surface);padding:clamp(30px,5vw,65px);border-left:5px solid var(--brand-login-accent);max-width:480px;width:100%}.bo-symbol{font-size:40px;color:var(--brand-symbol)}.bo-login-panel h1{font-size:42px}.bo-login-panel>p:not(.bo-kicker){color:var(--brand-text-note);line-height:1.6;font-size:14px}.bo-login-panel form{margin-top:32px}.bo-login-panel small{display:block;margin-top:25px;color:var(--brand-text-faint);line-height:1.5}.bo-app button:focus-visible,.bo-app input:focus-visible,.bo-app select:focus-visible,.bo-login button:focus-visible,.bo-login input:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}@media(max-width:950px){.bo-app{grid-template-columns:minmax(0,1fr)}.bo-sidebar{gap:18px;padding:20px;min-width:0}.bo-sidebar nav{display:flex;overflow:auto}.bo-sidebar nav button{gap:15px;white-space:nowrap}.bo-sidebar p{display:none}.bo-logout{margin:0;border:0}.bo-columns{grid-template-columns:1fr}.bo-main{padding:35px 22px}}@media(max-width:560px){.bo-main header{align-items:start;flex-direction:column}.bo-list,.bo-editor{padding:20px}.bo-login-panel h1{font-size:36px}}@media(prefers-reduced-motion:reduce){.bo-app *, .bo-login *{scroll-behavior:auto!important;transition:none!important}}
+.bo-app,.bo-login{min-height:var(--bo-vh,100vh);background:var(--brand-canvas);color:var(--brand-ink);font-family:var(--brand-font)}.bo-app{display:grid;grid-template-columns:260px minmax(0,1fr)}.bo-sidebar{background:var(--brand-sidebar);color:var(--brand-sidebar-ink);padding:34px 24px;display:flex;flex-direction:column;gap:42px}.bo-mark{display:grid;grid-template-columns:32px 1fr;align-items:center;column-gap:10px}.bo-mark span{grid-row:span 2;color:var(--brand-sidebar-mark);font-size:32px}.bo-mark strong{font-size:27px;line-height:1}.bo-mark small{font-size:12px;color:var(--brand-sidebar-muted);letter-spacing:.1em}.bo-sidebar nav{display:grid;gap:4px}.bo-sidebar nav button,.bo-logout{border:0;background:transparent;color:var(--brand-sidebar-ink);text-align:left;padding:13px 12px;cursor:pointer}.bo-sidebar nav button{display:flex;justify-content:space-between;border-radius:4px}.bo-sidebar nav button:hover,.bo-sidebar nav .bo-selected{background:var(--brand-sidebar-hover)}.bo-sidebar nav span{color:var(--brand-sidebar-badge);font-size:12px}.bo-sidebar p{font-size:12px;line-height:1.65;color:var(--brand-sidebar-note);margin:0}.bo-logout{margin-top:auto;border-top:1px solid var(--brand-sidebar-line)}.bo-main{padding:52px clamp(25px,5vw,85px);min-width:0;width:100%;margin:auto}.bo-main header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:1px solid var(--brand-line-strong);padding-bottom:35px;margin-bottom:32px}.bo-kicker{font-size:12px;color:var(--brand-kicker);margin:0 0 10px}.bo-main h1,.bo-login h1{font-size:clamp(38px,4vw,58px);letter-spacing:-.05em;line-height:1;margin:0}.bo-main header p:last-child{font-size:14px;color:var(--brand-muted);margin:16px 0 0}.bo-count{white-space:nowrap;color:var(--brand-text-soft);font-size:13px}.bo-columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,0.8fr);gap:32px;align-items:start}.bo-list,.bo-editor{background:var(--brand-surface);border:1px solid var(--brand-line);padding:26px;min-width:0}.bo-list h2,.bo-editor h2{font-size:22px;margin:0 0 22px}.bo-section-head{display:flex;justify-content:space-between;align-items:baseline}.bo-section-head button,.bo-list li button,.bo-actions button+button{border:0;background:transparent;color:var(--brand-link);cursor:pointer;text-decoration:underline;padding:8px}.bo-list ul{list-style:none;padding:0;margin:0}.bo-list li{border-top:1px solid var(--brand-line-soft);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}.bo-list li strong,.bo-list li small{display:block}.bo-list li small{font-size:12px;color:var(--brand-text-faint);margin-top:6px}.bo-empty{border-top:1px solid var(--brand-line-soft);padding-top:25px;color:var(--brand-text-note);font-size:14px;line-height:1.6}.bo-editor form,.bo-login form{display:grid;gap:10px}.bo-editor label,.bo-login label{font-size:13px;font-weight:700}.bo-editor input,.bo-editor select,.bo-login input{width:100%;padding:12px;border:1px solid var(--brand-input-line);background:var(--brand-paper);color:var(--brand-ink);border-radius:3px;margin-bottom:12px}.bo-field{display:grid;gap:10px}.bo-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.bo-actions button:first-child,.bo-login form button{border:0;border-radius:3px;padding:13px 18px;background:var(--brand-primary);color:var(--brand-on-primary);font-weight:700;cursor:pointer}.bo-actions button:disabled,.bo-login form button:disabled{opacity:.5;cursor:not-allowed}.bo-editor form p{font-size:12px;color:var(--brand-text-soft)}.bo-error{background:var(--brand-error-bg);color:var(--brand-danger);border-left:3px solid var(--brand-error-line);padding:13px 16px;font-size:13px;margin:15px 0}.bo-login{display:grid;place-items:center;padding:25px}.bo-login-panel{background:var(--brand-surface);padding:clamp(30px,5vw,65px);border-left:5px solid var(--brand-login-accent);max-width:480px;width:100%}.bo-symbol{font-size:40px;color:var(--brand-symbol)}.bo-login-panel h1{font-size:42px}.bo-login-panel>p:not(.bo-kicker){color:var(--brand-text-note);line-height:1.6;font-size:14px}.bo-login-panel form{margin-top:32px}.bo-login-panel small{display:block;margin-top:25px;color:var(--brand-text-faint);line-height:1.5}.bo-app button:focus-visible,.bo-app input:focus-visible,.bo-app select:focus-visible,.bo-login button:focus-visible,.bo-login input:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}@media(max-width:950px){.bo-app{grid-template-columns:minmax(0,1fr)}.bo-sidebar{gap:18px;padding:20px;min-width:0}.bo-sidebar nav{display:flex;overflow:auto}.bo-sidebar nav button{gap:15px;white-space:nowrap}.bo-sidebar p{display:none}.bo-logout{margin:0;border:0}.bo-columns{grid-template-columns:1fr}.bo-main{padding:35px 22px}}@media(max-width:560px){.bo-main header{align-items:start;flex-direction:column}.bo-list,.bo-editor{padding:20px}.bo-login-panel h1{font-size:36px}}@media(prefers-reduced-motion:reduce){.bo-app *, .bo-login *{scroll-behavior:auto!important;transition:none!important}}
 
 /* Shared field (field.jsx): label, control and hint are grid rows whose gap clears the 3px + 3px focus ring. */
 .bo-editor form{gap:20px}
@@ -34,7 +34,7 @@
 .bo-breadcrumb li+li::before{content:'›';color:var(--brand-subtle);margin-right:6px}
 .bo-breadcrumb button{border:0;background:transparent;color:var(--brand-link);cursor:pointer;text-decoration:underline;padding:6px 4px;font:inherit;overflow-wrap:anywhere;text-align:left}
 .bo-breadcrumb button[aria-current]{color:var(--brand-ink);text-decoration:none;font-weight:700}
-@media(min-width:951px){.bo-editor{position:sticky;top:calc(var(--bo-topbar-h) + 24px);max-height:calc(100vh - var(--bo-topbar-h) - 48px);overflow:auto}}
+@media(min-width:951px){.bo-editor{position:sticky;top:calc(var(--bo-topbar-h) + 24px);max-height:calc(var(--bo-vh,100vh) - var(--bo-topbar-h) - 48px);overflow:auto}}
 @media(max-width:560px){.bo-detail dl>div{grid-template-columns:1fr;gap:4px}.bo-list li{flex-wrap:wrap}}
 /* Work orders (orders.jsx): full-width form, plot cards, input lines as a grid row that stacks as a card when narrow. */
 .bo-order-form,.bo-stack>.bo-editor{position:static;max-height:none;overflow:visible}
@@ -137,14 +137,14 @@
 .bo-status-abierta{background:var(--brand-tint);color:var(--brand-primary-dark)}
 .bo-status-decidida{background:var(--brand-primary);color:var(--brand-paper)}
 .bo-editor output{padding:12px 0;overflow-wrap:anywhere}
-@media(min-width:951px){.bo-side{position:sticky;top:calc(var(--bo-topbar-h) + 24px);max-height:calc(100vh - var(--bo-topbar-h) - 48px);overflow:auto;padding:3px}.bo-side .bo-editor{position:static;max-height:none;overflow:visible}}
+@media(min-width:951px){.bo-side{position:sticky;top:calc(var(--bo-topbar-h) + 24px);max-height:calc(var(--bo-vh,100vh) - var(--bo-topbar-h) - 48px);overflow:auto;padding:3px}.bo-side .bo-editor{position:static;max-height:none;overflow:visible}}
 @media(max-width:560px){.bo-inline-form{grid-template-columns:1fr}.bo-filters-single{grid-template-columns:1fr}.bo-quote-line{border:1px solid var(--brand-line-soft);padding:14px;background:var(--brand-paper)}
 .bo-table-scroll{overflow:visible;padding:0}.bo-compare tbody th,.bo-compare tfoot th{display:block;border:0;padding:2px 0 6px}.bo-compare td.bo-cheapest{padding:6px 8px}}
 /* S1: room for accented capitals (Ó, Á) between the kicker and the page title. */
 .bo-main h1,.bo-login h1{line-height:1.15;padding-top:.04em}
 .bo-kicker{margin:0 0 14px}
 /* S4: on desktop the menu stays fixed to the viewport; the nav scrolls on its own. "Cerrar sesión" lives in the user menu. */
-@media(min-width:951px){.bo-sidebar{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;gap:28px}
+@media(min-width:951px){.bo-sidebar{position:sticky;top:0;align-self:start;height:var(--bo-vh,100vh);overflow-y:auto;gap:28px}
 .bo-sidebar nav{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;padding:3px;margin:-3px;overscroll-behavior:contain;
   scrollbar-width:thin;scrollbar-color:var(--brand-primary) transparent}
 .bo-sidebar>.bo-mark,.bo-sidebar>p,.bo-logout{flex:none}}
@@ -221,8 +221,8 @@
 .bo-table.bo-compact td{padding:8px 6px}
 .bo-table .bo-num{text-align:right;white-space:nowrap}
 .bo-table td.bo-num>.bo-warning-inline{white-space:normal;text-align:right}
-@media(min-width:561px){.bo-wo-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(min-width:1200px){.bo-wo-facts{grid-template-columns:repeat(3,minmax(0,1fr))}.bo-wo-tables{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+@media(min-width:561px){.bo-wo-facts{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
+@media(min-width:1200px){.bo-wo-tables{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
 @media(max-width:560px){.bo-wo-summary{padding:20px}.bo-table .bo-num,.bo-table td.bo-num>.bo-warning-inline{text-align:left;white-space:normal}}
 /* S12: validation messages (form-validation.jsx, Field). The message is its own grid row under the control; the summary
    leads the form. */
@@ -235,7 +235,7 @@
 .bo-warning .bo-link{padding:0 4px;font-size:13px}
 /* S1, S2 (shell round): the top bar over the main column, with "Ayuda", the theme switch and the user menu at the right.
    It stays in view while the page scrolls; sticky panels and form bars start below it (--bo-topbar-h). */
-.bo-root{min-height:100vh;background:var(--brand-canvas);color:var(--brand-ink)}
+.bo-root{min-height:var(--bo-vh,100vh);background:var(--brand-canvas);color:var(--brand-ink)}
 .bo-app{--bo-topbar-h:64px}
 .bo-content{min-width:0;display:flex;flex-direction:column}
 .bo-content>.bo-main{margin:0 auto}
@@ -361,7 +361,7 @@
 .bo-account-reset{display:grid;gap:10px;border-top:1px solid var(--brand-line-soft);padding-top:16px}
 .bo-app .bo-secondary{justify-self:start;border:1px solid var(--brand-primary);border-radius:3px;padding:10px 16px;background:var(--brand-paper);color:var(--brand-primary);font:inherit;font-weight:700;cursor:pointer}
 .bo-app .bo-secondary:disabled{opacity:.5;cursor:not-allowed}
-.bo-dialog{width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:26px;border:1px solid var(--brand-line);border-left:5px solid var(--brand-login-accent);
+.bo-dialog{width:min(480px,calc(100vw - 32px));max-height:calc(var(--bo-vh,100vh) - 32px);overflow:auto;box-sizing:border-box;padding:26px;border:1px solid var(--brand-line);border-left:5px solid var(--brand-login-accent);
   border-radius:4px;background:var(--brand-surface);color:var(--brand-ink);font-family:var(--brand-font)}
 .bo-dialog::backdrop{background:color-mix(in srgb,var(--brand-shadow) 45%,transparent)}
 .bo-dialog h2{font-size:22px;margin:0 0 12px}
@@ -374,3 +374,77 @@
 .bo-dialog-actions .bo-primary{background:var(--brand-primary);color:var(--brand-on-primary)}
 .bo-dialog button:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}
 @media(max-width:560px){.bo-dialog{padding:20px}.bo-dialog-actions{justify-content:stretch}.bo-dialog-actions button{flex:1 1 auto}}
+/* S3 (fit round): the content has no maximum width and grows with the viewport. From 1920 px the whole backoffice is
+   zoomed in steps, so 2560 px and TV screens (3840 px) show more columns with readable type. Inside a zoomed element
+   viewport units are zoomed too: every height from the viewport uses --bo-vh, which divides that zoom back out. Print
+   and the print views (.ot-page, outside .bo-root) never zoom. */
+.bo-root{--bo-zoom:1;--bo-vh:calc(100vh / var(--bo-zoom))}
+@media screen and (min-width:1920px){.bo-root{--bo-zoom:1.1;zoom:var(--bo-zoom)}}
+@media screen and (min-width:2240px){.bo-root{--bo-zoom:1.2}}
+@media screen and (min-width:2560px){.bo-root{--bo-zoom:1.25}}
+@media screen and (min-width:3200px){.bo-root{--bo-zoom:1.5}}
+@media screen and (min-width:3840px){.bo-root{--bo-zoom:1.75}}
+/* S1 (fit round): a password field with its show/hide button inside the control (field.jsx PasswordInput). */
+.bo-password-input{position:relative;min-width:0}
+.bo-password-input>input[id]{display:block;width:100%;margin:0;padding-right:52px;font:inherit;min-height:46px;line-height:20px}
+.bo-login .bo-password-toggle,.bo-app .bo-password-toggle{position:absolute;top:50%;right:4px;transform:translateY(-50%);display:inline-grid;place-items:center;
+  width:40px;height:38px;padding:0;margin:0;border:0;border-radius:3px;background:transparent;color:var(--brand-muted);cursor:pointer}
+.bo-login .bo-password-toggle:hover,.bo-app .bo-password-toggle:hover,.bo-password-toggle[aria-pressed=true]{color:var(--brand-primary)}
+.bo-login .bo-password-toggle:focus-visible,.bo-app .bo-password-toggle:focus-visible{outline:3px solid var(--brand-accent);outline-offset:0}
+/* S2, S5 (fit round): a combobox's text never runs under its arrow: the right padding stays reserved, focused or not,
+   and a label longer than the control ends in an ellipsis (the whole label is its tooltip, combobox.jsx). */
+.bo-app .bo-combobox>input[role=combobox]{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* S7 (fit round): Mi cuenta. Wider cards; the identity rows share one narrow label column and the value takes the rest,
+   so the email stays on one line (an ellipsis and its tooltip only if it still does not fit). */
+.bo-account{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.bo-account .bo-detail dl{grid-template-columns:max-content minmax(0,1fr);column-gap:16px}
+.bo-account .bo-detail dl>div{grid-column:1/-1;grid-template-columns:subgrid;column-gap:16px}
+.bo-detail dd.bo-nowrap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+/* S6 (fit round): CRUD screens (a RecordList beside its RecordForm in .bo-columns). From 1200 px the page does not
+   scroll: a compact section header, then the list and the form panels share the rest of the viewport. A single list
+   scrolls inside its panel under its heading and search; a stack of several panels (a client with its firms and
+   fields) scrolls as one, never a list inside it. The form lays its fields in columns (textareas span the row) so
+   create and edit fit at 1440x900, and its top bar carries the actions. Under 1200 px the layout is the previous one. */
+@media(min-width:1200px){
+  .bo-main:has(>.bo-busy-zone>.bo-columns){height:calc(var(--bo-vh) - var(--bo-topbar-h));display:flex;flex-direction:column;padding:16px 24px 20px}
+  .bo-main:has(>.bo-busy-zone>.bo-columns)>*{flex:none}
+  .bo-main:has(>.bo-busy-zone>.bo-columns)>header{padding-bottom:10px;margin-bottom:12px;align-items:center}
+  .bo-main:has(>.bo-busy-zone>.bo-columns)>header .bo-kicker{display:none}
+  .bo-main:has(>.bo-busy-zone>.bo-columns)>header h1{font-size:30px}
+  .bo-main:has(>.bo-busy-zone>.bo-columns)>header p:last-child{margin-top:4px;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;
+    -webkit-line-clamp:2;overflow:hidden}
+  .bo-main:has(>.bo-busy-zone>.bo-columns)>.bo-breadcrumb ol{margin-bottom:12px}
+  .bo-main:has(>.bo-busy-zone>.bo-columns)>:is(.bo-notice,.bo-error){margin:0 0 12px}
+  .bo-main:has(>.bo-busy-zone>.bo-columns)>.bo-busy-zone{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  .bo-busy-zone>.bo-columns{flex:1 1 auto;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:minmax(0,1fr);gap:24px;align-items:stretch}
+  .bo-columns .bo-list,.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor{padding:18px 20px}
+  .bo-columns .bo-list h2{font-size:18px;margin:0 0 12px}
+  .bo-columns .bo-search{margin:0 0 12px}
+  .bo-columns .bo-list ul.bo-scroll>li{padding:12px 0}
+  /* Rows fill more columns on wide screens. */
+  .bo-columns .bo-list ul.bo-scroll{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));column-gap:24px;align-content:start}
+  /* One list, alone or under its filters: rows scroll inside the panel. */
+  .bo-columns>.bo-list,.bo-columns>.bo-stack:has(>section.bo-list:only-of-type)>section.bo-list{display:flex;flex-direction:column;min-height:0}
+  .bo-columns>.bo-list>*,.bo-columns>.bo-stack:has(>section.bo-list:only-of-type)>section.bo-list>*{flex:none}
+  .bo-columns>.bo-list>ul.bo-scroll,.bo-columns>.bo-stack:has(>section.bo-list:only-of-type)>section.bo-list>ul.bo-scroll{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
+  /* Several panels: the stack scrolls as one; its lists never scroll on their own. */
+  .bo-columns>.bo-stack{display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px;margin:-3px}
+  .bo-columns>.bo-stack>*{flex:none}
+  .bo-columns>.bo-stack ul.bo-scroll{max-height:none;overflow:visible}
+  .bo-columns>.bo-stack:has(>section.bo-list:only-of-type){overflow:hidden}
+  .bo-columns>.bo-stack:has(>section.bo-list:only-of-type)>section.bo-list{flex:1 1 auto}
+  /* The form panel takes the full height; it scrolls only if a form is still taller (the top bar stays at its top). */
+  .bo-columns>.bo-editor,.bo-columns>.bo-side{position:static;max-height:none;height:100%;min-height:0;overflow:auto;overscroll-behavior:contain}
+  /* Only the side form itself (a panel's own form inside the stack, such as a soil analysis, keeps its layout). */
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>.bo-context{margin:0 0 10px}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px 16px;align-items:start}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>*{grid-column:1/-1}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>:is(.bo-field:not(:has(textarea)),.bo-account-email){grid-column:auto}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-actions{display:none}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-check{align-self:center}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field{gap:6px}
+  .bo-app :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field>:is(input:not([type=checkbox]):not([type=radio]),select){min-height:40px;padding:9px 12px}
+  .bo-app :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field .bo-combobox>input[role=combobox]{min-height:40px;padding:9px 36px 9px 12px}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field>textarea{min-height:64px;height:64px}
+}

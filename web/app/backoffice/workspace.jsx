@@ -9,10 +9,10 @@ import { BusinessDocSection } from './business-doc.jsx';
 import { businessDocs } from './business/document.mjs';
 import CatalogSection from './catalogs.jsx';
 import ClientsSection from './clients.jsx';
-import { Field } from './field.jsx';
+import { Field, PasswordField } from './field.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import GenericSection from './generic.jsx';
-import { helpKeyFor } from './help.mjs';
+import { helpKeyFor, loginHelpKey } from './help.mjs';
 import { HelpButton, HelpPanel, HelpProvider } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
 import {
@@ -193,8 +193,8 @@ export default function Backoffice() {
 
   if (loading) return <main className="bo-login"><p role="status">Comprobando acceso…</p></main>;
   const accounts = mode === 'accounts';
-  // The login screen keeps its own help (acceso-local) as a link under the form.
-  if (!identity) return <HelpProvider sectionKey="acceso-local"><main className="bo-login">
+  // The login screen keeps its own basic help (ingresar, S4) as a link under the form.
+  if (!identity) return <HelpProvider sectionKey={loginHelpKey}><main className="bo-login">
     <div className="bo-login-panel"><span className="bo-symbol" aria-hidden="true">✳</span><p className="bo-kicker">{brandName} · {brandTagline}</p>
       <h1>Tu espacio de trabajo</h1>
       <p>{accounts ? 'Este registro es privado. Ingresa con el email y la contraseña de tu cuenta.'
@@ -202,9 +202,9 @@ export default function Backoffice() {
       <ValidatedForm onSubmit={login}>
         {accounts && <Field id="bo-email" label="Email" messages={{ required: 'Escribe tu email.' }}>
           <input id="bo-email" type="email" autoComplete="username" spellCheck={false} value={email} onChange={event => setEmail(event.target.value)} required /></Field>}
-        <Field id="bo-password" label={accounts ? 'Contraseña' : 'Contraseña local'}
-          messages={{ required: accounts ? 'Escribe tu contraseña.' : 'Escribe la contraseña local.' }}>
-          <input id="bo-password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></Field>
+        <PasswordField id="bo-password" label={accounts ? 'Contraseña' : 'Contraseña local'}
+          messages={{ required: accounts ? 'Escribe tu contraseña.' : 'Escribe la contraseña local.' }}
+          autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required />
         <button type="submit" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar al backoffice'}</button></ValidatedForm>
       {error && <p className="bo-error" role="alert">{error}</p>}
       <p className="bo-login-help"><HelpButton variant="link" label="Ayuda para ingresar" /></p>
@@ -212,7 +212,7 @@ export default function Backoffice() {
     </div><HelpPanel /></main></HelpProvider>;
 
   // railway-staging S2: a temporary password is changed before anything else opens.
-  if (identity.mustChangePassword) return <HelpProvider sectionKey="acceso-local"><main className="bo-login">
+  if (identity.mustChangePassword) return <HelpProvider sectionKey={loginHelpKey}><main className="bo-login">
     <div className="bo-login-panel"><span className="bo-symbol" aria-hidden="true">✳</span><p className="bo-kicker">{brandName} · {identity.email}</p>
       <h1>Cambia tu contraseña temporal</h1>
       <p>Ingresaste con una contraseña temporal. Elige una propia para entrar al backoffice; la temporal deja de servir.</p>

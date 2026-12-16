@@ -35,6 +35,11 @@ export function initialsOf(name) {
 export const passwordPolicyHint = 'Al menos 12 caracteres, con mayúsculas, minúsculas y un número.';
 const meetsPolicy = value => value.length >= 12 && /\p{Lu}/u.test(value) && /\p{Ll}/u.test(value) && /\d/.test(value);
 
+/** The show/hide button of a password field (S1): the input type, the button's name and whether it is pressed. */
+export const passwordVisibility = shown => shown
+  ? { type: 'text', label: 'Ocultar contraseña', pressed: true }
+  : { type: 'password', label: 'Mostrar contraseña', pressed: false };
+
 /** The first problem of a password change form before it is sent, or null. */
 export function passwordProblem({ currentPassword, newPassword, repeatPassword }) {
   if (!meetsPolicy(newPassword ?? '')) return passwordPolicyHint;

@@ -89,7 +89,7 @@ test('S1 the top help button opens the most specific registered context, else th
   // Between contexts of the same level, the last registered wins.
   assert.equal(currentHelpKey([{ key: 'a', level: 1 }, { key: 'b', level: 1 }], null), 'b');
   assert.equal(currentHelpKey([], null), null);
-  assert.equal(helpKeyFor('account'), 'acceso-local');
+  assert.equal(helpKeyFor('account'), 'ingresar');
   assert.equal(helpKeyFor('operacion-del-negocio'), null);
 });
 

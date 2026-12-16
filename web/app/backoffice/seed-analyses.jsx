@@ -60,9 +60,9 @@ function SeedForm({ record, refs, labs, csrfToken, onSaved, onCancel }) {
         submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'} />
       <div className="bo-pair">
         <ComboField id="bo-seed-client" label="Cliente" value={form.clientId} onChange={clientId => set({ clientId })} options={options(refs.clients)}
-          placeholder="Busca por nombre o CUIT" hint="Productor de procedencia de la semilla." />
+          placeholder="Nombre o CUIT" hint="Productor de procedencia de la semilla." />
         <ComboField id="bo-seed-crop" label="Cultivo" value={form.cropId} onChange={cropId => set({ cropId })} options={options(refs.crops)}
-          placeholder="Busca y elige un cultivo" />
+          placeholder="Cultivo" />
         <Field id="bo-seed-variety" label="Variedad o híbrido" optional>
           <input id="bo-seed-variety" type="text" maxLength={200} value={form.variety} onChange={event => set({ variety: event.target.value })} /></Field>
         <ComboField id="bo-seed-campaign" label="Campaña" optional value={form.campaignId} onChange={campaignId => set({ campaignId })}

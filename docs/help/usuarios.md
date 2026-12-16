@@ -4,7 +4,7 @@ title: Usuarios
 summary: Cuentas personales para ingresar al backoffice; el administrador las crea, les asigna un rol y restablece contraseñas.
 video:
 reviewed: 2026-12-14
-related: [acceso-local, personal]
+related: [acceso-local, personal, ingresar]
 ---
 
 # Usuarios

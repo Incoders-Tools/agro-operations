@@ -23,4 +23,5 @@ Una ayuda por pantalla del backoffice. Formato, carga en la interfaz y regla de 
 | [superficie-por-campana](superficie-por-campana.md) | Superficie por campaña | Superficie de un lote en una campaña determinada, cuando difiere de la superficie de referencia del lote. |
 | [recetas](recetas.md) | Recetas | Planes internos de tratamiento por lote y campaña con sus líneas de producto; no son prescripciones oficiales. |
 | [procedencia](procedencia.md) | Procedencia | Registro de solo lectura del origen de cada dato importado de la planilla y de si ya fue verificado. |
+| [ingresar](ingresar.md) | Ingresar | Cómo ingresar con tu email y tu contraseña, cambiar la contraseña temporal y qué hacer si la olvidaste. |
 | [acceso-local](acceso-local.md) | Acceso local y administración | Ingreso con cuenta personal o con el administrador local, contraseña temporal, sistema local, importación y respaldos. |

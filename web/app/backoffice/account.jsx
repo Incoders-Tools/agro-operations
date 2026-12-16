@@ -149,7 +149,7 @@ export function AccountSection({ identity, preference, onPasswordChanged }) {
       <section className="bo-list bo-detail" aria-labelledby="bo-account-identity"><h2 id="bo-account-identity">Identidad</h2>
         <dl>
           {personal && <div><dt>Nombre</dt><dd>{identityName(identity)}</dd></div>}
-          <div><dt>Email</dt><dd>{identity.email}</dd></div>
+          <div><dt>Email</dt><dd className="bo-nowrap" title={identity.email}>{identity.email}</dd></div>
           <div><dt>{personal ? 'Rol' : 'Tipo de cuenta'}</dt><dd>{identityRole(identity)}{!personal
             && <small className="bo-cell-note">Solo para desarrollo local. En el servidor cada persona ingresa con su propia cuenta.</small>}</dd></div>
         </dl>

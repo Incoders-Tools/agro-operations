@@ -46,7 +46,7 @@ function ComparisonForm({ record, clients, clientId, csrfToken, onSaved, onCance
       <div className="bo-pair">
         {record ? <Field id="bo-cmp-client" label="Cliente"><output id="bo-cmp-client">{nameOf(clients, record.clientId)}</output></Field>
           : <ComboField id="bo-cmp-client" label="Cliente" value={form.clientId} onChange={value => set({ clientId: value })} options={options(clients)}
-            placeholder="Busca por nombre o CUIT" />}
+            placeholder="Nombre o CUIT" />}
         <Field id="bo-cmp-title" label="Título" hint="Qué se cotiza, por ejemplo “Herbicidas barbecho 2026”.">{hintId =>
           <input id="bo-cmp-title" type="text" required maxLength={200} value={form.title} aria-describedby={hintId}
             onChange={event => set({ title: event.target.value })} />}</Field>
@@ -95,7 +95,7 @@ function QuoteForm({ comparison, record, providers, inputs, csrfToken, onSaved, 
         submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Agregar presupuesto'} />
       <div className="bo-pair">
         <ComboField id="bo-quote-provider" label="Proveedor" value={form.providerId} onChange={providerId => set({ providerId })} options={options(choices)}
-          placeholder="Busca por nombre o CUIT" hint={choices.length ? 'Proveedores de tipo Insumos.' : 'Aún no hay proveedores de tipo Insumos.'} />
+          placeholder="Nombre o CUIT" hint={choices.length ? 'Proveedores de tipo Insumos.' : 'Aún no hay proveedores de tipo Insumos.'} />
         <Field id="bo-quote-received" label="Fecha de recepción" noun="la fecha de recepción del presupuesto">
           <input id="bo-quote-received" type="date" required value={form.receivedOn} onChange={event => set({ receivedOn: event.target.value })} /></Field>
         <Select id="bo-quote-currency" label="Moneda" value={form.currency} onChange={currency => set({ currency })} options={currencies}
@@ -191,7 +191,7 @@ function DecideForm({ detail, providers, csrfToken, onSaved }) {
   return <section className="bo-editor bo-analysis-form" aria-label="Decidir"><h2>Decidir</h2>
     <ValidatedForm onSubmit={decide}>
       <ComboField id="bo-decide-quote" label="Presupuesto elegido" noun="el presupuesto" value={form.quoteId} onChange={quoteId => setForm(current => ({ ...current, quoteId }))}
-        placeholder="Busca por proveedor" options={quotes.map(quote => ({
+        placeholder="Proveedor" options={quotes.map(quote => ({
           value: quote.id, label: `${nameOf(providers, quote.providerId)} · ${displayDate(quote.receivedOn)} · ${formatMoney(quote.total, quote.currency)}`,
         }))} />
       <Field id="bo-decide-reason" label="Motivo de la elección" hint="Por qué conviene: precio, plazo, entrega, financiación.">{hintId =>

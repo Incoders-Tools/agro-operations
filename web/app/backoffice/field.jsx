@@ -1,6 +1,7 @@
 'use client';
 
-import { cloneElement, isValidElement, useEffect, useState } from 'react';
+import { cloneElement, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { passwordVisibility } from './accounts.mjs';
 import { Combobox } from './combobox.jsx';
 import { errorIdFor, useFieldError } from './form-validation.jsx';
 
@@ -36,6 +37,49 @@ export function Field({ id, label, optional, hint, check, noun, messages, childr
 export function ComboField({ id, label, optional, hint, required = !optional, noun, messages, ...props }) {
   return <Field id={id} label={label} optional={optional} hint={hint}>{describedBy =>
     <Combobox id={id} describedBy={describedBy} required={required} label={label} noun={noun} messages={messages} {...props} />}</Field>;
+}
+
+const eye = <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+  <path d="M1.8 10S4.8 4.5 10 4.5 18.2 10 18.2 10 15.2 15.5 10 15.5 1.8 10 1.8 10Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+  <circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>;
+const eyeOff = <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
+  <path d="M8.2 4.7A8 8 0 0 1 10 4.5c5.2 0 8.2 5.5 8.2 5.5a14 14 0 0 1-2.3 3M5.6 5.9A13.6 13.6 0 0 0 1.8 10s3 5.5 8.2 5.5a7.6 7.6 0 0 0 4-1.1M8.2 8.2a2.6 2.6 0 0 0 3.6 3.6"
+    fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  <path d="M3 3l14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
+
+/**
+ * A password input with its show/hide button inside the field (S1). The button never submits and never takes the focus
+ * from the input on a click; the caret and selection stay where they were when the type changes. Like Combobox, it
+ * writes the aria-invalid and data-* attributes the form validation reads, since Field only adds them to a native child.
+ */
+export function PasswordInput({ id, describedBy, label, noun, messages, ...props }) {
+  const [shown, setShown] = useState(false);
+  const input = useRef(null);
+  const caret = useRef(null);
+  const error = useFieldError(id);
+  const view = passwordVisibility(shown);
+  useLayoutEffect(() => {
+    const saved = caret.current;
+    caret.current = null;
+    if (saved && input.current && document.activeElement === input.current) input.current.setSelectionRange(saved.start, saved.end, saved.direction);
+  }, [shown]);
+  function toggle() {
+    const element = input.current;
+    if (element && document.activeElement === element) caret.current = { start: element.selectionStart, end: element.selectionEnd, direction: element.selectionDirection };
+    setShown(value => !value);
+  }
+  return <div className="bo-password-input">
+    <input ref={input} id={id} {...props} type={view.type} aria-describedby={describedBy} aria-invalid={error ? true : undefined}
+      data-label={typeof label === 'string' ? label : undefined} data-noun={noun} data-messages={messages && JSON.stringify(messages)} />
+    <button type="button" className="bo-password-toggle" aria-controls={id} aria-pressed={view.pressed} aria-label={view.label} title={view.label}
+      onMouseDown={event => event.preventDefault()} onClick={toggle}>{shown ? eyeOff : eye}</button>
+  </div>;
+}
+
+/** A labelled password field (S1): every password of the login, the forced change and Mi cuenta. */
+export function PasswordField({ id, label, hint, noun, messages, ...props }) {
+  return <Field id={id} label={label} hint={hint}>{describedBy =>
+    <PasswordInput id={id} describedBy={describedBy} label={label} noun={noun} messages={messages} {...props} />}</Field>;
 }
 
 /** Focus the element with an id after the next render, such as the search field of a line just added (S3). */

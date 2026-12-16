@@ -59,6 +59,9 @@ const itemsFor = (state, options, config) => comboboxItems(options, state.editin
 /** The input text: what is being typed, else the selected label. */
 export const displayText = (state, options, value) => state.editing ? state.term : selectedLabel(options, value);
 
+/** The tooltip of a narrow combobox (S2): the whole chosen label, none while typing or with nothing chosen. */
+export const comboboxTitle = (state, options, value) => (!state.editing && selectedLabel(options, value)) || undefined;
+
 /**
  * One event of the combobox: { type: 'input', term } | { type: 'key', key } | { type: 'open' } | { type: 'pick', index } |
  * { type: 'blur' }. `config` carries the selected `value` and the `none` label. Returns the next state, the value to

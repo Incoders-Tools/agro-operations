@@ -8,7 +8,7 @@
 .bd-print-button:hover{background:var(--brand-link-strong)}
 .bd-print-button:focus-visible,.bd-toc a:focus-visible,.bd-toc summary:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}
 .bd-layout{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);gap:40px;align-items:start}
-.bd-toc{position:sticky;top:calc(var(--bo-topbar-h,0px) + 24px);max-height:calc(100vh - var(--bo-topbar-h,0px) - 48px);overflow:auto;padding:3px;
+.bd-toc{position:sticky;top:calc(var(--bo-topbar-h,0px) + 24px);max-height:calc(var(--bo-vh,100vh) - var(--bo-topbar-h,0px) - 48px);overflow:auto;padding:3px;
   font-family:var(--brand-font-text);font-size:14px;line-height:1.45;overscroll-behavior:contain}
 .bd-toc summary{cursor:pointer;font:700 12px var(--brand-font);letter-spacing:.12em;text-transform:uppercase;color:var(--brand-muted);padding:4px 0 10px}
 .bd-toc-list{list-style:none;margin:0;padding:0 0 0 2px;display:grid;gap:2px;border-left:2px solid var(--brand-line-soft)}

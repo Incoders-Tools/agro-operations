@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { comboboxIdle, comboboxItems, comboboxStep, displayText, optionLimit } from './combobox.mjs';
+import { comboboxIdle, comboboxItems, comboboxStep, comboboxTitle, displayText, optionLimit } from './combobox.mjs';
 import { useClearError, useFieldError } from './form-validation.jsx';
 
 /**
@@ -23,6 +23,12 @@ export function Combobox({ id, value, onChange, onPick, options, placeholder, no
   const open = state.open && !disabled;
   const error = useFieldError(id);
   const clearError = useClearError();
+  // S2: a chosen label cut by the control's width shows whole as a tooltip.
+  const title = comboboxTitle(state, options, value);
+  const showTitle = event => {
+    const input = event.currentTarget;
+    input.title = title && input.scrollWidth > input.clientWidth ? title : '';
+  };
 
   function run(event) {
     const result = comboboxStep(state, event, options, config);
@@ -60,7 +66,7 @@ export function Combobox({ id, value, onChange, onPick, options, placeholder, no
       onClick={() => { if (!state.open) run({ type: 'open' }); }}
       onFocus={event => { event.target.select(); focusing.current = true; }}
       onMouseUp={event => { if (focusing.current) event.preventDefault(); focusing.current = false; }}
-      onKeyUp={() => { focusing.current = false; }} onBlur={() => run({ type: 'blur' })} />
+      onKeyUp={() => { focusing.current = false; }} onBlur={() => run({ type: 'blur' })} onMouseEnter={showTitle} />
     <div className="bo-combobox-popup" hidden={!open} onMouseDown={event => event.preventDefault()}>
       <ul id={listId} role="listbox" aria-label="Resultados">{open && rows.map(row => row.kind === 'group'
         ? <li key={`g${row.index}`} role="group" aria-labelledby={optionId(row.index)}>

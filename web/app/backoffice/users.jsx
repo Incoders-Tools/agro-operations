@@ -111,7 +111,7 @@ function AccountForm({ account, staffOptions, csrfToken, onSaved, onReset, onCan
       <Select id="bo-account-role" label="Rol" value={form.role} options={accountRoles} onChange={set('role')}
         hint="Administrador gestiona las cuentas; Ingeniero usa el backoffice sin esta pantalla." />
       <ComboField id="bo-account-staff" label="Persona del Personal" optional value={form.staffId} onChange={set('staffId')}
-        options={staffOptions} none="Sin vincular" placeholder="Busca por nombre" />
+        options={staffOptions} none="Sin vincular" placeholder="Nombre" />
       {account && <Field id="bo-account-active" label="Activa" hint="Una cuenta inactiva no puede ingresar." check>{hintId =>
         <input id="bo-account-active" type="checkbox" checked={form.active} aria-describedby={hintId}
           onChange={event => set('active')(event.target.checked)} />}</Field>}

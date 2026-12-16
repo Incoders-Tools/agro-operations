@@ -99,13 +99,13 @@ export const entities = {
   'plot-crops': {
     title: 'Cultivos por campaña', singular: 'cultivo de campaña', parent: 'plotId',
     fields: [
-      { key: 'campaignId', label: 'Campaña', type: 'select', options: 'campaigns', createOnly: true, placeholder: 'Selecciona una campaña' },
+      { key: 'campaignId', label: 'Campaña', type: 'select', options: 'campaigns', createOnly: true, placeholder: 'Campaña' },
       {
         key: 'position', label: 'Posición', type: 'select', integer: true, createOnly: true, initial: '1',
         options: [{ value: '1', label: '1 · primer cultivo' }, { value: '2', label: '2 · segundo cultivo' }],
         hint: 'Un lote admite hasta dos cultivos por campaña.',
       },
-      { key: 'cropId', label: 'Cultivo', type: 'select', options: 'crops', placeholder: 'Selecciona un cultivo' },
+      { key: 'cropId', label: 'Cultivo', type: 'select', options: 'crops', placeholder: 'Cultivo' },
       { key: 'role', label: 'Uso', type: 'select', options: roles, initial: 'renta', hint: 'Renta o servicio en esta campaña.' },
       { key: 'variety', label: 'Variedad o híbrido', type: 'text', optional: true },
       { key: 'grainYieldKgHa', label: 'Rendimiento de grano (kg/ha)', ...yieldKg, hint: 'Rendimiento promedio de cosecha.' },

@@ -11,6 +11,8 @@ Help files describe screens. The business-level reference, which describes the o
 
 ## Audience
 
+- **Everyone**: how to sign in, change the temporary password and recover a forgotten one (the `ingresar` file, shown by
+  the login screen and Mi cuenta).
 - **Sysadmin**: how the local stack starts, where credentials and backups live, which API routes and tables back each
   screen (sections "Notas técnicas" and the `acceso-local` file).
 - **Engineers**: reminders of rules, validations and less frequent tasks.
@@ -66,7 +68,8 @@ backoffice navigation map to help keys as follows:
 | `plot-campaign-areas` | `superficie-por-campana` |
 | `recipes`, `recipe-lines` | `recetas` |
 | `import-records` | `procedencia` |
-| Login screen, temporary password change, `account` (Mi cuenta) and local stack | `acceso-local` |
+| Login screen, temporary password change and `account` (Mi cuenta) | `ingresar` |
+| Local stack and administration (related help of Usuarios and other admin screens, never of the login) | `acceso-local` |
 
 `index.md` lists every screen with its title and summary.
 

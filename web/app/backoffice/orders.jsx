@@ -221,18 +221,18 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
           <p className="bo-hint">La firma y el número no cambian.</p></div></Cell>
           : <>
             <Cell span={3}><ComboField id="bo-wo-client" label="Cliente" value={clientId} onChange={chooseClient} onPick={advanceFrom('bo-wo-client')} options={options(refs.clients)}
-              placeholder="Busca por nombre o CUIT" hint={`${refs.clients.length} clientes. Escribe para filtrar y elige con las flechas y Enter.`} /></Cell>
+              placeholder="Nombre o CUIT" hint={`${refs.clients.length} clientes. Escribe para filtrar y elige con las flechas y Enter.`} /></Cell>
             <Cell span={3}><ComboField id="bo-wo-firm" label="Firma comercial" value={form.firmId} disabled={!client} onChange={firmId => set({ firmId })} onPick={advanceFrom('bo-wo-firm')}
-              options={options(firms)} placeholder={client ? 'Busca y elige una firma' : 'Primero elige el cliente'} hint={firmHint} /></Cell>
+              options={options(firms)} placeholder={client ? 'Nombre de la firma' : 'Elige el cliente'} hint={firmHint} /></Cell>
           </>}
         <Cell span={2}><Field id="bo-wo-date" label="Fecha" noun="la fecha de la orden">
           <input id="bo-wo-date" type="date" value={form.issuedOn} required onChange={event => set({ issuedOn: event.target.value })} /></Field></Cell>
         <Cell span={4}><ComboField id="bo-wo-labor" label="Labor" value={form.laborTypeId} onChange={laborTypeId => set({ laborTypeId })} onPick={advanceFrom('bo-wo-labor')}
-          options={laborOptionGroups(refs['labor-types'])} placeholder="Busca por nombre o abreviatura" /></Cell>
+          options={laborOptionGroups(refs['labor-types'])} placeholder="Nombre o abreviatura" /></Cell>
         <Cell span={2}><ComboField id="bo-wo-stage" label="Etapa" optional value={form.stageId} onChange={stageId => set({ stageId })} onPick={advanceFrom('bo-wo-stage')}
           options={options(refs.stages)} none="Sin indicar" /></Cell>
         <Cell span={2}><ComboField id="bo-wo-contractor" label="Contratista" value={form.contractorId} onChange={contractorId => set({ contractorId })} onPick={advanceFrom('bo-wo-contractor')}
-          options={options(refs.contractors)} placeholder="Busca y elige un contratista" /></Cell>
+          options={options(refs.contractors)} placeholder="Contratista" /></Cell>
         <Cell span={2}><ComboField id="bo-wo-campaign" label="Campaña" optional value={form.campaignId} options={options(refs.campaigns)} none="Sin indicar"
           onChange={campaignId => { set({ campaignId }); prefill({ ...form, campaignId }); }} onPick={advanceFrom('bo-wo-campaign')}
           hint="Con un solo lote, completa el cultivo del lote." /></Cell>
@@ -241,7 +241,7 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
         <Cell span={2}><Field id="bo-wo-variety" label="Variedad o híbrido" optional>
           <input id="bo-wo-variety" type="text" maxLength={200} value={form.variety} onChange={event => set({ variety: event.target.value })} /></Field></Cell>
         <Cell span={2}><ComboField id="bo-wo-engineer" label="Ingeniero responsable" optional={Boolean(note.legacy)} value={form.responsibleStaffId}
-          onChange={responsibleStaffId => set({ responsibleStaffId })} onPick={advanceFrom('bo-wo-engineer')} placeholder="Busca y elige un ingeniero" hint={engineerHint}
+          onChange={responsibleStaffId => set({ responsibleStaffId })} onPick={advanceFrom('bo-wo-engineer')} placeholder="Ingeniero" hint={engineerHint}
           options={refs.engineers.map(row => ({ value: row.id, label: row.fullName, detail: [row.title, row.licenseNumber && `Matrícula ${row.licenseNumber}`].filter(Boolean).join(' · ') || undefined }))} /></Cell>
       </div>
       {!refs.engineers.length && <p className="bo-warning" role="status">Aún no hay ingenieros activos para elegir. Agrégalos en Administración › Personal con el rol Ingeniero y marcados como activos.{' '}
@@ -295,7 +295,7 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
               {/* A line left blank is skipped; one with a dose needs its input. */}
               <ComboField id={`${id}-input`} label={`Insumo ${index + 1}`} noun="el insumo" value={line.inputId} required={Boolean(line.dose.trim())}
                 onChange={inputId => { setLine(line.key, { inputId }); if (inputId) focusLater(`${id}-dose`); }} options={inputOptions}
-                placeholder="Busca por nombre o principio activo" />
+                placeholder="Nombre o principio activo" />
               <Field id={`${id}-dose`} label="Dosis por ha" noun="la dosis">
                 <input id={`${id}-dose`} type="number" min="0.0001" max="99999999.9999" step="0.0001" required={Boolean(line.inputId)} value={line.dose}
                   onChange={event => setLine(line.key, { dose: event.target.value })} /></Field>
