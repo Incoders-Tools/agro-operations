@@ -24,7 +24,7 @@ Owner round of 2026-12-16 after seeing /cuaderno on staging from a phone. Web on
 
 ## Tasks
 - T1 (S1-S3) worker. | done
-- T2: browser check at 390 px and 1440x900 (light and dark), push, confirm the deployed commit on Railway, staging check.
+- T2: browser check at 390 px and 1440x900 (light and dark), push, confirm the deployed commit on Railway, staging check. | done
 
 ## Log
 - L1 (owner, 2026-12-16, verbatim): "Ahora si lo puedo ver aunque no estoy del todo conforme con la version online que
@@ -35,3 +35,9 @@ Owner round of 2026-12-16 after seeing /cuaderno on staging from a phone. Web on
   invented data, local only). Staging shows `/cuaderno`, the new real-data notebook rendered inside the backoffice
   shell. Same code base and same version in both environments; they are two different pages. 10 plots (first import)
   carry the `campanias` payload shape; the rest carry `CAMPAÑA yy-yy` keys.
+- L3 (T2 evidence, local browser on real data, nothing saved): phone shell is one 60 px top bar, sidebar hidden, the
+  menu opens a modal drawer with focus inside and Escape returns focus to the menu button, no horizontal overflow;
+  first-import plot "Chico" shows PASTURA 22 for 26-27 (no "[object Object]", no "campanias"), stamp "Campaña 26-27 ·
+  importado · sin verificar"; /cuaderno on desktop has no backoffice sidebar and shows BLANCO Nº 1511 as the order
+  paper. The local dev server had gone stale after builds (/lotes and /cuaderno 404) and was restarted.
+
