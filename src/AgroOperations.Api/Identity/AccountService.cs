@@ -52,17 +52,8 @@ public sealed class AccountService(string connectionString)
     private static string NewSecurityStamp() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
     private static string Hash(Guid id, string password) => Hasher.HashPassword(new IdentityAccount { Id = id, Email = "" }, password);
 
-    private static string Email(string? value)
-    {
-        var email = CatalogText.Required(value, "Email").ToLowerInvariant();
-        try
-        {
-            if (!new System.Net.Mail.MailAddress(email).Address.Equals(email, StringComparison.Ordinal))
-                throw new DomainValidationException("Invalid email");
-        }
-        catch (FormatException) { throw new DomainValidationException("Invalid email"); }
-        return email;
-    }
+    // The catalogs' email rule (CatalogText.Email), stored in lower case.
+    private static string Email(string? value) => CatalogText.Email(CatalogText.Required(value, "Email"))!.ToLowerInvariant();
 
     private static string DisplayName(string? value)
     {

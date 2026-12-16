@@ -208,7 +208,8 @@ internal static class AccountsModeTests
         if ((await Call(HttpMethod.Post, "/accounts", adminSession, engineerBody, csrf: false)).StatusCode != HttpStatusCode.Forbidden ||
             !await IsError(await Call(HttpMethod.Post, "/accounts", adminSession, engineerBody with { role = "gerente" }), HttpStatusCode.BadRequest,
                 "Role must be administrador or ingeniero") ||
-            (await Call(HttpMethod.Post, "/accounts", adminSession, engineerBody with { email = "not-an-email" })).StatusCode != HttpStatusCode.BadRequest ||
+            !await IsError(await Call(HttpMethod.Post, "/accounts", adminSession, engineerBody with { email = "not-an-email" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Call(HttpMethod.Post, "/accounts", adminSession, engineerBody with { email = "engineer@example" }), HttpStatusCode.BadRequest, "Invalid email") ||
             (await Call(HttpMethod.Post, "/accounts", adminSession, engineerBody with { staffId = (Guid?)Guid.NewGuid() })).StatusCode != HttpStatusCode.NotFound ||
             Accounts() != accountsBefore)
             throw new Exception("Rejected account create answered wrongly or stored a row");

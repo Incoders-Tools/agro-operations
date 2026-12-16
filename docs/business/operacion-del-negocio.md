@@ -1,22 +1,19 @@
 ---
 title: Operación del negocio
 summary: Cómo trabaja la empresa con sus clientes, lotes, campañas, cultivos, labores, órdenes de trabajo, análisis y proveedores.
-source: Documento de referencia de los ingenieros (Google Docs)
-reviewed: 2026-11-28
-version: 1
+reviewed: 2026-12-16
+version: 2
 ---
 
 # Operación del negocio
 
 ## Para qué sirve este documento
 
-Este documento describe la actividad de la empresa tal como la definieron sus ingenieros agrónomos: con quién se
-trabaja, sobre qué unidades productivas, en qué ciclo y con qué tareas. Es la referencia del negocio para el personal
-de soporte y para el personal actual y futuro de la compañía.
+Este documento describe la actividad de la empresa: con quién se trabaja, sobre qué unidades productivas, en qué ciclo
+y con qué tareas. Es la referencia del negocio para el personal de soporte y para el personal actual y futuro de la
+compañía. Refleja la operación actual y se actualiza cuando la operación cambia.
 
 Las ayudas de cada pantalla explican **cómo** se usa el sistema; este documento explica **qué** operación respalda.
-Es una versión editada de la referencia de los ingenieros: mantiene sus datos y listas, con la ortografía corregida y
-una estructura más fácil de leer.
 
 ## Bases de datos generales
 
@@ -116,8 +113,7 @@ El trabajo de los ingenieros sobre los lotes consiste en recomendar distintas ta
 | Preemergencia | Desde la siembra hasta que nace el cultivo. |
 | Postemergencia | Después del nacimiento del cultivo. |
 
-Las labores son las siguientes, agrupadas como en la referencia de los ingenieros. *Los títulos de los grupos que no
-tienen nombre en la referencia son descriptivos.*
+Las labores son las siguientes:
 
 **Lista principal**
 

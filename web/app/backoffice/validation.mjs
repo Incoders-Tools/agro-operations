@@ -24,6 +24,12 @@ export function nounPhrase(label) {
   return `${article} ${acronym ? phrase : phrase.charAt(0).toLowerCase() + phrase.slice(1)}`;
 }
 
+// S4 (soil-section-provider-email): the API's email rule (CatalogText.Email): a local part, one @ and a domain with a dot
+// and a top-level part of two or more letters, no spaces. "nombre@empresa.com.ar" is valid; "a@b" and "a@b." are not.
+const emailPattern = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+export const isEmail = value => emailPattern.test(String(value ?? '').trim());
+export const emailMessage = 'Escribe un email válido, por ejemplo nombre@empresa.com.ar.';
+
 const indefinite = { el: 'un', la: 'una' };
 
 function grammar(noun) {
@@ -58,7 +64,7 @@ function derived(rule, words, rules) {
     return `${subject} ${allows} hasta ${places} ${places === 1 ? 'decimal' : 'decimales'}.`;
   }
   if (rule === 'maxLength') return `${subject} no ${can} superar los ${rules.maxLength} caracteres.`;
-  return `${subject} ${must} tener un único @ con texto a ambos lados.`;
+  return emailMessage;
 }
 
 // A minimum equal to the step (0.0001 with step 0.0001) means "more than zero" for the reader.
@@ -87,7 +93,7 @@ function brokenRule(rules, { value = '', checked, badInput }) {
     return null;
   }
   if (rules.maxLength && text.length > Number(rules.maxLength)) return 'maxLength';
-  if (rules.kind === 'email' && !/^[^@\s]+@[^@\s]+$/.test(text.trim())) return 'email';
+  if (rules.kind === 'email' && !isEmail(text)) return 'email';
   return null;
 }
 

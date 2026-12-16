@@ -30,7 +30,8 @@ export const navigationPinned = [
 
 // Planning and audit titles repeat generic.jsx genericGroups, which a node test cannot import.
 export const navigationGroups = [
-  { key: 'catalogs', title: 'Catálogos', items: [...['providers', 'labor-types', 'stages', 'crops', 'campaigns'].map(entity), { key: 'seed-analyses', title: 'Análisis de semillas' }] },
+  { key: 'catalogs', title: 'Catálogos', items: [...['providers', 'labor-types', 'stages', 'crops', 'campaigns'].map(entity),
+    { key: 'soil-analyses', title: 'Análisis de suelo' }, { key: 'seed-analyses', title: 'Análisis de semillas' }] },
   { key: 'planning', title: 'Planificación', items: [
     { key: 'plot-campaign-areas', title: 'Superficie por campaña' }, { key: 'recipes', title: 'Recetas' }, { key: 'recipe-lines', title: 'Líneas de receta' }] },
   { key: 'audit', title: 'Auditoría', items: [{ key: 'import-records', title: 'Procedencia' }] },

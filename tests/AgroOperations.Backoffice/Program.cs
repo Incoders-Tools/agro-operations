@@ -160,7 +160,8 @@ try
         var clientBody = new { name = "Cliente con datos", taxId = "30-12345678-9", producers = "Productor Uno", email = "cliente@example.test",
             phone = "0000 000000", address = "Calle ficticia 1" };
         if (!await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { taxId = "123" }), HttpStatusCode.BadRequest) ||
-            !await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { email = "a@b@c" }), HttpStatusCode.BadRequest) ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { email = "a@b@c" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { email = "cliente@example" }), HttpStatusCode.BadRequest, "Invalid email") ||
             await Count("clients") != 1)
             throw new Exception("Rejected client attributes changed stored records");
         var richClient = await Send(HttpMethod.Post, "/api/v1/clients", clientBody);
@@ -386,7 +387,8 @@ try
         if (contractors is not { Length: 1 } || contractors[0].GetProperty("name").GetString() != "Propio" || !contractors[0].GetProperty("ownEquipment").GetBoolean())
             throw new Exception("Seeded own contractor missing");
         if (!await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = "Contratista", taxId = "20-1234567-8x" }), HttpStatusCode.BadRequest) ||
-            !await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = "Contratista", email = "a@b@c" }), HttpStatusCode.BadRequest) ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = "Contratista", email = "a@b@c" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = "Contratista", email = "a@b" }), HttpStatusCode.BadRequest, "Invalid email") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = " PROPIO " }), HttpStatusCode.Conflict, "Duplicate name") ||
             await Count("contractors") != 1)
             throw new Exception("Rejected contractor changed stored records");
@@ -804,7 +806,8 @@ try
         if (!await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { kind = "contratista" }), HttpStatusCode.BadRequest, kindError) ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { taxId = "123" }), HttpStatusCode.BadRequest, "CUIT must have 11 digits") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { website = "a b" }), HttpStatusCode.BadRequest, "Website must be a single address without spaces") ||
-            !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { email = "a@b@c" }), HttpStatusCode.BadRequest) ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { email = "a@b@c" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { email = "ventas@empresa." }), HttpStatusCode.BadRequest, "Invalid email") ||
             !await IsError(await client.GetAsync("/api/v1/providers?kind=laboratorio"), HttpStatusCode.BadRequest, kindError) ||
             await ProviderState() != emptyProviders)
             throw new Exception("Rejected providers changed stored records");
@@ -838,7 +841,8 @@ try
         if (!await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { role = "comercial" }), HttpStatusCode.BadRequest,
                 "Role must be one of: ventas, tecnico, otro") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { providerId = Guid.NewGuid() }), HttpStatusCode.NotFound, "Record not found") ||
-            !await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { email = "a@b@c" }), HttpStatusCode.BadRequest) ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { email = "a@b@c" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { email = "rep @example.test" }), HttpStatusCode.BadRequest, "Invalid email") ||
             await ProviderState() != providersBefore)
             throw new Exception("Rejected contacts changed stored records");
         var contactResponse = await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody);
@@ -1169,8 +1173,8 @@ try
             !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { fullName = " " }), HttpStatusCode.BadRequest, "Full name is required") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { role = "jefe" }), HttpStatusCode.BadRequest, staffRoleError) ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { role = null }), HttpStatusCode.BadRequest, staffRoleError) ||
-            !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { email = "sin-arroba" }), HttpStatusCode.BadRequest,
-                "Email must contain a single @ with text on both sides") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { email = "sin-arroba" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { email = "a@.com" }), HttpStatusCode.BadRequest, "Invalid email") ||
             await client.GetStringAsync("/api/v1/staff") != noStaff)
             throw new Exception("Rejected staff creates changed stored records");
         var engineerResponse = await Send(HttpMethod.Post, "/api/v1/staff", staffBody);

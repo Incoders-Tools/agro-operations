@@ -19,11 +19,13 @@ var seedBuilder = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath
 var runSchema = "test_" + Guid.NewGuid().ToString("N");
 var baselineSchema = "test_" + Guid.NewGuid().ToString("N");
 var importSchema = "test_" + Guid.NewGuid().ToString("N");
+var emailSchema = "test_" + Guid.NewGuid().ToString("N");
 var migrations = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/AgroOperations.Api/Persistence/Migrations"));
 using var admin = new NpgsqlConnection(baseConnection);
 admin.Open();
 using (var create = new NpgsqlCommand(
-    $"CREATE SCHEMA \"{schema}\"; CREATE SCHEMA \"{seedSchema}\"; CREATE SCHEMA \"{runSchema}\"; CREATE SCHEMA \"{baselineSchema}\"; CREATE SCHEMA \"{importSchema}\"", admin))
+    $"CREATE SCHEMA \"{schema}\"; CREATE SCHEMA \"{seedSchema}\"; CREATE SCHEMA \"{runSchema}\"; CREATE SCHEMA \"{baselineSchema}\"; CREATE SCHEMA \"{importSchema}\"; " +
+    $"CREATE SCHEMA \"{emailSchema}\"", admin))
     create.ExecuteNonQuery();
 try
 {
@@ -917,7 +919,7 @@ try
               "CUIT must have 11 digits", "provider CUIT message");
     foreach (var email in new[] { "sin-arroba", "a@b@c", "@example.test" })
         Check(Rejected<DomainValidationException>(() => providers.Create(providerDraft with { Email = email }), $"invalid provider email {email}").Message ==
-              "Email must contain a single @ with text on both sides", "provider email message");
+              "Invalid email", "provider email message");
     foreach (var website in new[] { "www.example .test", new string('w', 201) })
         Check(Rejected<DomainValidationException>(() => providers.Create(providerDraft with { Website = website }), "invalid provider website").Message ==
               "Website must be a single address without spaces", "provider website message");
@@ -1343,7 +1345,7 @@ try
     Check(Rejected<DomainValidationException>(() => staff.Create(engineerDraft with { LicenseNumber = new string('m', 51) }), "license over 50").Message ==
           "License number must be at most 50 characters", "license length message");
     Check(Rejected<DomainValidationException>(() => staff.Create(engineerDraft with { Email = "sin-arroba" }), "invalid staff email").Message ==
-          "Email must contain a single @ with text on both sides", "staff email message");
+          "Invalid email", "staff email message");
     Check(StaffState() == staffState && staff.List().Count == 0, "rejected staff creates changed stored rows");
     var engineer = staff.Create(engineerDraft);
     Check(engineer is { FullName: "Ingeniera Ejemplo", Title: "Ingeniera agrónoma", Role: "ingeniero", LicenseNumber: "MP 0000", Email: "ingeniera@example.test",
@@ -2279,13 +2281,52 @@ try
           !new[] { "FIRMA", "Peña", "ESPERANZA", "Producto nuevo" }.Any(processImport.Output.Contains) &&
           importOrders.List(status: "importada", plotId: lote2.Id).Select(item => item.Number).SequenceEqual([1714, 1709]), $"import-orders process: {processImport.Output}");
 
-    Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, the 014 user preferences, the 015 accounts, the 016 imported orders with list paging and the import-orders command, and the migration runner with its baseline and bootstrap administrator");
+    // soil-section-provider-email S4: one email rule for clients, contractors, providers, provider contacts, staff and accounts:
+    // a local part, one @ and a domain with a dot and a top-level part of two or more letters, no spaces; "Invalid email" otherwise.
+    var emailDb = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = emailSchema }.ConnectionString;
+    Migrate(emailDb, currentMigrations);
+    var emailOperations = new OperationsService(new PostgresOperationsRepository(emailDb));
+    var emailContractors = new ContractorCatalog(new PostgresContractorRepository(emailDb));
+    var emailProviders = new ProviderService(new PostgresProviderRepository(emailDb));
+    var emailStaff = new StaffCatalog(new PostgresStaffRepository(emailDb));
+    var emailAccounts = new AccountService(emailDb);
+    var emailProvider = emailProviders.Create(new ProviderDraft("Proveedor email", "insumos", null, null, null, null, null));
+    var emailNumber = 0;
+    var emailCreates = new (string Entity, Func<string, string?> Create)[]
+    {
+        ("client", email => emailOperations.CreateClient(new ClientDraft($"Cliente {++emailNumber}", Email: email)).Email),
+        ("contractor", email => emailContractors.Create(new ContractorDraft($"Contratista {++emailNumber}", null, null, email, null, false)).Email),
+        ("provider", email => emailProviders.Create(new ProviderDraft($"Proveedor {++emailNumber}", "insumos", null, null, null, email, null)).Email),
+        ("contact", email => emailProviders.CreateContact(emailProvider.Id, new ProviderContactDraft($"Contacto {++emailNumber}", "ventas", null, email, null)).Email),
+        ("staff", email => emailStaff.Create(new StaffDraft($"Persona {++emailNumber}", null, "ingeniero", null, email, null)).Email),
+        ("account", email => emailAccounts.Create(new AccountDraft(email, $"Cuenta {++emailNumber}", "ingeniero", null)).Account.Email),
+    };
+    string EmailState()
+    {
+        using var connection = new NpgsqlConnection(emailDb);
+        connection.Open();
+        using var command = new NpgsqlCommand("SELECT concat_ws(',', (SELECT count(*) FROM clients), (SELECT count(*) FROM contractors), " +
+            "(SELECT count(*) FROM providers), (SELECT count(*) FROM provider_contacts), (SELECT count(*) FROM staff), (SELECT count(*) FROM identity_accounts))", connection);
+        return (string)command.ExecuteScalar()!;
+    }
+    var emailState = EmailState();
+    foreach (var (entity, create) in emailCreates)
+        foreach (var email in new[] { "a@b", "a@b.", "a b@c.com", "a@@b.com", "@b.com", "a@.com", "a@b.c", "a@b.c0m", "sin-arroba", "a@b@c.com" })
+            Check(Rejected<DomainValidationException>(() => create(email), $"{entity} accepted {email}").Message == "Invalid email", $"{entity} email message for {email}");
+    Check(EmailState() == emailState, "rejected emails changed stored rows");
+    foreach (var (entity, create) in emailCreates)
+    {
+        Check(create(" Admin@Empresa.com.ar ") is "Admin@Empresa.com.ar" or "admin@empresa.com.ar", $"{entity} keeps a valid email with several dots, trimmed");
+        Check(create("a.b+c@sub.dominio.com") == "a.b+c@sub.dominio.com", $"{entity} keeps a valid email with a dotted local part");
+    }
+
+    Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, the 014 user preferences, the 015 accounts, the 016 imported orders with list paging and the import-orders command, the migration runner with its baseline and bootstrap administrator, and one email rule for catalogs and accounts");
     return 0;
 }
 finally
 {
     using var drop = new NpgsqlCommand(
         $"DROP SCHEMA \"{schema}\" CASCADE; DROP SCHEMA \"{seedSchema}\" CASCADE; DROP SCHEMA \"{runSchema}\" CASCADE; DROP SCHEMA \"{baselineSchema}\" CASCADE; " +
-        $"DROP SCHEMA \"{importSchema}\" CASCADE", admin);
+        $"DROP SCHEMA \"{importSchema}\" CASCADE; DROP SCHEMA \"{emailSchema}\" CASCADE", admin);
     drop.ExecuteNonQuery();
 }

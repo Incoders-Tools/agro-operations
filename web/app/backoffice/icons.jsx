@@ -23,6 +23,7 @@ const paths = {
   stages: 'M4 20h4v-4h4v-4h4V8h4M4 20V4',
   crops: 'M12 21V10M12 14c-4 0-6-2.5-6-6 4 0 6 2.5 6 6zM12 10c0-3.5 2-6 6-6 0 3.5-2 6-6 6zM7 21h10',
   campaigns: 'M4 5.5h16v15H4zM4 10h16M8.5 3v5M15.5 3v5',
+  'soil-analyses': 'M4 9c2.7-1.3 5.3-1.3 8 0s5.3 1.3 8 0M4 14c2.7-1.3 5.3-1.3 8 0s5.3 1.3 8 0M4 19h16M12 3v8',
   'seed-analyses': 'M12 3c4.5 2 6.5 6 6.5 9.5S15.6 20 12 20s-6.5-4-6.5-7.5S7.5 5 12 3zM12 7.5V20',
   'plot-campaign-areas': 'M4 4h16v16H4zM4 12h16M12 4v16',
   recipes: 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h3',

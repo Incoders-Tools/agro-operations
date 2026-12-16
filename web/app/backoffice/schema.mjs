@@ -37,7 +37,8 @@ export const recipeStages = [
 
 export const optionLabel = (options, value) => options.find(option => option.value === value)?.label ?? value;
 
-// `width` is the field's cell in the CRUD form grid (fieldWidth): long text wide or the full row, short values narrow (S3).
+// `width` is the field's cell in the CRUD form grid (fieldWidth): long text wide or the full row, short values narrow (S3). A
+// fixed select whose longest option has more than 16 characters is wide, so every option reads whole at 1440 px.
 const name = { key: 'name', label: 'Nombre', type: 'text', maxLength: 200, width: 'wide' };
 const taxId = { key: 'taxId', label: 'CUIT', type: 'text', optional: true, inputMode: 'numeric', hint: '11 dígitos, con o sin guiones.' };
 const email = { key: 'email', label: 'Email', type: 'email', optional: true };
@@ -73,7 +74,7 @@ export const entities = {
     title: 'Campos', singular: 'campo', parent: 'clientId',
     fields: [
       name,
-      { key: 'tenure', label: 'Tenencia', type: 'select', optional: true, options: tenures, placeholder: 'Sin indicar' },
+      { key: 'tenure', label: 'Tenencia', type: 'select', optional: true, options: tenures, placeholder: 'Sin indicar', width: 'wide' },
       { key: 'locality', label: 'Localidad', type: 'text', optional: true, width: 'wide' },
       {
         key: 'clientId', label: 'Mover a otro cliente', type: 'select', options: 'clients', editOnly: true, move: true, width: 'wide',
@@ -103,7 +104,7 @@ export const entities = {
       {
         key: 'position', label: 'Posición', type: 'select', integer: true, createOnly: true, initial: '1',
         options: [{ value: '1', label: '1 · primer cultivo' }, { value: '2', label: '2 · segundo cultivo' }],
-        hint: 'Un lote admite hasta dos cultivos por campaña.',
+        hint: 'Un lote admite hasta dos cultivos por campaña.', width: 'wide',
       },
       { key: 'cropId', label: 'Cultivo', type: 'select', options: 'crops', placeholder: 'Cultivo' },
       { key: 'role', label: 'Uso', type: 'select', options: roles, initial: 'renta', hint: 'Renta o servicio en esta campaña.' },
@@ -123,9 +124,10 @@ export const entities = {
   },
   providers: {
     title: 'Proveedores', singular: 'proveedor', search: ['name', 'taxId', 'email', row => optionLabel(providerKinds, row.kind)],
+    // S3 (soil-section-provider-email): in three columns the rows read Nombre; Tipo and CUIT; Teléfono and Email; Sitio web.
     fields: [
-      name, { key: 'kind', label: 'Tipo', type: 'select', options: providerKinds, initial: 'insumos' },
-      taxId, website, phone, email, notes,
+      { ...name, width: 'full' }, { key: 'kind', label: 'Tipo', type: 'select', options: providerKinds, initial: 'insumos', width: 'wide' },
+      taxId, phone, email, { ...website, width: 'full' }, notes,
     ],
     detail: row => joined([optionLabel(providerKinds, row.kind), row.taxId && `CUIT ${row.taxId}`, row.phone, row.email]),
   },
@@ -142,7 +144,7 @@ export const entities = {
       { key: 'activeIngredient', label: 'Principio activo', type: 'text', optional: true, width: 'wide' },
       { key: 'concentration', label: 'Concentración', type: 'text', optional: true, hint: 'Ej. 48 %' },
       { key: 'mixOrder', label: 'Orden de mezcla', type: 'integer', optional: true, min: '1', max: '20', step: '1', hint: 'De 1 a 20.' },
-      { key: 'category', label: 'Categoría', type: 'select', optional: true, options: categories, placeholder: 'Sin indicar' },
+      { key: 'category', label: 'Categoría', type: 'select', optional: true, options: categories, placeholder: 'Sin indicar', width: 'wide' },
       { key: 'unit', label: 'Unidad', type: 'text', hint: 'Ej. l, kg, cc.' },
       { key: 'doseMin', label: 'Dosis mínima por ha', ...dose },
       { key: 'doseMax', label: 'Dosis máxima por ha', ...dose },

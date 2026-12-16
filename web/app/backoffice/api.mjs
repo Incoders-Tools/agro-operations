@@ -1,6 +1,7 @@
 // Fetch wrapper and API error mapping for the private backoffice. The API answers in English; the UI shows Spanish.
 
 import { createSessionGate, sessionEndedEvent } from './session.mjs';
+import { emailMessage } from './validation.mjs';
 import { totalCount } from './work-orders.mjs';
 
 const stale = 'Otra persona modificó este registro. Actualiza antes de guardar.';
@@ -55,7 +56,6 @@ const limited = /^(.+) must be at most (\d+) characters$/;
 
 const validations = {
   'CUIT must have 11 digits': 'El CUIT debe tener 11 dígitos.',
-  'Email must contain a single @ with text on both sides': 'El email debe tener un único @ con texto a ambos lados.',
   'Area must be positive and fit numeric(12,4)': 'La superficie debe ser mayor que cero y tener hasta 4 decimales.',
   'Code must be at most 40 characters': 'El código admite hasta 40 caracteres.',
   'Position must be 1 or 2': 'La posición debe ser 1 o 2.',
@@ -100,7 +100,8 @@ const validations = {
   // Personal accounts and the password change (railway-staging S2).
   'Role must be one of: administrador, ingeniero': 'Elige el rol: Administrador o Ingeniero.',
   'Role must be administrador or ingeniero': 'Elige el rol: Administrador o Ingeniero.',
-  'Invalid email': 'Revisa el email: no tiene un formato válido.',
+  // One email rule for every form (soil-section-provider-email S4), worded as the field's own message.
+  'Invalid email': emailMessage,
   'Display name must have at most 200 characters': 'El nombre admite hasta 200 caracteres.',
   'Email and password are required': 'Indica tu email y tu contraseña.',
   'Current password is incorrect': 'La contraseña actual no es correcta.',

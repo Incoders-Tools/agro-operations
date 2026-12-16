@@ -25,7 +25,7 @@ Owner round of 2026-12-16.
   Stored values are not rewritten; database checks stay as they are.
 
 ## Tasks
-- T1 (S1-S4) worker.
+- T1 (S1-S4) worker. | done
 - T2: browser check, push, deploy api and web by commit, staging check.
 
 ## Log

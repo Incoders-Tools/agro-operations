@@ -3,7 +3,7 @@ screen: personal
 title: Personal
 summary: Personal de la empresa (ingenieros, administrativos y otros); los ingenieros activos son los responsables elegibles en las OT.
 video:
-reviewed: 2026-12-14
+reviewed: 2026-12-16
 related: [ordenes-de-trabajo, impresion-ot, acceso-local, usuarios]
 ---
 
@@ -26,7 +26,7 @@ Usuarios**, y cada cuenta puede vincularse con su persona del personal (ver Usua
 | Título | Opcional, hasta 100 caracteres. Título profesional; al escribir se sugiere "Ingeniero agrónomo". |
 | Rol | Obligatorio: Ingeniero, Administrativo u Otro. |
 | Matrícula | Opcional, hasta 50 caracteres. Número de matrícula profesional; sale en la OT impresa. |
-| Email | Opcional. Un único `@` con texto a ambos lados. |
+| Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 | Teléfono | Opcional. Sale en la OT impresa como contacto. |
 | Activo | Marcado por defecto. Solo el personal activo aparece para elegir. Desactiva en lugar de borrar a quien deja la empresa. |
 | Notas | Opcional. |
@@ -78,7 +78,7 @@ Los mensajes de un campo aparecen debajo de él al guardar, y un resumen arriba 
 | Nombre ya usado por otra persona | Ya existe un registro con ese nombre. |
 | Texto más largo que el máximo | El nombre completo no puede superar los 200 caracteres. (El título, 100; la matrícula, 50.) |
 | Una OT con un responsable inactivo o que no es ingeniero | El ingeniero responsable debe ser una persona activa con rol Ingeniero. Revisa Personal. |
-| Email inválido | El email debe tener un único @ con texto a ambos lados. |
+| Email inválido | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
 | Rol inválido | Elige el rol: Ingeniero, Administrativo u Otro. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
 

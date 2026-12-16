@@ -3,7 +3,7 @@ screen: usuarios
 title: Usuarios
 summary: Cuentas personales para ingresar al backoffice; el administrador las crea, les asigna un rol y restablece contraseñas.
 video:
-reviewed: 2026-12-14
+reviewed: 2026-12-16
 related: [acceso-local, personal, ingresar]
 ---
 
@@ -22,7 +22,7 @@ quien ingresa. Una cuenta puede vincularse con su persona del Personal.
 
 | Campo | Significado y reglas |
 | --- | --- |
-| Email | Obligatorio y único. Es el usuario para ingresar; no se cambia después de crear la cuenta. |
+| Email | Obligatorio y único. Es el usuario para ingresar; no se cambia después de crear la cuenta. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 | Nombre | Obligatorio. Se muestra arriba a la derecha, en el menú de la cuenta. |
 | Rol | **Administrador** (gestiona las cuentas y usa todo el backoffice) o **Ingeniero** (usa el backoffice, sin esta pantalla). |
 | Persona del Personal | Opcional. Vincula la cuenta con su persona del Personal. |
@@ -77,7 +77,7 @@ entra al backoffice hasta elegir una propia.
 | Situación | Mensaje |
 | --- | --- |
 | Email vacío | Indica el email. |
-| Email inválido | El email debe tener un único @ con texto a ambos lados. |
+| Email inválido | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
 | Email ya usado por otra cuenta | Ya existe una cuenta con ese email. |
 | Nombre vacío | Indica el nombre. |
 | Se quitaría el último administrador activo | Debe quedar al menos un administrador activo. |

@@ -159,7 +159,8 @@ test('S12 number rules: type, minimum, maximum and decimals, with the agreement 
 test('S12 maximum length and email format', () => {
   assert.equal(fieldError({ label: 'Nombre', kind: 'text', maxLength: 200 }, { value: 'x'.repeat(201) }), 'El nombre no puede superar los 200 caracteres.');
   assert.equal(fieldError({ label: 'Nombre', kind: 'text', maxLength: 200 }, { value: 'x'.repeat(200) }), null);
-  assert.equal(fieldError({ label: 'Email', kind: 'email' }, { value: 'a@@b' }), 'El email debe tener un único @ con texto a ambos lados.');
+  // soil-section-provider-email S4 replaced the single-@ check with the shared email rule.
+  assert.equal(fieldError({ label: 'Email', kind: 'email' }, { value: 'a@@b' }), 'Escribe un email válido, por ejemplo nombre@empresa.com.ar.');
   assert.equal(fieldError({ label: 'Email', kind: 'email' }, { value: 'a@b.com' }), null);
 });
 

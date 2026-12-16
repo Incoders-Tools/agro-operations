@@ -3,7 +3,7 @@ screen: clientes
 title: Clientes
 summary: Clientes con sus firmas comerciales, campos y proveedores; punto de entrada a los lotes de cada campo.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-12-16
 related: [lotes, ordenes-de-trabajo, proveedores, comparacion-de-presupuestos, procedencia]
 ---
 
@@ -26,7 +26,7 @@ muestra dónde estás y permite volver a cualquier nivel.
 | Nombre | Obligatorio. |
 | CUIT | Opcional. 11 dígitos, con o sin guiones; se guarda solo con los dígitos. |
 | Productores | Opcional. Una o más personas productoras del cliente. |
-| Email | Opcional. Un único `@` con texto a ambos lados. |
+| Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 | Celular | Opcional. |
 | Dirección | Opcional. |
 
@@ -96,7 +96,7 @@ crea sin firma y la agregas con otro nombre.
 | --- | --- |
 | Nombre vacío | Indica el nombre. |
 | CUIT sin 11 dígitos | El CUIT debe tener 11 dígitos. |
-| Email inválido | El email debe tener un único @ con texto a ambos lados. |
+| Email inválido | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
 | Nombre de firma ya usado | Ya existe un registro con ese nombre. |
 | Cliente nuevo cuyo nombre ya es una firma | Se crea sin firma y se avisa: "Ya existe una firma con ese nombre; agrega una firma comercial para este cliente." |
 | Próximo Nº menor o igual que la última OT | El próximo número debe ser mayor que N. |

@@ -552,3 +552,14 @@
   .bo-drawer-layer:not([hidden]) .bo-drawer{animation:bo-drawer-in .18s ease-out}
   @keyframes bo-drawer-in{from{transform:translateX(-24px);opacity:.6}to{transform:none;opacity:1}}
 }
+/* soil-section S1: the Análisis de suelo section, its soil form beside the list. From 1200 px the form scrolls inside its
+   panel, so its top bar sticks to the panel's top; the header fields fill three columns and a result line by stations
+   fits the panel's width. */
+@media(min-width:1200px){
+  .bo-columns>.bo-soil-editor .bo-form-topbar{top:0}
+  .bo-columns>.bo-soil-editor .bo-pair{grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:14px 16px}
+  .bo-columns>.bo-soil-editor .bo-pair>.bo-field{gap:6px}
+  .bo-app .bo-columns>.bo-soil-editor .bo-pair>.bo-field>:is(input,select){min-height:40px;padding:9px 12px}
+  .bo-app .bo-columns>.bo-soil-editor .bo-pair .bo-combobox>input[role=combobox]{min-height:40px;padding:9px 36px 9px 12px}
+  .bo-columns>.bo-soil-editor .bo-soil-stations{grid-template-columns:minmax(120px,1.4fr) repeat(4,minmax(64px,.8fr)) auto}
+}

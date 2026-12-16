@@ -55,6 +55,7 @@ backoffice navigation map to help keys as follows:
 | `/backoffice/work-orders/{id}/print` | `impresion-ot` |
 | `clients` (client and field level) | `clientes` |
 | `clients` (plot level) | `lotes` |
+| `soil-analyses` (Catálogos › Análisis de suelo) | `analisis-de-suelo` |
 | Soil analysis panel of a plot | `analisis-de-suelo` |
 | `seed-analyses` | `analisis-de-semillas` |
 | `contractors` | `contratistas` |

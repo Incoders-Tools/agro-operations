@@ -34,7 +34,7 @@ export const helpScreens = {
 // Backoffice section key -> help key. Nested contexts (a plot inside Clientes, its soil analyses, the print view and the
 // login screen) register their own key (usePageHelp); "Mi cuenta" shares the basic sign-in help of the login screen.
 const sections = {
-  'work-orders': 'ordenes-de-trabajo', 'plot-search': 'buscar-lote', 'field-notebook': 'cuaderno-de-campo', clients: 'clientes', 'seed-analyses': 'analisis-de-semillas', contractors: 'contratistas',
+  'work-orders': 'ordenes-de-trabajo', 'plot-search': 'buscar-lote', 'field-notebook': 'cuaderno-de-campo', clients: 'clientes', 'soil-analyses': 'analisis-de-suelo', 'seed-analyses': 'analisis-de-semillas', contractors: 'contratistas',
   providers: 'proveedores', 'quote-comparisons': 'comparacion-de-presupuestos', inputs: 'insumos', 'labor-types': 'labores',
   stages: 'etapas', crops: 'cultivos', campaigns: 'campanas', staff: 'personal', 'plot-campaign-areas': 'superficie-por-campana',
   recipes: 'recetas', 'recipe-lines': 'recetas', 'import-records': 'procedencia', account: 'ingresar', users: 'usuarios',

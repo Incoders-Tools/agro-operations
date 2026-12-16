@@ -3,7 +3,7 @@ screen: proveedores
 title: Proveedores
 summary: Proveedores de insumos y de servicios, con sus contactos, los clientes que les compran y sus precios de referencia.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-12-16
 related: [clientes, insumos, comparacion-de-presupuestos, analisis-de-suelo, analisis-de-semillas, contratistas]
 ---
 
@@ -24,8 +24,12 @@ compran y, para los de insumos, sus precios de referencia por insumo. Los contra
 | Nombre | Obligatorio y único, sin distinguir mayúsculas. |
 | Tipo | Insumos, Laboratorio de suelos, Laboratorio de semillas, Plataforma virtual u Otro. Por defecto Insumos. |
 | CUIT | Opcional. 11 dígitos, con o sin guiones. |
+| Teléfono | Opcional. |
+| Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 | Sitio web | Opcional. Una dirección sin espacios, hasta 200 caracteres. |
-| Teléfono, Email, Notas | Opcionales. El email lleva un único `@`. |
+| Notas | Opcional. |
+
+El formulario sigue ese orden: Nombre; Tipo y CUIT; Teléfono y Email; Sitio web; Notas.
 
 El tipo decide dónde aparece el proveedor: los laboratorios de suelos en Análisis de suelo, los de semillas en Análisis
 de semillas y los de insumos en los presupuestos y los precios de referencia.
@@ -36,7 +40,8 @@ de semillas y los de insumos en los presupuestos y los precios de referencia.
 | --- | --- |
 | Nombre | Obligatorio. |
 | Rol | Ventas, Técnico u Otro. Por defecto Ventas. |
-| Teléfono, Email, Notas | Opcionales. |
+| Teléfono, Notas | Opcionales. |
+| Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 
 Un contacto no cambia de proveedor.
 
@@ -94,7 +99,7 @@ proveedor.
 | Nombre ya usado | Ya existe un registro con ese nombre. |
 | Tipo inválido | Elige un tipo de proveedor válido. |
 | Rol de contacto inválido | Elige el rol del contacto: Ventas, Técnico u Otro. |
-| CUIT, email o sitio web inválidos | El CUIT debe tener 11 dígitos. / El email debe tener un único @ con texto a ambos lados. / El sitio web no puede tener espacios. |
+| CUIT, email o sitio web inválidos | El CUIT debe tener 11 dígitos. / Escribe un email válido, por ejemplo nombre@empresa.com.ar. / El sitio web no puede tener espacios. |
 | Cliente ya vinculado | Ese proveedor ya está vinculado a este cliente. |
 | Precio en cero o negativo | El precio debe ser mayor que cero y tener hasta 4 decimales. |
 | Moneda inválida | Elige la moneda: ARS o USD. |

@@ -265,7 +265,8 @@ test('account messages from the API read in Spanish', async () => {
   const { errorMessage } = await import('../app/backoffice/api.mjs');
   const bad = message => errorMessage(400, { error: message });
   assert.equal(bad('Role must be administrador or ingeniero'), 'Elige el rol: Administrador o Ingeniero.');
-  assert.equal(bad('Invalid email'), 'Revisa el email: no tiene un formato válido.');
+  // soil-section-provider-email S4: the same text as the email field's own message.
+  assert.equal(bad('Invalid email'), 'Escribe un email válido, por ejemplo nombre@empresa.com.ar.');
   assert.equal(bad('Display name must have at most 200 characters'), 'El nombre admite hasta 200 caracteres.');
   assert.equal(bad('Email and password are required'), 'Indica tu email y tu contraseña.');
   assert.equal(errorMessage(503, {}), 'La API no responde. Inténtalo de nuevo en unos minutos.');

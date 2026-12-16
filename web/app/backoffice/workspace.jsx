@@ -25,6 +25,7 @@ import PlotSearchSection from './plot-search.jsx';
 import ProvidersSection from './providers.jsx';
 import QuoteComparisonsSection from './quotes.jsx';
 import SeedAnalysesSection from './seed-analyses.jsx';
+import { SoilAnalysesSection } from './soil-analyses.jsx';
 import { entities } from './schema.mjs';
 import { resumePoint, resumeTarget, sessionEndedEvent, sessionExpiredNotice } from './session.mjs';
 import StaffSection from './staff.jsx';
@@ -170,6 +171,7 @@ function renderSection(key, identity, params, navigate, reloadSession) {
   if (key === 'clients') return <ClientsSection key={JSON.stringify(params)} identity={identity} navigate={navigate} initial={params} />;
   if (key === 'providers') return <ProvidersSection identity={identity} />;
   if (key === 'quote-comparisons') return <QuoteComparisonsSection key={JSON.stringify(params)} identity={identity} initial={params} />;
+  if (key === 'soil-analyses') return <SoilAnalysesSection identity={identity} />;
   if (key === 'seed-analyses') return <SeedAnalysesSection identity={identity} />;
   if (entities[key]) return <CatalogSection key={key} entity={key} identity={identity} />;
   return <GenericSection key={key} group={key} identity={identity} />;

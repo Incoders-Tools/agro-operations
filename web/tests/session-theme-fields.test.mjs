@@ -286,21 +286,25 @@ test('S3 every form field has a width: narrow, wide or full', () => {
 
 test('S3 names, email and website are wide; address, producers, notes and descriptions take the row', () => {
   for (const [entity, key] of [['clients', 'name'], ['contractors', 'name'], ['inputs', 'commercialName'], ['inputs', 'activeIngredient'],
-    ['staff', 'fullName'], ['providers', 'name'], ['provider-contacts', 'name'], ['crops', 'name'], ['campaigns', 'name'], ['stages', 'name'],
+    ['staff', 'fullName'], ['provider-contacts', 'name'], ['crops', 'name'], ['campaigns', 'name'], ['stages', 'name'],
     ['labor-types', 'name'], ['commercial-firms', 'name'], ['fields', 'name'], ['plots', 'name'],
-    ['clients', 'email'], ['contractors', 'email'], ['providers', 'email'], ['staff', 'email'], ['contractors', 'website'], ['providers', 'website']]) {
+    ['clients', 'email'], ['contractors', 'email'], ['providers', 'email'], ['staff', 'email'], ['contractors', 'website']]) {
     assert.equal(widthOf(entity, key), 'wide', `${entity}.${key}`);
   }
+  // soil-section-provider-email S3: the provider's name and website take the row, so its form has no holes.
+  for (const key of ['name', 'website']) assert.equal(widthOf('providers', key), 'full', `providers.${key}`);
   for (const [entity, key] of [['clients', 'address'], ['clients', 'producers'], ['contractors', 'notes'], ['providers', 'notes'],
     ['staff', 'notes'], ['labor-types', 'description']]) {
     assert.equal(widthOf(entity, key), 'full', `${entity}.${key}`);
   }
 });
 
+// soil-section-provider-email S3: fixed selects with a long option (provider kind, tenure, categories, plot crop position)
+// became wide; the short ones stay narrow.
 test('S3 CUIT, phone, numbers, units and fixed selects stay narrow', () => {
   for (const [entity, key] of [['clients', 'taxId'], ['clients', 'phone'], ['contractors', 'phone'], ['inputs', 'unit'], ['inputs', 'doseMin'],
     ['inputs', 'mixOrder'], ['inputs', 'referenceCost'], ['plots', 'areaHectares'], ['plots', 'code'], ['stages', 'sortOrder'],
-    ['providers', 'kind'], ['provider-contacts', 'role'], ['staff', 'role'], ['plot-crops', 'position'], ['commercial-firms', 'nextWorkOrderNumber']]) {
+    ['provider-contacts', 'role'], ['staff', 'role'], ['plot-crops', 'role'], ['commercial-firms', 'nextWorkOrderNumber']]) {
     assert.equal(widthOf(entity, key), 'narrow', `${entity}.${key}`);
   }
 });

@@ -10,7 +10,7 @@ Una ayuda por pantalla del backoffice. Formato, carga en la interfaz y regla de 
 | [cuaderno-de-campo](cuaderno-de-campo.md) | Cuaderno de campo | El estado actual y el historial de cada lote (órdenes, cultivos, análisis de suelo y rotaciones importadas), pensado para consultarlo desde el celular en el campo. |
 | [clientes](clientes.md) | Clientes | Clientes con sus firmas comerciales, campos y proveedores; punto de entrada a los lotes de cada campo. |
 | [lotes](lotes.md) | Lotes | Lotes de cada campo con su código y superficie, su historial de cultivos y rendimientos por campaña. |
-| [analisis-de-suelo](analisis-de-suelo.md) | Análisis de suelo | Análisis de suelo de un lote por campaña, con sus resultados y el historial de cada parámetro. |
+| [analisis-de-suelo](analisis-de-suelo.md) | Análisis de suelo | Análisis de suelo de todos los lotes, con filtros por cliente, campo, lote y campaña, sus resultados y el historial de cada parámetro. |
 | [analisis-de-semillas](analisis-de-semillas.md) | Análisis de semillas | Calidad de semilla por cliente, cultivo y variedad, con una calculadora de densidad de siembra. |
 | [contratistas](contratistas.md) | Contratistas | Catálogo de quienes realizan las labores de las órdenes de trabajo, con sus datos de contacto. |
 | [proveedores](proveedores.md) | Proveedores | Proveedores de insumos y de servicios, con sus contactos, los clientes que les compran y sus precios de referencia. |

@@ -3,7 +3,7 @@ screen: contratistas
 title: Contratistas
 summary: Catálogo de quienes realizan las labores de las órdenes de trabajo, con sus datos de contacto.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-12-16
 related: [ordenes-de-trabajo, proveedores, procedencia]
 ---
 
@@ -21,7 +21,7 @@ contratistas son un catálogo propio, separado de Proveedores, porque las OT los
 | Nombre | Obligatorio y único, sin distinguir mayúsculas. |
 | CUIT | Opcional. 11 dígitos, con o sin guiones. |
 | Teléfono | Opcional. |
-| Email | Opcional. Un único `@` con texto a ambos lados. |
+| Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 | Sitio web | Opcional. Una dirección sin espacios, hasta 200 caracteres, por ejemplo `www.ejemplo.com.ar`. En el listado es un enlace. |
 | Notas | Opcional. |
 | Equipo propio | Marca que la maquinaria es del propio cliente (`PROPIO` en la planilla). La OT impresa lo indica. |
@@ -48,7 +48,7 @@ El catálogo trae precargado el contratista "Propio". Los contratistas importado
 | Nombre vacío | Indica el nombre. |
 | Nombre ya usado | Ya existe un registro con ese nombre. |
 | CUIT sin 11 dígitos | El CUIT debe tener 11 dígitos. |
-| Email inválido | El email debe tener un único @ con texto a ambos lados. |
+| Email inválido | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
 | Sitio web con espacios | El sitio web no puede tener espacios. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
 

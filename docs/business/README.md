@@ -1,16 +1,19 @@
 # Business reference
 
 `operacion-del-negocio.md` describes how the company operates: clients, fields and plots, campaigns, crops, labors and
-stages, work orders, agrochemicals, soil and seed analyses, and providers. It is the edited, corrected Spanish version of
-the engineers' reference document (Google Docs) and keeps every fact and list of that document; nothing is added
-(odd/tasks/shell-theme-ot-onescreen.md, S4 and L3).
+stages, work orders, agrochemicals, soil and seed analyses, and providers. Version 1 was the edited, corrected Spanish
+version of the engineers' reference document (Google Docs) and kept every fact and list of that document; nothing was
+added (odd/tasks/shell-theme-ot-onescreen.md, S4 and L3). Since version 2 the file itself is the company's reference: it
+reads as such, with no mention of the source document or of the editing (odd/tasks/soil-section-provider-email.md, S2).
+This README keeps that history for maintainers only.
 
 Help files in `docs/help/` describe screens; this folder describes the operation those screens support.
 
 ## Ownership
 
-The engineers own the content: their reference document is the source of truth. The development team maintains the
-Markdown file in this repository and keeps it in sync with that reference. The file is not edited in the app.
+The engineers own the content. Since 2026-12-16 the owner takes this file as the truth of the current operation; it
+changes when the operation changes. The development team maintains the Markdown file in this repository. The file is
+not edited in the app.
 
 ## How the app shows it
 
@@ -27,7 +30,7 @@ headings. "Descargar PDF" opens a print view styled like the work order print, w
 | --- | --- |
 | `title` | Title shown in the section and the print view. |
 | `summary` | One line describing the document. |
-| `source` | Where the content comes from. |
+| `source` | Optional. Where the content comes from; shown as "Fuente" in the section and the print cover. Removed in version 2. |
 | `reviewed` | Date of the last content review, `yyyy-mm-dd`. |
 | `version` | Integer; increases by one with every content change. |
 
@@ -37,9 +40,18 @@ headings. "Descargar PDF" opens a print view styled like the work order print, w
 
 ## Update rule
 
-When the engineers change their reference, apply the change in the same session: edit the file, set `reviewed:` to
-that day, increase `version:` by one and add the new spelling or structure decisions to the list below. Do not add
-rules, numbers or names that the reference does not contain; open questions go to `docs/engineer-questions.md`.
+When the engineers or the owner change the operation, apply the change in the same session: edit the file, set
+`reviewed:` to that day, increase `version:` by one and add the change to the list below. Do not add rules, numbers or
+names nobody stated; open questions go to `docs/engineer-questions.md`. The document never describes its own editing:
+notes about sources, edits or added titles belong in this README.
+
+## Changes
+
+Version 2, 2026-12-16 (owner, odd/tasks/soil-section-provider-email.md, S2): the document reads as the company's own
+reference. Removed: the `source` front matter line, the sentence saying it is an edited version of the engineers'
+reference, and the note that the labors are grouped as in that reference with descriptive titles for the untitled
+groups ("Las labores son las siguientes:" remains). "Para qué sirve este documento" says it reflects the current
+operation and is updated when it changes. Every fact, list, group title and glossary entry stays as in version 1.
 
 ## Changes from the source
 

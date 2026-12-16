@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace AgroOperations.Api.Domain;
 
 /// <summary>Shared text rules for catalog fields: required values are trimmed, blank optional values are absent.</summary>
@@ -23,12 +25,14 @@ internal static class CatalogText
             ? digits : throw new DomainValidationException("CUIT must have 11 digits");
     }
 
+    // One email rule for every form (clients, contractors, providers, contacts, staff and accounts): a local part, one @
+    // and a domain with a dot and a top-level part of two or more letters, no spaces. The web form checks the same pattern.
+    private static readonly Regex EmailPattern = new(@"^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}\z", RegexOptions.CultureInvariant);
+
     public static string? Email(string? value)
     {
         if (Optional(value) is not { } email) return null;
-        var at = email.IndexOf('@');
-        return at > 0 && at < email.Length - 1 && email.IndexOf('@', at + 1) < 0
-            ? email : throw new DomainValidationException("Email must contain a single @ with text on both sides");
+        return EmailPattern.IsMatch(email) ? email : throw new DomainValidationException("Invalid email");
     }
 
     public static string? Website(string? value)

@@ -1,7 +1,7 @@
 // Pure soil and seed analysis helpers (S1, S2): form state, request payloads, client-side checks, the per-parameter
 // history and the seeding calculator. Keys match the API JSON (camelCase).
 
-import { fold } from './schema.mjs';
+import { fold, optionLabel, rowLabel } from './schema.mjs';
 
 export const samplingMethods = [
   { value: 'promedio', label: 'Promedio del lote' },
@@ -79,6 +79,99 @@ export function soilProblem(form) {
 
 /** Newest sampling first, without changing the given list. */
 export const sortSoilAnalyses = rows => [...rows].sort((a, b) => text(b.sampledOn).localeCompare(text(a.sampledOn)));
+
+// The Análisis de suelo section (soil-section-provider-email S1): every analysis with its client, field and plot.
+
+const unknown = 'Sin referencia';
+const byText = (a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' });
+const named = rows => new Map(rows.map(row => [row.id, row]));
+
+// Where each plot sits: its field and that field's client; missing references stay undefined.
+function places({ clients = [], fields = [], plots = [] }) {
+  const clientById = named(clients);
+  const fieldById = named(fields);
+  return new Map(plots.map(plot => {
+    const field = fieldById.get(plot.fieldId);
+    return [plot.id, { plot, field, client: field && clientById.get(field.clientId) }];
+  }));
+}
+
+const plotOption = ({ plot, field, client }) => ({
+  value: plot.id, label: rowLabel('plots', plot), detail: `${field?.name ?? unknown} · ${client?.name ?? unknown}`,
+});
+const placeOrder = (a, b) => byText(a.client?.name ?? '', b.client?.name ?? '') || byText(a.field?.name ?? '', b.field?.name ?? '')
+  || byText(rowLabel('plots', a.plot), rowLabel('plots', b.plot));
+
+/** The plot choices of the form and the filter: "code · plot" with "field · client", by client, field and plot. */
+export const soilPlotOptions = refs => [...places(refs).values()].sort(placeOrder).map(plotOption);
+
+/**
+ * The list rows, newest sampling first: the analysis with its client, field, plot, campaign and laboratory names, the
+ * sampling method and how many results it has. A missing reference reads "Sin referencia"; no laboratory is null.
+ */
+export function soilRows(analyses, refs) {
+  const where = places(refs);
+  const campaigns = named(refs.campaigns ?? []);
+  const labs = named(refs.labs ?? []);
+  return sortSoilAnalyses(analyses).map(row => {
+    const { plot, field, client } = where.get(row.plotId) ?? {};
+    return {
+      id: row.id, plotId: row.plotId, fieldId: field?.id ?? null, clientId: client?.id ?? null, campaignId: row.campaignId,
+      client: client?.name ?? unknown, field: field?.name ?? unknown, plot: plot ? rowLabel('plots', plot) : unknown,
+      campaign: campaigns.get(row.campaignId)?.name ?? unknown, sampledOn: row.sampledOn,
+      laboratory: row.laboratoryId ? labs.get(row.laboratoryId)?.name ?? unknown : null,
+      method: optionLabel(samplingMethods, row.samplingMethod), results: (row.results ?? []).length,
+    };
+  });
+}
+
+/** The rows matching every set filter (client, field, plot, campaign) and the search over client, field, plot, campaign and laboratory. */
+export function filterSoilRows(rows, { clientId, fieldId, plotId, campaignId }, term) {
+  const needle = fold(term).trim();
+  return rows.filter(row => (!clientId || row.clientId === clientId) && (!fieldId || row.fieldId === fieldId)
+    && (!plotId || row.plotId === plotId) && (!campaignId || row.campaignId === campaignId)
+    && (!needle || [row.client, row.field, row.plot, row.campaign, row.laboratory].some(text => fold(text).includes(needle))));
+}
+
+/** The filter choices: fields of the chosen client, plots of the chosen field (else of the client), campaigns newest first. */
+export function soilFilterOptions(refs, { clientId, fieldId }) {
+  const clientById = named(refs.clients ?? []);
+  const fields = (refs.fields ?? []).filter(field => !clientId || field.clientId === clientId)
+    .map(field => ({ field, client: clientById.get(field.clientId) }))
+    .sort((a, b) => byText(a.client?.name ?? '', b.client?.name ?? '') || byText(a.field.name, b.field.name));
+  const plots = [...places(refs).values()]
+    .filter(place => fieldId ? place.field?.id === fieldId : !clientId || place.client?.id === clientId).sort(placeOrder);
+  return {
+    clients: [...(refs.clients ?? [])].sort((a, b) => byText(a.name, b.name))
+      .map(client => ({ value: client.id, label: client.name, detail: client.taxId ? `CUIT ${client.taxId}` : undefined })),
+    fields: fields.map(({ field, client }) => ({ value: field.id, label: field.name, detail: client?.name ?? unknown })),
+    plots: plots.map(plotOption),
+    campaigns: [...(refs.campaigns ?? [])].sort((a, b) => byText(b.name, a.name)).map(campaign => ({ value: campaign.id, label: campaign.name })),
+  };
+}
+
+/**
+ * The filters after one change. A client keeps only its own field and plot; a field sets its client and keeps only its
+ * own plot; a plot sets its field and client. Clearing a client or a field clears what hangs from it.
+ */
+export function soilFiltersAfter(filters, change, refs) {
+  const next = { ...filters, ...change };
+  const fieldById = named(refs.fields ?? []);
+  const plotById = named(refs.plots ?? []);
+  if ('plotId' in change && change.plotId) {
+    const field = fieldById.get(plotById.get(change.plotId)?.fieldId);
+    return { ...next, fieldId: field?.id ?? '', clientId: field?.clientId ?? '' };
+  }
+  if ('fieldId' in change) {
+    if (change.fieldId) next.clientId = fieldById.get(change.fieldId)?.clientId ?? '';
+    if (plotById.get(next.plotId)?.fieldId !== next.fieldId || !next.fieldId) next.plotId = '';
+  }
+  if ('clientId' in change) {
+    if (fieldById.get(next.fieldId)?.clientId !== next.clientId || !next.clientId) next.fieldId = '';
+    if (fieldById.get(plotById.get(next.plotId)?.fieldId)?.clientId !== next.clientId || !next.clientId) next.plotId = '';
+  }
+  return next;
+}
 
 const canonical = new Map(soilParameters.map(name => [fold(name), name]));
 
