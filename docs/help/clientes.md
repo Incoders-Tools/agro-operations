@@ -27,7 +27,7 @@ muestra dónde estás y permite volver a cualquier nivel.
 | CUIT | Opcional. 11 dígitos, con o sin guiones; se guarda solo con los dígitos. |
 | Productores | Opcional. Una o más personas productoras del cliente. |
 | Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
-| Celular | Opcional. |
+| Celular | Opcional. Solo números, espacios y + - ( ), con al menos 6 dígitos; otros caracteres no se escriben. |
 | Dirección | Opcional. |
 
 **Firma comercial**: el nombre con el que se emiten las OT del cliente. Un cliente puede tener varias. Al crear un
@@ -92,11 +92,16 @@ crea sin firma y la agregas con otro nombre.
 
 ## Reglas y validaciones
 
+Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar
+el aviso con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
+estaba.
+
 | Situación | Mensaje |
 | --- | --- |
 | Nombre vacío | Indica el nombre. |
 | CUIT sin 11 dígitos | El CUIT debe tener 11 dígitos. |
-| Email inválido | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
+| Email inválido (se muestra mientras escribes) | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
+| Celular con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
 | Nombre de firma ya usado | Ya existe un registro con ese nombre. |
 | Cliente nuevo cuyo nombre ya es una firma | Se crea sin firma y se avisa: "Ya existe una firma con ese nombre; agrega una firma comercial para este cliente." |
 | Próximo Nº menor o igual que la última OT | El próximo número debe ser mayor que N. |

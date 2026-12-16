@@ -445,14 +445,13 @@
   /* Only the side form itself (a panel's own form inside the stack, such as a soil analysis, keeps its layout). */
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>.bo-context{margin:0 0 10px}
-  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px 16px;align-items:start}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form{grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:14px 16px;align-items:start}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>*{grid-column:1/-1}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>:is(.bo-field:not(:has(textarea)),.bo-account-email){grid-column:auto}
   /* session-theme-fields S3: names, email and website take two columns; address, producers and notes the full row. */
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>:is(.bo-field,.bo-account-email).bo-width-wide{grid-column:span 2}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>:is(.bo-field,.bo-account-email).bo-width-full{grid-column:1/-1}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-actions{display:none}
-  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-check{align-self:center}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field{gap:6px}
   .bo-app :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field>:is(input:not([type=checkbox]):not([type=radio]),select){min-height:40px;padding:9px 12px}
   .bo-app :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field .bo-combobox>input[role=combobox]{min-height:40px;padding:9px 36px 9px 12px}
@@ -557,7 +556,7 @@
    fits the panel's width. */
 @media(min-width:1200px){
   .bo-columns>.bo-soil-editor .bo-form-topbar{top:0}
-  .bo-columns>.bo-soil-editor .bo-pair{grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:14px 16px}
+  .bo-columns>.bo-soil-editor .bo-pair{grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:14px 16px}
   .bo-columns>.bo-soil-editor .bo-pair>.bo-field{gap:6px}
   .bo-app .bo-columns>.bo-soil-editor .bo-pair>.bo-field>:is(input,select){min-height:40px;padding:9px 12px}
   .bo-app .bo-columns>.bo-soil-editor .bo-pair .bo-combobox>input[role=combobox]{min-height:40px;padding:9px 36px 9px 12px}
@@ -573,3 +572,58 @@
   .bo-columns>.bo-soil-editor .bo-soil-line>button{align-self:end;padding-bottom:10px}
   .bo-columns>.bo-soil-editor .bo-soil-line>.bo-field>label .bo-optional{display:none}
 }
+/* round-density (odd/tasks/round-density-notes-dashboard.md, T2). */
+/* S3, S11: a form label, with "(opcional)", reads on one line; schema.mjs gives a long label a wider cell (or a shorter
+   wording) and the ellipsis is only a last resort. In the CRUD form grid the label row is 20 px, so every input of a
+   row starts on the same line, and a checkbox drops by that row plus the gap to sit on the inputs' line. */
+.bo-editor .bo-field:not(.bo-check)>label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:1200px){
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field>label{line-height:20px;min-height:20px}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-check{align-self:start;padding-top:26px;grid-template-rows:40px;grid-auto-rows:auto}
+  .bo-columns>.bo-soil-editor .bo-pair>.bo-field>label{line-height:20px;min-height:20px}
+  /* S7, S8: the plot, the sampling method and the laboratory of the side soil form take two columns. */
+  .bo-columns>.bo-soil-editor .bo-pair>.bo-width-wide{grid-column:span 2}
+}
+/* S6: a form that scrolls on its own keeps its bar at the true top of the scroller: the scroller has no top padding (the
+   heading and the context carry it) and a bar inside a padded scroller (a stack, a side panel) sticks 3 px up, over that
+   padding. The bar spans the panel's side padding (--bo-pad-x), so nothing scrolls into view beside it either. */
+.bo-editor{--bo-pad-x:26px}
+.bo-form-topbar{margin:0 calc(-1 * var(--bo-pad-x,10px));padding:10px var(--bo-pad-x,10px)}
+@media(max-width:560px){.bo-editor{--bo-pad-x:20px}}
+@media(min-width:951px){
+  .bo-columns>.bo-editor:not(.bo-order-form):not(.bo-analysis-form){padding-top:0}
+  .bo-columns>.bo-editor:not(.bo-order-form):not(.bo-analysis-form)>h2{padding-top:26px}
+  .bo-side .bo-form-topbar{top:-3px}
+}
+@media(min-width:1200px){
+  .bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor{--bo-pad-x:20px}
+  .bo-columns>.bo-editor{padding-top:0}
+  .bo-columns>.bo-stack .bo-form-topbar,.bo-side .bo-form-topbar{top:-3px}
+  .bo-app .bo-columns>.bo-editor>.bo-context{margin:12px 0 10px}
+  .bo-columns .bo-list>.bo-filters{margin-bottom:12px}
+}
+/* S9: a select or a combobox draws its focus ring inside its border, and the open list hangs from the field's bottom
+   edge with the field's left and right edges, so the two read as one piece. Options wrap between words, only when
+   they do not fit. */
+.bo-app :is(select,.bo-combobox>input[role=combobox]):focus-visible{outline:2px solid var(--brand-accent);outline-offset:-2px}
+.bo-app .bo-combobox>input[role=combobox][aria-expanded=true]{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.bo-combobox-popup{top:100%;border-top-width:0;border-top-left-radius:0;border-top-right-radius:0}
+.bo-app .bo-combobox li[role=option]{overflow-wrap:break-word}
+/* S10: the notice of a failed submit closes with "Cerrar aviso", which also clears the field messages. */
+.bo-form-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bo-notice-close{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;margin:-6px -8px -6px 0;padding:0;border:0;border-radius:3px;
+  background:transparent;color:inherit;font:inherit;font-size:20px;line-height:1;cursor:pointer}
+.bo-notice-close:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.bo-app .bo-notice-close:focus-visible,.bo-login .bo-notice-close:focus-visible{outline:2px solid var(--brand-accent);outline-offset:-2px}
+/* S1: Buscar lote cards of one size: equal rows and columns, one line each for the code and name and for "field ·
+   client" (an ellipsis, the whole text in the tooltip), the area right-aligned. */
+.bo-lot-results{grid-auto-rows:1fr}
+.bo-lot-results>li{display:flex;min-width:0}
+.bo-lot-card{height:100%;min-height:72px}
+.bo-lot-card-title{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;overflow-wrap:normal}
+.bo-lot-card-title>.bo-lot-code{flex:0 0 auto;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.bo-lot-card-title>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bo-lot-card small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.bo-lot-area{justify-self:end;text-align:right}
+/* S12: a quote line's input picker takes two cells, so the chosen input reads whole. */
+@media(min-width:561px){.bo-quote-line>.bo-field:has(.bo-combobox){grid-column:span 2}}

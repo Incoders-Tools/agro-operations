@@ -3,8 +3,9 @@
 import { cloneElement, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { passwordVisibility } from './accounts.mjs';
 import { Combobox } from './combobox.jsx';
-import { errorIdFor, useFieldError } from './form-validation.jsx';
+import { errorIdFor, useFieldError, useReportedError } from './form-validation.jsx';
 import { fieldWidth, widthClass } from './schema.mjs';
+import { phoneInput } from './validation.mjs';
 
 const ids = (...lists) => [...new Set(lists.flatMap(list => String(list ?? '').split(' ')).filter(Boolean))].join(' ') || undefined;
 
@@ -14,9 +15,11 @@ const ids = (...lists) => [...new Set(lists.flatMap(list => String(list ?? '').s
  * ids that describe the control (hint and message). A native control also gets aria-invalid and the data-label,
  * data-noun and data-messages the form validation words its message with (S12): `noun` is the label as a noun phrase
  * ("la fecha de la orden") and `messages` replaces the text of one rule ({ required: '…' }). `width` ('narrow', 'wide' or
- * 'full') is its cell in the CRUD form grid (schema.mjs fieldWidth).
+ * 'full') is its cell in the CRUD form grid (schema.mjs fieldWidth). `problem` is a message the screen computes itself (a
+ * provider CUIT already in use, round-density S4c): it shows while it lasts and stops the submit (data-error).
  */
-export function Field({ id, label, optional, hint, check, noun, messages, width, children }) {
+export function Field({ id, label, optional, hint, check, noun, messages, width, problem, children }) {
+  useReportedError(id, problem);
   const error = useFieldError(id);
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? errorIdFor(id) : undefined;
@@ -25,6 +28,7 @@ export function Field({ id, label, optional, hint, check, noun, messages, width,
   const control = isValidElement(raw) && typeof raw.type === 'string' ? cloneElement(raw, {
     'aria-describedby': ids(raw.props['aria-describedby'], describedBy), 'aria-invalid': error ? true : undefined,
     'data-label': typeof label === 'string' ? label : undefined, 'data-noun': noun, 'data-messages': messages && JSON.stringify(messages),
+    'data-error': problem || undefined,
   }) : raw;
   const className = [check ? 'bo-field bo-check' : 'bo-field', width && widthClass(width)].filter(Boolean).join(' ');
   return <div className={className}>
@@ -103,8 +107,9 @@ export const optionNodes = options => options.map(option => option.options
 
 // Renders one schema field (see schema.mjs). `options` resolves named option sets such as 'crops': those are entities and
 // render as a combobox; a fixed list of options (tenure, role, category) stays a native select.
-// `suggestions` lists values offered while typing (a datalist) without restricting the field.
-export function SchemaControl({ field, id, value, onChange, optionSets = {} }) {
+// `suggestions` lists values offered while typing (a datalist) without restricting the field. A phone keeps only the
+// characters it accepts as they are typed or pasted (round-density S4d). `problem` is passed to Field.
+export function SchemaControl({ field, id, value, onChange, optionSets = {}, problem }) {
   const common = { id, required: !field.optional && field.type !== 'checkbox' };
   const words = { noun: field.noun, messages: field.messages };
   const width = fieldWidth(field);
@@ -113,8 +118,9 @@ export function SchemaControl({ field, id, value, onChange, optionSets = {} }) {
       <input {...common} type="checkbox" checked={value} aria-describedby={hintId} onChange={event => onChange(event.target.checked)} />}</Field>;
   }
   const listId = field.suggestions ? `${id}-suggestions` : undefined;
-  const control = <Field id={id} label={field.label} optional={field.optional} hint={field.hint} width={width} {...words}>{hintId => {
-    const props = { ...common, 'aria-describedby': hintId, value, onChange: event => onChange(event.target.value) };
+  const control = <Field id={id} label={field.label} optional={field.optional} hint={field.hint} width={width} problem={problem} {...words}>{hintId => {
+    const read = field.type === 'tel' ? phoneInput : text => text;
+    const props = { ...common, 'aria-describedby': hintId, value, onChange: event => onChange(read(event.target.value)) };
     if (field.type === 'select' && typeof field.options === 'string') {
       return <Combobox id={id} value={value} onChange={onChange} options={optionSets[field.options] ?? []} required={common.required}
         describedBy={hintId} placeholder={field.placeholder} none={field.optional ? field.placeholder ?? 'Sin indicar' : undefined}

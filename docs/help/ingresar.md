@@ -57,5 +57,7 @@ En el menú de tu cuenta, arriba a la derecha, elige **Cerrar sesión**. Hazlo s
 
 ## Reglas y validaciones
 
+- Mientras escribes el email, la pantalla avisa si el formato no es válido ("Escribe un email válido, por ejemplo
+  nombre@empresa.com.ar.").
 - La contraseña nueva tiene al menos 12 caracteres, con mayúsculas, minúsculas y un número, y es distinta de la actual.
 - Nunca compartas tu contraseña ni la escribas en mensajes o capturas.

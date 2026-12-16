@@ -3,7 +3,7 @@ screen: insumos
 title: Insumos
 summary: Catálogo de productos que se aplican en las labores, con categoría, formulación, orden de mezcla y rango de dosis.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-12-16
 related: [ordenes-de-trabajo, proveedores, comparacion-de-presupuestos, procedencia]
 ---
 
@@ -26,8 +26,8 @@ los productos que requieren cono hueco.
 | Orden de mezcla | Opcional. Entero de 1 a 20: en qué orden se agrega el producto al tanque. |
 | Categoría | Opcional (ver tabla). |
 | Unidad | Obligatoria, por ejemplo `L`, `kg`, `cc`. Los litros se muestran como `L` y `L/ha`. |
-| Dosis mínima por ha | Opcional. Mayor que cero, hasta 4 decimales. |
-| Dosis máxima por ha | Opcional. Mayor que cero, hasta 4 decimales; no menor que la mínima. |
+| Dosis mín./ha | Dosis mínima por hectárea. Opcional. Mayor que cero, hasta 4 decimales. |
+| Dosis máx./ha | Dosis máxima por hectárea. Opcional. Mayor que cero, hasta 4 decimales; no menor que la mínima. |
 | Costo de referencia | Opcional. Cero o positivo, hasta 4 decimales. |
 | Requiere cono hueco | Marca los productos que deben aplicarse con pastillas de cono hueco. |
 
@@ -65,6 +65,10 @@ precios se cargan desde Proveedores.
    etiqueta del producto.
 
 ## Reglas y validaciones
+
+Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar
+el aviso con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
+estaba.
 
 | Situación | Mensaje |
 | --- | --- |

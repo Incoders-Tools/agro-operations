@@ -182,17 +182,18 @@ export default function UsersSection({ identity }) {
     {error && <p className="bo-error" role="alert">{error}</p>}
     <Busy ready={loaded} busy={loading} label="Cargando cuentas…" className="bo-columns">
       <div className="bo-stack">
-        <div className="bo-filters">
-          <Field id="bo-users-search" label="Buscar" hint={`${shown.length} de ${rows.length}`}>{hintId =>
-            <input id="bo-users-search" type="search" value={filters.term} aria-describedby={hintId}
-              onChange={event => setFilters(current => ({ ...current, term: event.target.value }))} />}</Field>
-          <Select id="bo-users-filter-role" label="Rol" required={false} value={filters.role} options={accountRoles} placeholder="Todos"
-            onChange={role => setFilters(current => ({ ...current, role }))} />
-          <Select id="bo-users-filter-active" label="Activa" required={false} value={filters.active} options={activeOptions} placeholder="Todas"
-            onChange={active => setFilters(current => ({ ...current, active }))} />
-        </div>
         <section className="bo-list" aria-label="Listado de cuentas">
           <div className="bo-section-head"><h2>Cuentas</h2><div><button type="button" onClick={load}>Actualizar</button></div></div>
+          {/* round-density S4e: the filters inside the list panel, so the list starts level with the form. */}
+          <div className="bo-filters">
+            <Field id="bo-users-search" label="Buscar" hint={`${shown.length} de ${rows.length}`}>{hintId =>
+              <input id="bo-users-search" type="search" value={filters.term} aria-describedby={hintId}
+                onChange={event => setFilters(current => ({ ...current, term: event.target.value }))} />}</Field>
+            <Select id="bo-users-filter-role" label="Rol" required={false} value={filters.role} options={accountRoles} placeholder="Todos"
+              onChange={role => setFilters(current => ({ ...current, role }))} />
+            <Select id="bo-users-filter-active" label="Activa" required={false} value={filters.active} options={activeOptions} placeholder="Todas"
+              onChange={active => setFilters(current => ({ ...current, active }))} />
+          </div>
           {rows.length === 0 ? <p className="bo-empty">Aún no hay cuentas.</p>
             : shown.length === 0 ? <p className="bo-empty">{filtered ? 'Ninguna cuenta coincide con la búsqueda o los filtros.' : 'Aún no hay cuentas.'}</p>
               : <ul className="bo-scroll">{shown.map(row => <li key={row.id} className={row.id === editing?.id ? 'bo-current' : undefined}>

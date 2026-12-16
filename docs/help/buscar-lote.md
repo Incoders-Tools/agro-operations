@@ -21,7 +21,7 @@ Si entras por /lotes, después de ingresar se abre esta pantalla; si entras por 
 
 | Dato | Qué muestra |
 | --- | --- |
-| Tarjeta de resultado | Código y nombre del lote, campo · cliente y la superficie en ha. |
+| Tarjeta de resultado | Código y nombre del lote, campo · cliente y la superficie en ha. Todas las tarjetas tienen el mismo tamaño: un texto largo termina en "…" y se lee entero al dejar el puntero encima. |
 | Datos del lote | Cliente, firma comercial, campo, código y superficie. |
 | Cultivos por campaña | Campaña, cultivo, posición, uso (renta o servicio), variedad y rendimientos cargados, de la campaña más reciente a la más antigua. |
 | Análisis de suelo | Los 5 más recientes: fecha de muestreo, campaña, laboratorio, método y algunos parámetros con su unidad. |

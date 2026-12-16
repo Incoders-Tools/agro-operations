@@ -38,17 +38,15 @@ export default function StaffSection({ identity }) {
     {notice && <p className="bo-notice" role="status">{notice}</p>}
     {error && <p className="bo-error" role="alert">{error}</p>}
     <Busy ready={loaded} busy={loading} label="Cargando personal…" className="bo-columns">
-      <div className="bo-stack">
-        <div className="bo-filters">
+      <RecordList entity="staff" rows={rows} searchable onRefresh={load} detail={staffDetail} selectedId={editing?.id}
+        onEdit={row => { setEditing(row); setFormKey(key => key + 1); setNotice(''); }}
+        filters={<div className="bo-filters">
           <Select id="bo-staff-filter-role" label="Rol" required={false} value={filters.role} options={staffRoles} placeholder="Todos"
             onChange={role => setFilters(current => ({ ...current, role }))} />
           <Select id="bo-staff-filter-active" label="Activo" required={false} value={filters.active} options={activeOptions} placeholder="Todos"
             onChange={active => setFilters(current => ({ ...current, active }))} />
-        </div>
-        <RecordList entity="staff" rows={rows} searchable onRefresh={load} detail={staffDetail} selectedId={editing?.id}
-          onEdit={row => { setEditing(row); setFormKey(key => key + 1); setNotice(''); }}
-          empty={filtered ? 'Nadie del personal coincide con los filtros.' : 'Aún no hay personal. Agrega a la primera persona desde el formulario.'} />
-      </div>
+        </div>}
+        empty={filtered ? 'Nadie del personal coincide con los filtros.' : 'Aún no hay personal. Agrega a la primera persona desde el formulario.'} />
       <RecordForm key={`${editing?.id ?? 'new'}-${formKey}`} entity="staff" record={editing} csrfToken={identity.csrfToken}
         onCancel={editing ? reset : undefined} onSaved={saved} />
     </Busy>

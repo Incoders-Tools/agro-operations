@@ -1,7 +1,8 @@
 // Fetch wrapper and API error mapping for the private backoffice. The API answers in English; the UI shows Spanish.
 
 import { createSessionGate, sessionEndedEvent } from './session.mjs';
-import { emailMessage } from './validation.mjs';
+import { taxIdTakenMessage } from './providers.mjs';
+import { emailMessage, phoneMessage } from './validation.mjs';
 import { totalCount } from './work-orders.mjs';
 
 const stale = 'Otra persona modificó este registro. Actualiza antes de guardar.';
@@ -20,6 +21,8 @@ const conflicts = {
   // Personal accounts (railway-staging S2).
   'Duplicate email': 'Ya existe una cuenta con ese email.',
   'At least one active administrator is required': 'Debe quedar al menos un administrador activo.',
+  // A provider CUIT whose digits another provider already has (round-density S4c); the provider form shows it on the field.
+  'Provider tax id already exists': taxIdTakenMessage,
 };
 
 const required = {
@@ -102,6 +105,8 @@ const validations = {
   'Role must be administrador or ingeniero': 'Elige el rol: Administrador o Ingeniero.',
   // One email rule for every form (soil-section-provider-email S4), worded as the field's own message.
   'Invalid email': emailMessage,
+  // round-density S4d: digits, spaces, + - ( ) and at least 6 digits.
+  'Invalid phone': phoneMessage,
   'Display name must have at most 200 characters': 'El nombre admite hasta 200 caracteres.',
   'Email and password are required': 'Indica tu email y tu contraseña.',
   'Current password is incorrect': 'La contraseña actual no es correcta.',

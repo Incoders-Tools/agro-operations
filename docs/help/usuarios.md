@@ -74,10 +74,15 @@ entra al backoffice hasta elegir una propia.
 
 ## Reglas y validaciones
 
+Mientras escribes un email, el formulario avisa si el formato no es válido; el aviso se va cuando el email queda bien.
+Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar
+el aviso con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
+estaba.
+
 | Situación | Mensaje |
 | --- | --- |
 | Email vacío | Indica el email. |
-| Email inválido | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
+| Email inválido (se muestra mientras escribes) | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
 | Email ya usado por otra cuenta | Ya existe una cuenta con ese email. |
 | Nombre vacío | Indica el nombre. |
 | Se quitaría el último administrador activo | Debe quedar al menos un administrador activo. |

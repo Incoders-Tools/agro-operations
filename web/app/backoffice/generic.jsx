@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, send } from './api.mjs';
+import { sectionDescriptions } from './descriptions.mjs';
 import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { Busy, RecordList, SectionHeader, usePending } from './records.jsx';
-import { optionLabel, recipeStages, rowLabel } from './schema.mjs';
+import { entityPickerWidth, optionLabel, recipeStages, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 
 // Planning and provenance sections that keep the earlier generic editor.
@@ -101,7 +102,7 @@ export default function GenericSection({ group, identity }) {
   const text = (id, label, key, props = {}, words = {}) => <Field id={id} label={label} {...words}>
     <input id={id} value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} required {...props} /></Field>;
   return <>
-    <SectionHeader identity={identity} title={meta.title} count={loaded ? list.length : undefined} />
+    <SectionHeader identity={identity} title={meta.title} description={sectionDescriptions[group]} count={loaded ? list.length : undefined} />
     {error && <p className="bo-error" role="alert">{error}</p>}
     <Busy ready={loaded} busy={loading} label={`Cargando ${meta.title.toLowerCase()}…`} className="bo-columns">
       <RecordList entity={group} title="Registros" rows={list} onRefresh={refresh} label={meta.primaryLabel} selectedId={editing?.id}
@@ -113,7 +114,7 @@ export default function GenericSection({ group, identity }) {
             dirty={dirty} canDiscard={Boolean(editing)} onDiscard={() => { start(emptyForm, null); setError(''); }} busy={busy}
             disabled={!editing && !parentsReady} submitLabel={busy ? 'Guardando…' : editing ? 'Guardar cambios' : `Crear ${meta.singular}`} />
           {!editing && meta.parents.map(parent => <ComboField key={parent.key} id={`bo-parent-${parent.key}`} label={parent.label}
-            value={form.parents[parent.key] ?? ''} placeholder="Elige un registro"
+            width={entityPickerWidth(parent.group)} value={form.parents[parent.key] ?? ''} placeholder="Elige un registro"
             options={(rows[parent.group] ?? []).map(option => ({ value: option.id, label: labelOf(parent.group, option) }))}
             onChange={value => setForm(current => ({ ...current, parents: { ...current.parents, [parent.key]: value } }))} />)}
           {meta.area && text('bo-area', 'Superficie (ha)', 'area', { type: 'number', min: '0.0001', max: '99999999.9999', step: '0.0001' })}
@@ -124,7 +125,7 @@ export default function GenericSection({ group, identity }) {
             {text('bo-engineer', 'Ingeniero responsable', 'responsibleEngineer', { maxLength: 200 })}
           </>}
           {meta.dose && <>
-            {text('bo-product', 'Producto (ficticio por ahora)', 'productName', { maxLength: 200 }, { noun: 'el producto' })}
+            {text('bo-product', 'Producto (ficticio por ahora)', 'productName', { maxLength: 200 }, { noun: 'el producto', width: 'wide' })}
             {text('bo-dose', 'Dosis', 'doseValue', { type: 'number', min: '0.0001', max: '99999999.9999', step: '0.0001' })}
             {text('bo-dose-unit', 'Unidad', 'doseUnit', { placeholder: 'Ej. l/ha', maxLength: 50 })}
           </>}

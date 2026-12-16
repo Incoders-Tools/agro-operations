@@ -23,13 +23,17 @@ compran y, para los de insumos, sus precios de referencia por insumo. Los contra
 | --- | --- |
 | Nombre | Obligatorio y único, sin distinguir mayúsculas. |
 | Tipo | Insumos, Laboratorio de suelos, Laboratorio de semillas, Plataforma virtual u Otro. Por defecto Insumos. |
-| CUIT | Opcional. 11 dígitos, con o sin guiones. |
-| Teléfono | Opcional. |
+| CUIT | Opcional. 11 dígitos, con o sin guiones. Único: dos proveedores no pueden tener el mismo CUIT. |
+| Teléfono | Opcional. Solo números, espacios y + - ( ), con al menos 6 dígitos; otros caracteres no se escriben. |
 | Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 | Sitio web | Opcional. Una dirección sin espacios, hasta 200 caracteres. |
 | Notas | Opcional. |
 
-El formulario sigue ese orden: Nombre; Tipo y CUIT; Teléfono y Email; Sitio web; Notas.
+El formulario sigue ese orden: Nombre; Tipo y CUIT; Teléfono, Email y Sitio web; Notas.
+
+Mientras escribes el CUIT, el formulario avisa si otro proveedor ya lo tiene (por ejemplo "Ya existe un proveedor con
+este CUIT: Agro Ejemplo.", con el nombre de ese proveedor) y no deja guardar hasta que lo cambies. Mientras escribes un
+email, el formulario avisa si el formato no es válido; el aviso se va cuando el email queda bien.
 
 El tipo decide dónde aparece el proveedor: los laboratorios de suelos en Análisis de suelo, los de semillas en Análisis
 de semillas y los de insumos en los presupuestos y los precios de referencia.
@@ -40,7 +44,8 @@ de semillas y los de insumos en los presupuestos y los precios de referencia.
 | --- | --- |
 | Nombre | Obligatorio. |
 | Rol | Ventas, Técnico u Otro. Por defecto Ventas. |
-| Teléfono, Notas | Opcionales. |
+| Teléfono | Opcional. Solo números, espacios y + - ( ), con al menos 6 dígitos; otros caracteres no se escriben. |
+| Notas | Opcional. |
 | Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 
 Un contacto no cambia de proveedor.
@@ -93,12 +98,19 @@ proveedor.
 
 ## Reglas y validaciones
 
+Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar
+el aviso con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
+estaba.
+
 | Situación | Mensaje |
 | --- | --- |
 | Nombre vacío | Indica el nombre. |
 | Nombre ya usado | Ya existe un registro con ese nombre. |
 | Tipo inválido | Elige un tipo de proveedor válido. |
 | Rol de contacto inválido | Elige el rol del contacto: Ventas, Técnico u Otro. |
+| CUIT ya usado por otro proveedor (al escribirlo) | Ya existe un proveedor con este CUIT: Agro Ejemplo. (con el nombre del proveedor) |
+| CUIT ya usado por otro proveedor (al guardar) | Ya existe un proveedor con este CUIT. |
+| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
 | CUIT, email o sitio web inválidos | El CUIT debe tener 11 dígitos. / Escribe un email válido, por ejemplo nombre@empresa.com.ar. / El sitio web no puede tener espacios. |
 | Cliente ya vinculado | Ese proveedor ya está vinculado a este cliente. |
 | Precio en cero o negativo | El precio debe ser mayor que cero y tener hasta 4 decimales. |

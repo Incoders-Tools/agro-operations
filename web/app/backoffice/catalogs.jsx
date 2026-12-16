@@ -2,16 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.mjs';
+import { sectionDescriptions } from './descriptions.mjs';
 import { InputPrices } from './providers.jsx';
 import { Busy, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import { entities, websiteHref } from './schema.mjs';
-
-const descriptions = {
-  contractors: 'Quienes realizan las labores de una orden de trabajo. "Equipo propio" marca la maquinaria del cliente.',
-  inputs: 'Productos que se aplican en una labor. El rango de dosis es una referencia para advertir, nunca se aplica solo. Al editar un insumo ves el último precio de cada proveedor.',
-  'labor-types': 'Qué se hace en el lote, por ejemplo "Pulverización terrestre", agrupado por categoría. El momento del ciclo es una etapa aparte.',
-  stages: 'Cuándo ocurre una labor en el ciclo del cultivo, ordenadas por su número de orden.',
-};
 
 // A contractor row: its summary plus the website as an external link when it is a web address.
 function contractorDetail(row) {
@@ -44,7 +38,7 @@ export default function CatalogSection({ entity, identity }) {
     onCancel={editing ? reset : undefined} onSaved={() => { reset(); load(); }} />;
   // An edited input also shows its latest reference price per provider (S3), under the form.
   return <>
-    <SectionHeader identity={identity} title={meta.title} description={descriptions[entity]} count={loaded ? rows.length : undefined} />
+    <SectionHeader identity={identity} title={meta.title} description={sectionDescriptions[entity]} count={loaded ? rows.length : undefined} />
     {error && <p className="bo-error" role="alert">{error}</p>}
     <Busy ready={loaded} busy={loading} label={`Cargando ${meta.title.toLowerCase()}…`} className="bo-columns">
       <RecordList entity={entity} rows={meta.sort ? meta.sort(rows) : rows} searchable={Boolean(meta.search)} onRefresh={load} detail={details[entity]}

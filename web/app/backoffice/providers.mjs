@@ -22,6 +22,25 @@ const withRevision = (payload, revision) => revision === undefined ? payload : {
 /** Every provider without a kind, else only that kind. */
 export const filterProviders = (rows, kind) => kind ? rows.filter(row => row.kind === kind) : rows;
 
+// S4c (round-density): one provider per CUIT. The API compares the digits and answers 409 "Provider tax id already
+// exists"; the form warns while typing from the loaded list.
+const digits = value => text(value).replace(/\D/g, '');
+export const taxIdTakenMessage = 'Ya existe un proveedor con este CUIT.';
+export const taxIdDuplicateMessage = provider => `Ya existe un proveedor con este CUIT: ${provider.name}.`;
+
+/** The provider other than `excludeId` whose CUIT has the same digits as `taxId`; null when none or nothing typed. */
+export function duplicateTaxId(rows, taxId, excludeId) {
+  const wanted = digits(taxId);
+  if (!wanted) return null;
+  return rows.find(row => row.id !== excludeId && digits(row.taxId) === wanted) ?? null;
+}
+
+/** The live checks of the provider form (RecordForm `checks`): { taxId: message } while the CUIT is taken. */
+export function providerChecks(rows, form, record) {
+  const taken = duplicateTaxId(rows, form.taxId, record?.id);
+  return taken ? { taxId: taxIdDuplicateMessage(taken) } : {};
+}
+
 // Reference prices (S3)
 
 export const emptyPrice = (today = todayIso()) => ({ inputId: '', price: '', currency: 'ARS', unit: '', validOn: today, notes: '' });

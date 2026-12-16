@@ -20,7 +20,7 @@ contratistas son un catálogo propio, separado de Proveedores, porque las OT los
 | --- | --- |
 | Nombre | Obligatorio y único, sin distinguir mayúsculas. |
 | CUIT | Opcional. 11 dígitos, con o sin guiones. |
-| Teléfono | Opcional. |
+| Teléfono | Opcional. Solo números, espacios y + - ( ), con al menos 6 dígitos; otros caracteres no se escriben. |
 | Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 | Sitio web | Opcional. Una dirección sin espacios, hasta 200 caracteres, por ejemplo `www.ejemplo.com.ar`. En el listado es un enlace. |
 | Notas | Opcional. |
@@ -43,12 +43,17 @@ El catálogo trae precargado el contratista "Propio". Los contratistas importado
 
 ## Reglas y validaciones
 
+Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar
+el aviso con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
+estaba.
+
 | Situación | Mensaje |
 | --- | --- |
 | Nombre vacío | Indica el nombre. |
 | Nombre ya usado | Ya existe un registro con ese nombre. |
 | CUIT sin 11 dígitos | El CUIT debe tener 11 dígitos. |
-| Email inválido | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
+| Email inválido (se muestra mientras escribes) | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
+| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
 | Sitio web con espacios | El sitio web no puede tener espacios. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
 

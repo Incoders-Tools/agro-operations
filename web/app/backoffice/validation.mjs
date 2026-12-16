@@ -30,6 +30,15 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
 export const isEmail = value => emailPattern.test(String(value ?? '').trim());
 export const emailMessage = 'Escribe un email válido, por ejemplo nombre@empresa.com.ar.';
 
+// S4d (round-density): a phone holds digits, spaces, "+", "-", "(" and ")" only, with at least 6 digits, as the API
+// checks it ("Invalid phone"). The control drops any other character as it is typed or pasted.
+export const phoneInput = value => String(value ?? '').replace(/[^0-9 +\-()]/g, '');
+export const isPhone = value => {
+  const text = String(value ?? '').trim();
+  return /^[0-9 +\-()]*$/.test(text) && (text.match(/\d/g) ?? []).length >= 6;
+};
+export const phoneMessage = 'Escribe un teléfono válido, solo números, espacios y + - ( ).';
+
 const indefinite = { el: 'un', la: 'una' };
 
 function grammar(noun) {
@@ -64,6 +73,7 @@ function derived(rule, words, rules) {
     return `${subject} ${allows} hasta ${places} ${places === 1 ? 'decimal' : 'decimales'}.`;
   }
   if (rule === 'maxLength') return `${subject} no ${can} superar los ${rules.maxLength} caracteres.`;
+  if (rule === 'phone') return phoneMessage;
   return emailMessage;
 }
 
@@ -94,20 +104,70 @@ function brokenRule(rules, { value = '', checked, badInput }) {
   }
   if (rules.maxLength && text.length > Number(rules.maxLength)) return 'maxLength';
   if (rules.kind === 'email' && !isEmail(text)) return 'email';
+  if (rules.kind === 'tel' && !isPhone(text)) return 'phone';
   return null;
 }
 
 /**
  * The message for one control, or null when its value passes. `rules`: { label, noun?, kind ('text' | 'number' | 'date' |
- * 'email' | 'choice' | 'checkbox'), required, min, max, step, maxLength, messages? }; `input`: { value, checked, badInput }.
- * `messages` overrides the derived text of one rule (required, type, integer, positive, min, max, step, maxLength, email).
+ * 'email' | 'tel' | 'choice' | 'checkbox'), required, min, max, step, maxLength, messages? }; `input`: { value, checked,
+ * badInput }. `messages` overrides the derived text of one rule (required, type, integer, positive, min, max, step,
+ * maxLength, email, phone). `custom` is a message the screen computed itself (a provider CUIT already in use, S4c),
+ * shown once the value passes every other rule.
  */
 export function fieldError(rules, input) {
   const rule = brokenRule(rules, input);
-  if (!rule) return null;
+  if (!rule) return rules.custom || null;
   const override = rules.messages?.[rule] ?? (rule === 'positive' || rule === 'integer' ? rules.messages?.[rule === 'positive' ? 'min' : 'step'] : undefined);
   return override ?? derived(rule, grammar(rules.noun || nounPhrase(rules.label)), rules);
 }
+
+/**
+ * The message a control shows between submits (S4b, round-density), or null. `trigger` is 'input' (its value changed)
+ * or 'blur'; `shown` is its current message. An email is checked as soon as something is typed and on blur; a phone on
+ * blur, and while typing only to update a message already shown. Any other control drops its message when it changes
+ * and keeps it on blur. An empty value waits for the submit, which also names a missing required value.
+ */
+export function liveError(rules, input, trigger, shown = null) {
+  const check = () => String(input?.value ?? '').trim() ? fieldError({ ...rules, required: false }, input) : null;
+  if (rules.kind === 'email') return check();
+  if (rules.kind === 'tel') return trigger === 'blur' || shown ? check() : null;
+  return trigger === 'blur' ? shown ?? null : null;
+}
+
+/** The notice at the top of a form after a failed submit (S12, S10 of round-density). */
+export const summaryMessage = count => count === 1 ? 'Revisa el campo marcado antes de guardar.' : `Revisa los ${count} campos marcados antes de guardar.`;
+
+/** No field message and no notice. */
+export const formErrorsIdle = Object.freeze({ errors: {}, summary: false });
+
+/**
+ * The messages of one form: { errors: { [id]: message }, summary } where `summary` says a submit failed. Actions:
+ * { type: 'submit', errors } after a submit, { type: 'live', id, rules, input, trigger } when a control changes or loses
+ * the focus (liveError), { type: 'set', id, message } (null removes it), { type: 'clear', id } and { type: 'close' },
+ * which removes the notice and every field message (the values stay in the form). An action that changes nothing
+ * returns the same state.
+ */
+export function formErrorsReducer(state, action) {
+  if (action.type === 'submit') return { errors: action.errors, summary: Object.keys(action.errors).length > 0 };
+  if (action.type === 'live') {
+    const message = liveError(action.rules, action.input, action.trigger, state.errors[action.id] ?? null);
+    return formErrorsReducer(state, { type: 'set', id: action.id, message });
+  }
+  if (action.type === 'close') return formErrorsIdle;
+  if (action.type === 'set' && action.message) {
+    return state.errors[action.id] === action.message ? state : { ...state, errors: { ...state.errors, [action.id]: action.message } };
+  }
+  if (action.type === 'set' || action.type === 'clear') {
+    if (!action.id || !(action.id in state.errors)) return state;
+    const { [action.id]: _removed, ...rest } = state.errors;
+    return { ...state, errors: rest };
+  }
+  return state;
+}
+
+/** Whether the notice shows: after a failed submit, while some field still has its message. */
+export const showsSummary = state => state.summary && Object.keys(state.errors).length > 0;
 
 /** Every entry ({ id, rules, input }) in form order: the messages by id, the first invalid id and how many failed. */
 export function validateAll(entries) {

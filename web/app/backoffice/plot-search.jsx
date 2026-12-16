@@ -235,11 +235,17 @@ export default function PlotSearchSection({ navigate }) {
       {!total ? 'Aún no hay lotes cargados.' : term.trim() ? `${found.total} de ${total} lotes` : `${total} lotes`}
       {found.more && <> · Se muestran {searchLimit}: refina la búsqueda.</>}</p>
     {total > 0 && !found.total ? <p className="bo-empty">Sin lotes para “{term.trim()}”. Prueba con parte del código o del nombre.</p> :
-      <ul className="bo-lot-results" id="bo-lot-results">{found.results.map(({ plot, field, client }) => <li key={plot.id}>
-        <button type="button" id={`bo-lot-card-${plot.id}`} className="bo-lot-card" onClick={() => open(plot.id)}>
-          <span className="bo-lot-card-title">{plot.code && <strong className="bo-lot-code">{plot.code}</strong>}<span>{plot.name}</span></span>
-          <small>{[field?.name ?? 'Campo sin referencia', client?.name ?? 'Cliente sin referencia'].join(' · ')}</small>
-          <span className="bo-lot-area">{plotAreaLabel(plot.areaHectares)}</span>
-        </button></li>)}</ul>}
+      // round-density S1: every card has the same size; a long code, name or "field · client" ends in an ellipsis and
+      // reads whole as its tooltip.
+      <ul className="bo-lot-results" id="bo-lot-results">{found.results.map(({ plot, field, client }) => {
+        const place = [field?.name ?? 'Campo sin referencia', client?.name ?? 'Cliente sin referencia'].join(' · ');
+        return <li key={plot.id}>
+          <button type="button" id={`bo-lot-card-${plot.id}`} className="bo-lot-card" onClick={() => open(plot.id)}>
+            <span className="bo-lot-card-title" title={[plot.code, plot.name].filter(Boolean).join(' · ')}>
+              {plot.code && <strong className="bo-lot-code">{plot.code}</strong>}<span>{plot.name}</span></span>
+            <small title={place}>{place}</small>
+            <span className="bo-lot-area">{plotAreaLabel(plot.areaHectares)}</span>
+          </button></li>;
+      })}</ul>}
   </div>;
 }

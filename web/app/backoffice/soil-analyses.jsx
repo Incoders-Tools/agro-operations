@@ -20,8 +20,8 @@ const count = n => `${n} ${n === 1 ? 'resultado' : 'resultados'}`;
 const measure = row => [formatNumber(Number(row.value), 4), displayUnit(row.unit)].filter(Boolean).join(' ');
 
 // Native select, only for the fixed sampling methods; campaigns and laboratories use ComboField (S2).
-function Select({ id, label, value, onChange, options, placeholder, optional, hint }) {
-  return <Field id={id} label={label} optional={optional} hint={hint}>{hintId =>
+function Select({ id, label, value, onChange, options, placeholder, optional, hint, width }) {
+  return <Field id={id} label={label} optional={optional} hint={hint} width={width}>{hintId =>
     <select id={id} value={value} required={!optional} aria-describedby={hintId} onChange={event => onChange(event.target.value)}>
       {placeholder !== undefined && <option value="">{placeholder}</option>}
       {optionNodes(options)}
@@ -80,19 +80,21 @@ function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, 
     <ValidatedForm onSubmit={save}>
       <FormTopBar id="bo-soil-form" title={title} dirty={dirty} onDiscard={onCancel} canDiscard={canDiscard} busy={busy} disabled={Boolean(missing)}
         submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'} />
+      {/* round-density S7, S8: the plot ("code · plot" over "field · client"), the sampling method and the laboratory take two
+        columns of the side form, so their values read whole; each sits beside a one-column field. */}
       <div className="bo-pair">
-        {choosePlot && <ComboField id="bo-soil-plot" label="Lote" noun="el lote" value={form.plotId} onChange={plotId => set({ plotId })}
+        {choosePlot && <ComboField id="bo-soil-plot" label="Lote" noun="el lote" width="wide" value={form.plotId} onChange={plotId => set({ plotId })}
           options={plotOptions} placeholder="Buscar lote" />}
         <ComboField id="bo-soil-campaign" label="Campaña" value={form.campaignId} onChange={campaignId => set({ campaignId })}
           options={options(campaigns)} placeholder="Campaña" />
+        <Select id="bo-soil-method" label="Método de muestreo" width="wide" value={form.samplingMethod} onChange={samplingMethod => set({ samplingMethod })}
+          options={samplingMethods} hint={stations ? 'Cada resultado indica su estación.' : 'Un valor por parámetro para todo el lote.'} />
         <TextInput id="bo-soil-sampled" label="Fecha de muestreo" type="date" optional={false} value={form.sampledOn} noun="la fecha de muestreo"
           onChange={sampledOn => set({ sampledOn })} />
         <TextInput id="bo-soil-analyzed" label="Fecha de análisis" type="date" value={form.analyzedOn} onChange={analyzedOn => set({ analyzedOn })} />
-        <ComboField id="bo-soil-lab" label="Laboratorio" optional value={form.laboratoryId} onChange={laboratoryId => set({ laboratoryId })}
+        <ComboField id="bo-soil-lab" label="Laboratorio" optional width="wide" value={form.laboratoryId} onChange={laboratoryId => set({ laboratoryId })}
           options={options(labs)} none="Sin indicar"
           hint={labs.length ? undefined : 'Aún no hay laboratorios de suelos en Proveedores.'} />
-        <Select id="bo-soil-method" label="Método de muestreo" value={form.samplingMethod} onChange={samplingMethod => set({ samplingMethod })}
-          options={samplingMethods} hint={stations ? 'Cada resultado indica su estación.' : 'Un valor por parámetro para todo el lote.'} />
       </div>
       <Field id="bo-soil-detail" label="Detalle del muestreo" optional hint="Cómo se tomaron las muestras: cantidad, ubicación, criterio.">{hintId =>
         <textarea id="bo-soil-detail" rows={3} maxLength={2000} value={form.samplingDetail} aria-describedby={hintId}
@@ -283,16 +285,17 @@ export function SoilAnalysesSection({ identity }) {
     {error && <p className="bo-error" role="alert">{error}</p>}
     {labError && <p className="bo-warning" role="status">No se pudieron cargar los laboratorios: {labError}</p>}
     <Busy ready={loaded.refs && loaded.rows} busy={loading} label="Cargando análisis de suelo…" className="bo-columns"><div className="bo-stack">
-      <div className="bo-filters bo-soil-filters">
-        {filter('clientId', 'Cliente', choices.clients)}
-        {filter('fieldId', 'Campo', choices.fields)}
-        {filter('plotId', 'Lote', choices.plots)}
-        {filter('campaignId', 'Campaña', choices.campaigns)}
-      </div>
       <section className="bo-list" aria-label="Listado de análisis de suelo">
         <div className="bo-section-head"><h2>Análisis</h2><div>
           {editing && <button type="button" onClick={() => { setNotice(''); reset(); }}>Nuevo análisis</button>}
           <button type="button" onClick={refresh}>Actualizar</button></div></div>
+        {/* round-density S4e: the filters inside the list panel, so the list starts level with the form. */}
+        <div className="bo-filters bo-soil-filters">
+          {filter('clientId', 'Cliente', choices.clients)}
+          {filter('fieldId', 'Campo', choices.fields)}
+          {filter('plotId', 'Lote', choices.plots)}
+          {filter('campaignId', 'Campaña', choices.campaigns)}
+        </div>
         {rows.length > 0 && <div className="bo-search"><Field id="bo-soil-search" label="Buscar" hint={`${shown.length} de ${rows.length}`}>{hintId =>
           <input id="bo-soil-search" type="search" value={term} aria-describedby={hintId}
             onChange={event => setTerm(event.target.value)} />}</Field></div>}

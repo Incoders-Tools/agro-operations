@@ -7,7 +7,8 @@ import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { Busy, RecordDetail, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import {
-  currencies, emptyPrice, filterProviders, formatMoney, latestPricesByProvider, priceFromRecord, pricePayload, providerKinds, sortPrices,
+  currencies, emptyPrice, filterProviders, formatMoney, latestPricesByProvider, priceFromRecord, pricePayload, providerChecks, providerKinds,
+  sortPrices,
 } from './providers.mjs';
 import { contactRoles, entities, optionLabel, websiteHref } from './schema.mjs';
 import { displayUnit } from './units.mjs';
@@ -244,14 +245,12 @@ export default function ProvidersSection({ identity }) {
       <li><button type="button" aria-current="page" onClick={() => go(provider.id)}>{provider.name}</button></li></ol></nav>}
     {error && <p className="bo-error" role="alert">{error}</p>}
     <Busy ready={ready} busy={loading} label={providerId ? 'Cargando proveedor…' : 'Cargando proveedores…'} className="bo-columns"><div className="bo-stack">
-      {!provider && <>
-        <div className="bo-filters bo-filters-single">
+      {!provider && <RecordList entity="providers" rows={shown} searchable onRefresh={() => { setError(''); load(); }} selectedId={editor?.record?.id}
+        onSelect={row => go(row.id)} selectLabel="Ver detalle" onEdit={row => open('providers', row)}
+        filters={<div className="bo-filters bo-filters-single">
           <Select id="bo-provider-kind" label="Tipo" required={false} value={kind} onChange={setKind} placeholder="Todos los tipos" options={providerKinds} />
-        </div>
-        <RecordList entity="providers" rows={shown} searchable onRefresh={() => { setError(''); load(); }} selectedId={editor?.record?.id}
-          onSelect={row => go(row.id)} selectLabel="Ver detalle" onEdit={row => open('providers', row)}
-          empty={kind ? `No hay proveedores del tipo ${optionLabel(providerKinds, kind)}.` : 'Aún no hay proveedores. Crea el primero desde el formulario.'} />
-      </>}
+        </div>}
+        empty={kind ? `No hay proveedores del tipo ${optionLabel(providerKinds, kind)}.` : 'Aún no hay proveedores. Crea el primero desde el formulario.'} />}
       {provider && <>
         <RecordDetail title="Datos del proveedor" onEdit={() => open('providers', provider)} items={[
           ['Nombre', provider.name], ['Tipo', optionLabel(providerKinds, provider.kind)], ['CUIT', provider.taxId], ['Sitio web', providerWebsite(provider)],
@@ -267,6 +266,7 @@ export default function ProvidersSection({ identity }) {
     </div>
       <RecordForm key={`${target.entity}-${target.record?.id ?? 'new'}-${formKey}`} entity={target.entity} record={target.record}
         parent={{ providerId }} csrfToken={identity.csrfToken}
+        checks={target.entity === 'providers' ? form => providerChecks(rows, form, target.record) : undefined}
         context={target.entity === 'provider-contacts' && !target.record ? `Se crea en el proveedor ${provider?.name}.` : undefined}
         onCancel={editor ? () => { setEditor(null); setFormKey(key => key + 1); } : undefined} onSaved={saved} />
     </Busy>

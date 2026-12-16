@@ -42,7 +42,8 @@ export const optionLabel = (options, value) => options.find(option => option.val
 const name = { key: 'name', label: 'Nombre', type: 'text', maxLength: 200, width: 'wide' };
 const taxId = { key: 'taxId', label: 'CUIT', type: 'text', optional: true, inputMode: 'numeric', hint: '11 dígitos, con o sin guiones.' };
 const email = { key: 'email', label: 'Email', type: 'email', optional: true };
-const phone = { key: 'phone', label: 'Teléfono', type: 'tel', optional: true };
+// round-density S4d: the control keeps digits, spaces and + - ( ) only and opens the phone keyboard.
+const phone = { key: 'phone', label: 'Teléfono', type: 'tel', inputMode: 'tel', optional: true };
 const website = { key: 'website', label: 'Sitio web', type: 'text', inputMode: 'url', optional: true, maxLength: 200, hint: 'Ej. www.ejemplo.com.ar', width: 'wide' };
 const notes = { key: 'notes', label: 'Notas', type: 'textarea', optional: true };
 const yieldKg = { type: 'number', optional: true, min: '0', max: '9999999999.99', step: '0.01' };
@@ -64,7 +65,7 @@ export const entities = {
     fields: [
       name, taxId,
       {
-        key: 'nextWorkOrderNumber', label: 'Próximo Nº de orden', type: 'integer', optional: true, editOnly: true, min: '1', step: '1',
+        key: 'nextWorkOrderNumber', label: 'Próximo Nº de orden', type: 'integer', optional: true, editOnly: true, min: '1', step: '1', width: 'wide',
         hint: 'Continúa la numeración de la planilla. Debe ser mayor que la última orden emitida; vacío mantiene el actual.',
       },
     ],
@@ -99,6 +100,8 @@ export const entities = {
   },
   'plot-crops': {
     title: 'Cultivos por campaña', singular: 'cultivo de campaña', parent: 'plotId',
+    // round-density S3: the yields take two columns so their labels read on one line; a narrow field before each wide one
+    // keeps the three-column rows full (Campaña, Posición; Cultivo, Variedad; Uso, Rendimiento; Biomasa).
     fields: [
       { key: 'campaignId', label: 'Campaña', type: 'select', options: 'campaigns', createOnly: true, placeholder: 'Campaña' },
       {
@@ -107,10 +110,10 @@ export const entities = {
         hint: 'Un lote admite hasta dos cultivos por campaña.', width: 'wide',
       },
       { key: 'cropId', label: 'Cultivo', type: 'select', options: 'crops', placeholder: 'Cultivo' },
-      { key: 'role', label: 'Uso', type: 'select', options: roles, initial: 'renta', hint: 'Renta o servicio en esta campaña.' },
       { key: 'variety', label: 'Variedad o híbrido', type: 'text', optional: true, width: 'wide' },
-      { key: 'grainYieldKgHa', label: 'Rendimiento de grano (kg/ha)', ...yieldKg, hint: 'Rendimiento promedio de cosecha.' },
-      { key: 'forageBiomassKgHa', label: 'Biomasa de forraje (kg/ha)', ...yieldKg },
+      { key: 'role', label: 'Uso', type: 'select', options: roles, initial: 'renta', hint: 'Renta o servicio en esta campaña.' },
+      { key: 'grainYieldKgHa', label: 'Rendimiento de grano (kg/ha)', ...yieldKg, hint: 'Rendimiento promedio de cosecha.', width: 'wide' },
+      { key: 'forageBiomassKgHa', label: 'Biomasa de forraje (kg/ha)', ...yieldKg, width: 'wide' },
     ],
   },
   contractors: {
@@ -124,10 +127,11 @@ export const entities = {
   },
   providers: {
     title: 'Proveedores', singular: 'proveedor', search: ['name', 'taxId', 'email', row => optionLabel(providerKinds, row.kind)],
-    // S3 (soil-section-provider-email): in three columns the rows read Nombre; Tipo and CUIT; Teléfono and Email; Sitio web.
+    // round-density S4a: in three columns the rows read Nombre; Tipo and CUIT; Teléfono, Email and Sitio web (Email and
+    // Sitio web share a row at two, three and four columns).
     fields: [
       { ...name, width: 'full' }, { key: 'kind', label: 'Tipo', type: 'select', options: providerKinds, initial: 'insumos', width: 'wide' },
-      taxId, phone, email, { ...website, width: 'full' }, notes,
+      taxId, phone, { ...email, width: 'narrow' }, { ...website, width: 'narrow' }, notes,
     ],
     detail: row => joined([optionLabel(providerKinds, row.kind), row.taxId && `CUIT ${row.taxId}`, row.phone, row.email]),
   },
@@ -146,9 +150,10 @@ export const entities = {
       { key: 'mixOrder', label: 'Orden de mezcla', type: 'integer', optional: true, min: '1', max: '20', step: '1', hint: 'De 1 a 20.' },
       { key: 'category', label: 'Categoría', type: 'select', optional: true, options: categories, placeholder: 'Sin indicar', width: 'wide' },
       { key: 'unit', label: 'Unidad', type: 'text', hint: 'Ej. l, kg, cc.' },
-      { key: 'doseMin', label: 'Dosis mínima por ha', ...dose },
-      { key: 'doseMax', label: 'Dosis máxima por ha', ...dose },
-      { key: 'referenceCost', label: 'Costo de referencia', type: 'number', optional: true, min: '0', step: '0.0001' },
+      // round-density S11: short labels so "(opcional)" fits one line; the messages keep the full name.
+      { key: 'doseMin', label: 'Dosis mín./ha', noun: 'la dosis mínima por ha', ...dose },
+      { key: 'doseMax', label: 'Dosis máx./ha', noun: 'la dosis máxima por ha', ...dose },
+      { key: 'referenceCost', label: 'Costo de referencia', type: 'number', optional: true, min: '0', step: '0.0001', width: 'wide' },
       { key: 'hollowCone', label: 'Requiere cono hueco', type: 'checkbox' },
     ],
     label: row => row.commercialName,
@@ -193,12 +198,22 @@ export const entities = {
 
 export const rowLabel = (entity, row) => entities[entity].label?.(row) ?? row.name;
 
+// round-density S12: an entity picker is as wide as the longest typical label of its entity: plots ("REF - CANUTA - 1 · 1"
+// over "field · client"), clients, fields, providers, inputs, labors, contractors, recipes and people take two columns;
+// campaigns ("2025-26"), crops and stages read whole in one.
+const pickerWidths = { campaigns: 'narrow', crops: 'narrow', stages: 'narrow' };
+
+/** The form cell of a picker of the named option set or entity ('plots', 'fieldsByClient', 'campaigns'...). */
+export const entityPickerWidth = entity => pickerWidths[entity] ?? 'wide';
+
 /**
  * A field's cell in the CRUD form grid (S3): its own `width`, else by type: a textarea takes the row ('full'), an email
- * two columns ('wide'), anything else one column ('narrow': CUIT, phone, numbers, units, dates and fixed selects).
+ * two columns ('wide'), an entity picker its entity's width (entityPickerWidth), anything else one column ('narrow':
+ * CUIT, phone, numbers, units, dates and fixed selects).
  */
 export function fieldWidth(field) {
   if (field.width) return field.width;
+  if (field.type === 'select' && typeof field.options === 'string') return entityPickerWidth(field.options);
   if (field.type === 'textarea') return 'full';
   if (field.type === 'email') return 'wide';
   return 'narrow';

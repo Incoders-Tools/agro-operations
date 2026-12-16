@@ -27,7 +27,7 @@ Usuarios**, y cada cuenta puede vincularse con su persona del personal (ver Usua
 | Rol | Obligatorio: Ingeniero, Administrativo u Otro. |
 | Matrícula | Opcional, hasta 50 caracteres. Número de matrícula profesional; sale en la OT impresa. |
 | Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
-| Teléfono | Opcional. Sale en la OT impresa como contacto. |
+| Teléfono | Opcional. Solo números, espacios y + - ( ), con al menos 6 dígitos; otros caracteres no se escriben. Sale en la OT impresa como contacto. |
 | Activo | Marcado por defecto. Solo el personal activo aparece para elegir. Desactiva en lugar de borrar a quien deja la empresa. |
 | Notas | Opcional. |
 
@@ -70,7 +70,10 @@ una de ellas, elige al responsable de la lista.
 
 ## Reglas y validaciones
 
-Los mensajes de un campo aparecen debajo de él al guardar, y un resumen arriba del formulario.
+Los mensajes de un campo aparecen debajo de él al guardar, y un resumen arriba del formulario. Mientras escribes un
+email, el formulario avisa si el formato no es válido; el aviso se va cuando el email queda bien. Si al guardar aparece
+"Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar el aviso con la ×
+("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como estaba.
 
 | Situación | Mensaje |
 | --- | --- |
@@ -78,7 +81,8 @@ Los mensajes de un campo aparecen debajo de él al guardar, y un resumen arriba 
 | Nombre ya usado por otra persona | Ya existe un registro con ese nombre. |
 | Texto más largo que el máximo | El nombre completo no puede superar los 200 caracteres. (El título, 100; la matrícula, 50.) |
 | Una OT con un responsable inactivo o que no es ingeniero | El ingeniero responsable debe ser una persona activa con rol Ingeniero. Revisa Personal. |
-| Email inválido | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
+| Email inválido (se muestra mientras escribes) | Escribe un email válido, por ejemplo nombre@empresa.com.ar. |
+| Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
 | Rol inválido | Elige el rol: Ingeniero, Administrativo u Otro. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
 

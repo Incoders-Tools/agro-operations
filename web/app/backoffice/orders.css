@@ -40,6 +40,9 @@
   .bo-wo-head{grid-template-columns:repeat(12,minmax(0,1fr))}
   .bo-wo-span-2{grid-column:span 2}.bo-wo-span-3{grid-column:span 3}.bo-wo-span-4{grid-column:span 4}.bo-wo-span-6{grid-column:span 6}
 }
+/* round-density S11, S12: under 1440 px the six cells after Labor take three per row, so their labels with "(opcional)"
+   and their chosen values read whole. */
+@media(min-width:1200px) and (max-width:1439px){.bo-wo-head>.bo-wo-span-4~.bo-wo-span-2{grid-column:span 4}}
 /* S3 (fit round): from 2560 px the whole header band fits one row of 24 columns (the spans add up to 24). */
 @media screen and (min-width:2560px){.bo-wo-head{grid-template-columns:repeat(24,minmax(0,1fr))}}
 .bo-wo-fixed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
@@ -83,7 +86,6 @@
 .bo-wo-sheet .bo-wo-inputs>.bo-link{padding:4px 0;font-size:13px}
 @media(min-width:561px){
   .bo-wo-line>.bo-field>label,.bo-wo-line>.bo-readout>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .bo-wo-line .bo-combobox-popup{right:auto;width:max(100%,340px);max-width:calc(100vw - 48px)}
 }
 @media(max-width:560px){
   .bo-wo-line-head{display:none}
