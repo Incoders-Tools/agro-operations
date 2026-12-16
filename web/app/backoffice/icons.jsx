@@ -34,6 +34,9 @@ const paths = {
   // Controls.
   'menu-collapse': 'M4 4h16v16H4zM9 4v16M15.5 9.5L13 12l2.5 2.5',
   'menu-expand': 'M4 4h16v16H4zM9 4v16M13 9.5l2.5 2.5-2.5 2.5',
+  menu: 'M4 6.5h16M4 12h16M4 17.5h16',
+  close: 'M6 6l12 12M18 6L6 18',
+  back: 'M19 12H5.5M11 5.5L4.5 12l6.5 6.5',
 };
 
 /** One line icon by name; an unknown name draws a small dot, so a new section never breaks the menu. */

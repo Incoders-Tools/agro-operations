@@ -52,18 +52,37 @@ function payloadOf(raw) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
 }
 
+// The first import stored the seasons nested, `campanias: { "22-23": "PASTURA" }`; later imports keep the workbook
+// headers, `"CAMPAÑA 22-23": "PASTURA"`. Both give [season, crop text] pairs; only non-blank strings are crop text.
+const nestedKey = 'campanias';
+const isCampaignHeader = key => fold(key).trim().startsWith('campa');
+
+function seasonCells(payload) {
+  const cells = [];
+  for (const [key, value] of Object.entries(payload)) {
+    if (fold(key).trim() === nestedKey) {
+      const nested = payloadOf(value);
+      if (nested) for (const [season, crop] of Object.entries(nested)) cells.push([isCampaignHeader(season) ? season.trim().replace(/^\S*\s*/, '') : season, crop]);
+    } else if (isCampaignHeader(key)) cells.push([key.trim().replace(/^\S*\s*/, ''), value]);
+  }
+  return cells.map(([season, crop]) => [season.trim(), typeof crop === 'string' ? crop.trim() : '']).filter(([season, crop]) => season && crop);
+}
+
 /**
- * The workbook rotation of the plot, one entry per non-empty "CAMPA…" cell of its plot import record ("CAMPAÑA 22-23":
- * "TRIGO/SOJA"), newest season first. A payload that is not a JSON object is skipped.
+ * The workbook rotation of the plot, one entry per non-empty season cell of its plot import record ("CAMPAÑA 22-23":
+ * "TRIGO/SOJA", or the first import's `campanias: { "22-23": "TRIGO/SOJA" }`), each season once, newest first. A payload
+ * that is not a JSON object is skipped, and so is a cell whose value is not text.
  */
 export function importedRotations(records, plotId) {
   return (records ?? []).filter(record => record.entityType === 'plot' && record.entityId === plotId).flatMap(record => {
     const payload = payloadOf(record.rawPayloadJson);
     if (!payload) return [];
-    return Object.entries(payload).filter(([key, value]) => fold(key).trim().startsWith('campa') && text(value).trim()).map(([key, value]) => ({
-      id: `${record.id}:${key}`, season: key.trim().replace(/^\S*\s*/, '').trim() || key.trim(), label: key.trim(), text: text(value).trim(),
-      years: seasonYears(key), verified: Boolean(record.verified), source: text(record.sourceReference) || null,
-    }));
+    const seen = new Set();
+    return seasonCells(payload).filter(([season]) => !seen.has(season) && seen.add(season)).map(([season, crop]) => {
+      const label = `CAMPAÑA ${season}`;
+      return { id: `${record.id}:${label}`, season, label, text: crop, years: seasonYears(season), verified: Boolean(record.verified),
+        source: text(record.sourceReference) || null };
+    });
   }).sort((a, b) => newerYears(a.years, b.years));
 }
 
@@ -160,6 +179,42 @@ export function currentState({ plotId, plotCrops = [], campaigns = [], crops = [
   const own = orders.filter(order => order?.plots?.some(row => row.plotId === plotId)).sort(newestOrder);
   const soil = [...soilAnalyses].sort((a, b) => text(b.sampledOn).localeCompare(text(a.sampledOn)))[0] ?? null;
   return { crop, lastDone: own.find(order => order.status === 'realizada') ?? null, pending: own.filter(order => order.status === 'emitida'), soil };
+}
+
+/** The stamp's note when the current crop is workbook text no one has verified (S2). */
+export const stampUnverified = 'Importado · sin verificar';
+
+/** A campaign or season label in the stamp's short form: "Campaña 2026/27" and "Campaña 26-27" are "26-27"; null without years. */
+export function campaignShort(label) {
+  const years = seasonYears(label);
+  if (!years) return null;
+  if (years.start === years.end) return String(years.start);
+  const two = year => String(year % 100).padStart(2, '0');
+  return `${two(years.start)}-${two(years.end)}`;
+}
+
+/**
+ * The round stamp of the plot page (S2): the current crop's campaign, and "Importado · sin verificar" when that crop is
+ * unverified workbook text, else the status label of the newest loaded order.
+ */
+export function plotStamp({ crop, latestOrder }) {
+  const unverified = crop?.source === 'imported' && !crop.verified;
+  return { campaign: crop ? campaignShort(crop.season) : null, note: unverified ? stampUnverified : latestOrder?.statusLabel ?? null };
+}
+
+/** The "Estado" fact: the issued orders still pending and the date of the last completed one. */
+export function orderStatusSummary({ pending, lastDone }) {
+  const open = !pending ? 'Sin órdenes pendientes' : pending === 1 ? '1 orden pendiente' : `${pending} órdenes pendientes`;
+  return lastDone ? `${open} · última realizada ${lastDone}` : open;
+}
+
+/**
+ * A name split after each underscore, hyphen or slash, so the screen offers a line break there (<wbr>) besides the
+ * spaces, and never breaks inside a word (S3): "AGROPECUARIA_EL_REFUGIO" is ["AGROPECUARIA_", "EL_", "REFUGIO"].
+ */
+export function breakParts(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return [];
+  return String(value).match(/[^_\-/]*[_\-/]|[^_\-/]+$/g) ?? [];
 }
 
 /** Order details read per step; "Ver más" reads the next batch. */

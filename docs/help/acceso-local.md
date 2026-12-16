@@ -3,7 +3,7 @@ screen: acceso-local
 title: Acceso local y administración
 summary: Ingreso con cuenta personal o con el administrador local, contraseña temporal, sistema local, importación y respaldos.
 video:
-reviewed: 2026-12-14
+reviewed: 2026-12-16
 related: [usuarios, procedencia, personal]
 ---
 
@@ -83,16 +83,20 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
 
 **Moverse por el menú lateral**
 
-1. Arriba del menú están las secciones de uso diario: **Órdenes de trabajo**, **Clientes**, **Insumos**,
-   **Contratistas** y **Comparación de presupuestos**. Debajo, los grupos **Catálogos**, **Planificación**,
-   **Auditoría**, **Administración** y **Documentación**.
+1. Arriba del menú están las secciones de uso diario: **Órdenes de trabajo**, **Buscar lote**, **Cuaderno de campo**,
+   **Clientes**, **Insumos**, **Contratistas** y **Comparación de presupuestos**. Debajo, los grupos **Catálogos**,
+   **Planificación**, **Auditoría**, **Administración** y **Documentación**. **Cuaderno de campo** se abre en su
+   propia página, /cuaderno; para volver usa **Volver al sistema**.
 2. Pulsa el nombre de un grupo para abrirlo o cerrarlo. Al abrir uno se cierran los demás; puedes cerrar todos, también
    el que contiene la sección abierta.
 3. Para ganar espacio, pulsa **Contraer menú** (el botón junto a la marca): el menú queda como una columna de íconos.
    Al pasar el puntero sobre un ícono se ve su nombre. Un ícono de grupo abre la lista de sus secciones; Escape o un
    clic afuera la cierran. **Expandir menú** lo vuelve a mostrar completo.
-4. El navegador recuerda si el menú está contraído y qué grupo dejaste abierto. En pantallas angostas el menú es una
-   franja horizontal con todas las secciones.
+4. El navegador recuerda si el menú está contraído y qué grupo dejaste abierto.
+5. En el celular o la tablet la barra de arriba tiene el botón **Abrir menú** (las tres rayas, a la izquierda), la
+   marca y, a la derecha, los íconos de ayuda, tema y tu usuario. El botón abre el menú como un panel desde la
+   izquierda: elige una sección y el panel se cierra. Para cerrarlo sin elegir toca **Cerrar menú**, toca afuera del
+   panel o pulsa Escape.
 
 **Hacer un respaldo antes de un cambio de esquema**
 

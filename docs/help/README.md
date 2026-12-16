@@ -78,7 +78,10 @@ backoffice navigation map to help keys as follows:
 One "Ayuda" button (accessible name "Ayuda de esta pantalla") sits in the top bar, at the right of the whole screen
 (odd/tasks/shell-theme-ot-onescreen.md, S1). It opens the help of the most specific context on screen: the section,
 the plot level of a client, or the soil analysis panel. The print view toolbar has its own "Ayuda" button and the
-login screen a help link. The panel loads the file from
+login screen a help link. Up to 950 px the button is an icon in the compact app bar, next to the menu button that opens
+the navigation drawer (odd/tasks/notebook-look-mobile-shell.md, S1). `/cuaderno` renders on its own page, outside the
+backoffice shell, with its own dark top bar and the same "Ayuda" button for `cuaderno-de-campo` (S2); the menu item
+"Cuaderno de campo" links to it. The panel loads the file from
 `/backoffice/help/<key>` (`web/app/backoffice/help/[key]/route.js`, served wherever the backoffice is enabled, keys
 matching `^[a-z0-9-]+$`, read from `AGRO_DOCS_DIR` in the web image or `../docs` in the local preview), renders it with `markdown.mjs` and `markdown-render.mjs` (no HTML passthrough) and follows the screen
 the user moves to. Links to another help file open in the panel; `../engineer-questions.md` shows as text; web links

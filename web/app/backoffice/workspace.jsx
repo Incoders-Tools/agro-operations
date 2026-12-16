@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { AccountSection, ThemeToggle, UserMenu, useThemePreference } from './account.jsx';
 import { canManageAccounts, loginMode, loginPayload } from './accounts.mjs';
 import { api, passwordChangeEvent, sessionEndedMessage } from './api.mjs';
@@ -10,15 +10,15 @@ import { businessDocs } from './business/document.mjs';
 import CatalogSection from './catalogs.jsx';
 import ClientsSection from './clients.jsx';
 import { Field, PasswordField } from './field.jsx';
-import FieldNotebookSection from './field-notebook.jsx';
+import FieldNotebookSection, { FieldNotebookApp } from './field-notebook.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import GenericSection from './generic.jsx';
 import { helpKeyFor, loginHelpKey } from './help.mjs';
 import { HelpButton, HelpPanel, HelpProvider } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
 import {
-  groupOf, groupOpen, landingFor, menuReducer, menuStorageKey, navigationGroupsFor, navigationPinned, railStorageKey, readMenuState, readRailState,
-  sectionTitle } from './navigation.mjs';
+  drawerFocusIndex, groupOf, groupOpen, landingFor, menuReducer, menuStorageKey, navigationGroupsFor, navigationPinned, railStorageKey, readMenuState,
+  readRailState, sectionTitle } from './navigation.mjs';
 import WorkOrdersSection from './orders.jsx';
 import { PasswordChangeForm } from './password.jsx';
 import PlotSearchSection from './plot-search.jsx';
@@ -34,12 +34,15 @@ import UsersSection from './users.jsx';
 const accountSection = { key: 'account', title: 'Mi cuenta' };
 const titleOf = section => section === accountSection.key ? accountSection.title : sectionTitle(section);
 
-// One menu entry: its icon and its title. In the rail (S1) the title is visually hidden and shown as a tooltip.
+// One menu entry: its icon and its title. In the rail (S1) the title is visually hidden and shown as a tooltip. An entry
+// with `href` (Cuaderno de campo) is a link to its own full page.
 function NavItem({ item, section, rail, onChoose }) {
   const selected = item.key === section;
-  return <button type="button" className={selected ? 'bo-nav-item bo-selected' : 'bo-nav-item'} title={rail ? item.title : undefined}
-    onClick={() => onChoose(item.key)} aria-current={selected ? 'page' : undefined}>
-    <Icon name={item.key} /><span className="bo-nav-label">{item.title}</span></button>;
+  const className = selected ? 'bo-nav-item bo-selected' : 'bo-nav-item';
+  const content = <><Icon name={item.key} /><span className="bo-nav-label">{item.title}</span></>;
+  if (item.href) return <a className={className} href={item.href} title={rail ? item.title : undefined} aria-current={selected ? 'page' : undefined}>{content}</a>;
+  return <button type="button" className={className} title={rail ? item.title : undefined}
+    onClick={() => onChoose(item.key)} aria-current={selected ? 'page' : undefined}>{content}</button>;
 }
 
 /**
@@ -86,6 +89,73 @@ function RailGroup({ group, listId, section, active, open, onOpen, onClose, onCh
   </>;
 }
 
+/**
+ * The menu itself (S1): the pinned sections, a divider, then the groups, as collapsible lists or, in the rail, one icon
+ * with a flyout. The sidebar and the drawer of narrow screens both render it; `idPrefix` keeps their ids apart.
+ */
+function NavigationTree({ idPrefix, groups, section, activeGroup, rail, menu, dispatchMenu, flyout, setFlyout, onChoose }) {
+  return <>
+    <div className="bo-nav-pinned">{navigationPinned.map(item => <NavItem key={item.key} item={item} section={section} rail={rail} onChoose={onChoose} />)}</div>
+    <hr className="bo-nav-divider" />
+    {groups.map(group => {
+      const open = groupOpen(menu, group.key, activeGroup);
+      const listId = `${idPrefix}-${group.key}`;
+      return <div key={group.key} className="bo-nav-section">
+        {rail ? <RailGroup group={group} listId={listId} section={section} active={group.key === activeGroup} open={flyout === group.key}
+          onOpen={() => setFlyout(group.key)} onClose={() => setFlyout(null)} onChoose={key => { onChoose(key); setFlyout(null); }} />
+          : <button type="button" id={`${listId}-toggle`} className={group.key === activeGroup ? 'bo-nav-group bo-nav-group-current' : 'bo-nav-group'}
+            aria-expanded={open} aria-controls={listId} onClick={() => dispatchMenu({ type: 'toggle', group: group.key, active: activeGroup })}>
+            <Icon name={group.key} /><span className="bo-nav-label">{group.title}</span></button>}
+        <div id={listId} className="bo-nav-items" role="group" aria-label={group.title} hidden={rail || !open}>
+          {group.items.map(item => <NavItem key={item.key} item={item} section={section} rail={false} onChoose={onChoose} />)}</div>
+      </div>;
+    })}
+  </>;
+}
+
+const focusable = 'a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"])';
+
+/**
+ * The menu drawer of phones and tablets (notebook-look S1): a modal panel from the left over a backdrop. It takes the
+ * focus (the current section, else its first control) and keeps Tab inside; Escape, the backdrop or "Cerrar menú"
+ * close it and the focus returns to the menu button. Widening the window past 950 px closes it.
+ */
+function MenuDrawer({ open, onClose, children }) {
+  const panel = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!open) return undefined;
+    const body = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    (panel.current?.querySelector('nav [aria-current]') ?? panel.current?.querySelector(focusable))?.focus();
+    const wide = window.matchMedia('(min-width: 951px)');
+    const onWide = event => { if (event.matches) close.current(); };
+    wide.addEventListener('change', onWide);
+    return () => { document.body.style.overflow = body; wide.removeEventListener('change', onWide); };
+  }, [open]);
+  function onKeyDown(event) {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); return; }
+    if (event.key !== 'Tab') return;
+    const controls = [...panel.current.querySelectorAll(focusable)].filter(control => control.offsetParent !== null);
+    const next = drawerFocusIndex(controls.indexOf(document.activeElement), controls.length, event.shiftKey);
+    if (next === null) return;
+    event.preventDefault();
+    controls[next].focus();
+  }
+  return <div className="bo-drawer-layer" hidden={!open}>
+    <div className="bo-drawer-backdrop" aria-hidden="true" onClick={onClose} />
+    <div ref={panel} id="bo-drawer" className="bo-sidebar bo-drawer" role="dialog" aria-modal="true" aria-label="Menú" onKeyDown={onKeyDown}>
+      <div className="bo-sidebar-head">
+        <div className="bo-mark"><span aria-hidden="true">✳</span><strong>{brandName}</strong><small>{brandTagline}</small></div>
+        <button type="button" id="bo-drawer-close" className="bo-drawer-close" aria-label="Cerrar menú" title="Cerrar menú" onClick={onClose}>
+          <Icon name="close" /></button>
+      </div>
+      {children}
+    </div>
+  </div>;
+}
+
 // `params` carries the target of a cross-section link, such as the client whose quote comparisons to show.
 function renderSection(key, identity, params, navigate, preference, reloadSession) {
   if (key === accountSection.key) return <AccountSection identity={identity} preference={preference} onPasswordChanged={() => reloadSession({ land: false })} />;
@@ -124,6 +194,10 @@ export default function Backoffice({ entry }) {
   // S1: the icon rail, and the group whose flyout is open in it.
   const [rail, setRail] = useState(false);
   const [flyout, setFlyout] = useState(null);
+  // notebook-look S1: the menu drawer of narrow screens, opened from the top bar's menu button.
+  const [drawer, setDrawer] = useState(false);
+  const menuButton = useRef(null);
+  const closeDrawer = useCallback(() => { setDrawer(false); menuButton.current?.focus(); }, []);
   const activeGroup = groupOf(section);
   const preference = useThemePreference(identity);
 
@@ -232,8 +306,15 @@ export default function Backoffice({ entry }) {
     </div><HelpPanel /></main></HelpProvider>;
 
   const navigationGroups = navigationGroupsFor(identity);
-  const closeFlyout = () => setFlyout(null);
   const menuLabel = rail ? 'Expandir menú' : 'Contraer menú';
+  const tree = { groups: navigationGroups, section, activeGroup, menu, dispatchMenu, flyout, setFlyout };
+
+  // notebook-look S2: /cuaderno shows the notebook on its own full page, with its own top bar; "Mi cuenta" opens the shell.
+  if (entry === 'cuaderno' && section === 'field-notebook') return <HelpProvider sectionKey={helpKeyFor(section)}>
+    <FieldNotebookApp identity={identity} preference={preference} busy={busy} onAccount={() => navigate(accountSection.key)} onLogout={logout}
+      notices={[error, preference.error].filter(Boolean)} />
+  </HelpProvider>;
+
   return <HelpProvider sectionKey={helpKeyFor(section)}><div className={rail ? 'bo-app bo-rail' : 'bo-app'}>
     <aside className="bo-sidebar">
       <div className="bo-sidebar-head">
@@ -243,27 +324,22 @@ export default function Backoffice({ entry }) {
       </div>
       {/* S1: the pinned sections, a divider, then the groups: collapsible lists, or one icon with a flyout in the rail. */}
       <nav id="bo-nav" aria-label="Registros operativos">
-        <div className="bo-nav-pinned">{navigationPinned.map(item => <NavItem key={item.key} item={item} section={section} rail={rail} onChoose={navigate} />)}</div>
-        <hr className="bo-nav-divider" />
-        {navigationGroups.map(group => {
-          const open = groupOpen(menu, group.key, activeGroup);
-          const listId = `bo-nav-${group.key}`;
-          // In the rail the list stays in the page, hidden, for the strip of narrow screens.
-          return <div key={group.key} className="bo-nav-section">
-            {rail ? <RailGroup group={group} listId={listId} section={section} active={group.key === activeGroup} open={flyout === group.key}
-              onOpen={() => setFlyout(group.key)} onClose={closeFlyout} onChoose={key => { navigate(key); setFlyout(null); }} />
-              : <button type="button" id={`${listId}-toggle`} className={group.key === activeGroup ? 'bo-nav-group bo-nav-group-current' : 'bo-nav-group'}
-                aria-expanded={open} aria-controls={listId} onClick={() => dispatchMenu({ type: 'toggle', group: group.key, active: activeGroup })}>
-                <Icon name={group.key} /><span className="bo-nav-label">{group.title}</span></button>}
-            <div id={listId} className="bo-nav-items" role="group" aria-label={group.title} hidden={rail || !open}>
-              {group.items.map(item => <NavItem key={item.key} item={item} section={section} rail={false} onChoose={navigate} />)}</div>
-          </div>;
-        })}
+        <NavigationTree idPrefix="bo-nav" rail={rail} onChoose={navigate} {...tree} />
       </nav>
     </aside>
+    {/* notebook-look S1: up to 950 px the sidebar gives way to this drawer; it closes after choosing a section. */}
+    <MenuDrawer open={drawer} onClose={closeDrawer}>
+      <nav id="bo-drawer-nav" aria-label="Registros operativos">
+        <NavigationTree idPrefix="bo-drawer-nav" rail={false} onChoose={key => { navigate(key); closeDrawer(); }} {...tree} />
+      </nav>
+    </MenuDrawer>
     <div className="bo-content">
-      {/* S1, S2: the top bar, with the help of the screen in view and the user's own menu at the right. */}
+      {/* S1, S2: the top bar, with the help of the screen in view and the user's own menu at the right. Up to 950 px it is
+          the app bar: the menu button and the brand at the left, icon-only buttons at the right. */}
       <header className="bo-topbar" aria-label="Ayuda y cuenta">
+        <button ref={menuButton} type="button" id="bo-menu-button" className="bo-menu-button" aria-label="Abrir menú" title="Abrir menú"
+          aria-expanded={drawer} aria-controls="bo-drawer" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Icon name="menu" size={22} /></button>
+        <p className="bo-topbar-brand"><span aria-hidden="true">✳</span>{brandName}</p>
         <p className="bo-topbar-context">{activeGroup && <span>{navigationGroups.find(group => group.key === activeGroup).title}</span>}{titleOf(section)}</p>
         <div className="bo-topbar-actions">
           <HelpButton />

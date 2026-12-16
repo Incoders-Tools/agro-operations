@@ -23,7 +23,7 @@ Owner round of 2026-12-16 after seeing /cuaderno on staging from a phone. Web on
   boundaries, never in the middle of a word ("AGROPECUARIA_EL_REF / UGIO").
 
 ## Tasks
-- T1 (S1-S3) worker.
+- T1 (S1-S3) worker. | done
 - T2: browser check at 390 px and 1440x900 (light and dark), push, confirm the deployed commit on Railway, staging check.
 
 ## Log

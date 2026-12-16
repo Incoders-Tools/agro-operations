@@ -21,9 +21,10 @@ const entryLandings = { lotes: 'plot-search', cuaderno: 'field-notebook' };
  */
 export const landingFor = entry => entryLandings[entry] ?? landingSection;
 
+// An item with `href` is a link to its own full page (notebook-look S2: the notebook opens at /cuaderno, outside the shell).
 export const navigationPinned = [
   { key: 'work-orders', title: 'Órdenes de trabajo' }, { key: 'plot-search', title: 'Buscar lote' },
-  { key: 'field-notebook', title: 'Cuaderno de campo' }, entity('clients'), entity('inputs'), entity('contractors'),
+  { key: 'field-notebook', title: 'Cuaderno de campo', href: '/cuaderno' }, entity('clients'), entity('inputs'), entity('contractors'),
   { key: 'quote-comparisons', title: 'Comparación de presupuestos' },
 ];
 
@@ -83,4 +84,16 @@ export const railStorageKey = 'terra-ia.backoffice.rail';
 /** Whether the stored text turns the rail on: only a stored JSON true does. */
 export function readRailState(raw) {
   try { return JSON.parse(raw) === true; } catch { return false; }
+}
+
+/**
+ * The focus trap of the menu drawer on phones and tablets (notebook-look S1): the index of the control Tab (or
+ * Shift+Tab, `backwards`) moves to from the control at `index` of `count`, when it would leave the drawer; null when the
+ * browser's own step stays inside. An index of -1 (focus outside the drawer) enters at the first or the last control.
+ */
+export function drawerFocusIndex(index, count, backwards) {
+  if (count <= 0) return null;
+  if (index < 0) return backwards ? count - 1 : 0;
+  if (backwards) return index === 0 ? count - 1 : null;
+  return index === count - 1 ? 0 : null;
 }
