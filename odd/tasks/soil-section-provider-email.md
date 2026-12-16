@@ -26,7 +26,7 @@ Owner round of 2026-12-16.
 
 ## Tasks
 - T1 (S1-S4) worker. | done
-- T2: browser check, push, deploy api and web by commit, staging check.
+- T2: browser check, push, deploy api and web by commit, staging check. | done
 
 ## Log
 - L1 (owner, 2026-12-16, verbatim): "1. Veo que tenemos analisis de semilla, pero no veo la parte de analisis de suelo
@@ -37,3 +37,10 @@ Owner round of 2026-12-16.
 - L2 (evidence): soil analyses exist only as a panel inside a plot (Clientes > campo > lote) and in the notebook history;
   there was no menu entry, unlike seed analyses. Email rules today: API CatalogText "single @ with text on both sides",
   web validation `^[^@\s]+@[^@\s]+$` (accepts "a@b").
+- L3 (T2 evidence, local browser, nothing saved): Análisis de suelo section with 4 filters and the plot picker, no page
+  scroll; the browser check found the result line overlapping (labels touching, depth over "Quitar") and a clipped plot
+  placeholder: fixed with fluid columns, hidden "(opcional)" inside result lines and the placeholder "Buscar lote" (0
+  overlaps). Provider kind select shows its longest option whole; provider form order name, kind, taxId, phone, email,
+  website, notes; "a@b" shows "Escribe un email válido, por ejemplo nombre@empresa.com.ar." and is not saved; the
+  business document has no references to the engineers' reference and no "Fuente:" line.
+

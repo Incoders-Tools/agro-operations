@@ -563,3 +563,13 @@
   .bo-app .bo-columns>.bo-soil-editor .bo-pair .bo-combobox>input[role=combobox]{min-height:40px;padding:9px 36px 9px 12px}
   .bo-columns>.bo-soil-editor .bo-soil-stations{grid-template-columns:minmax(120px,1.4fr) repeat(4,minmax(64px,.8fr)) auto}
 }
+/* Soil analysis section editor: result lines and the plot picker must fit the side panel without overlapping. */
+@media(min-width:1200px){
+  .bo-columns>.bo-soil-editor .bo-soil-line{grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1fr) auto;gap:10px}
+  .bo-columns>.bo-soil-editor .bo-soil-stations{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,.9fr) auto;gap:10px}
+  .bo-columns>.bo-soil-editor .bo-soil-line>.bo-field{min-width:0}
+  .bo-columns>.bo-soil-editor .bo-soil-line>.bo-field>label{white-space:normal;line-height:1.25}
+  .bo-columns>.bo-soil-editor .bo-soil-line>.bo-field>input{width:100%;min-width:0}
+  .bo-columns>.bo-soil-editor .bo-soil-line>button{align-self:end;padding-bottom:10px}
+  .bo-columns>.bo-soil-editor .bo-soil-line>.bo-field>label .bo-optional{display:none}
+}
