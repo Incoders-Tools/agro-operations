@@ -47,7 +47,7 @@ values here; the workbook is read at run time and the data goes only to the priv
 - T2 worker (tool) | done: `--export-orders <file>` in the WorkbookImport tool producing the JSON lines from
   Registros (no database needed), tests with a synthetic workbook.
 - T3 worker (web): status importada, paging, notebook by plotId, badges, tests. | done
-- T4: independent verification; local backup + dry run + import + checks; staging deploy (api, web) by commit;
+- T4 | done: independent verification; local backup + dry run + import + checks; staging deploy (api, web) by commit;
   staging volume backup + dry run + import through `railway ssh` + checks; browser check.
 
 ## Log
@@ -68,4 +68,11 @@ values here; the workbook is read at run time and the data goes only to the priv
   spelling matching would recover only 43); 58 orders with differing doses; 7 campaigns and 150 inputs created;
   18,060 lines; 423 of 468 plots with orders; rerun imports 0; no firm's next number at or below an existing order.
   Browser: OT list "Mostrando 100 de 5369" with Cargar más; notebook on a phone shows imported history with products.
+- L5 (staging evidence): api and web deployed by explicit commit f490eca (016 applied by pre-deploy migrate); volume
+  backup "before-historical-orders"; dry run then real run inside the api service through `railway ssh` (data never
+  exposed publicly): 6,380 read, 5,467 imported (staging had more matching fields/plots than local), 899 no plot
+  matched, 9 firm not found, 2 labor unknown, 2 contractor unknown, 1 invalid; 1,581 rows with unmatched plot; 59
+  orders with differing doses; 7 campaigns and 139 inputs created; 18,411 lines; 446 of 468 plots with orders; rerun
+  imports 0; no firm's next number at or below an existing order; 5,467 unverified work_order provenance rows. The
+  exported JSON lines file was deleted after the run.
 

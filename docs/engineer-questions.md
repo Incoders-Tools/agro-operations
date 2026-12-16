@@ -65,3 +65,12 @@ underneath when it is resolved. Answers already given by the engineers' domain r
 - [ ] Q20. "Precios de referencia de productos que tenemos": are these your own reference prices per input, each
   supplier's list prices, or both? Current behaviour: each input keeps its reference cost and each supplier can
   have dated prices per input.
+
+## Historical orders
+
+- [ ] Q21. 899 historical orders (about 1,600 rows) name a field or plot that is not in the plot sheet of the workbook
+  (BASEDATOS) for that client: older plots, renamed ones or plots of other producers. Should the system create those
+  fields and plots (marked unverified) so their orders appear in the history, or are they no longer relevant?
+- [ ] Q22. 59 historical orders use different doses of the same product on different plots. The import keeps the first
+  dose. Confirm that is acceptable for historical records (see Q2).
+
