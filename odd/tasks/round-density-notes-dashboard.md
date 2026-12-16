@@ -115,7 +115,7 @@ list and form side by side without page scroll at 1440x900, help docs updated wh
 - T3 (S14, S16, S17 web, S18, S20 menu): per-user panel and view toggles, sortable OT list, menu moves. worker | done
 - T4 (S2, S5, S19): plot detail and notebook density. worker | done
 - T5 (S15, S20 note, S21): engineer notes and producer chips; docs/engineer-questions Q23-Q25. worker | done
-- T6 (S22): plot dashboard. worker
+- T6 (S22): plot dashboard. worker | done
 - T7: browser check, backup, push, deploy api and web by commit, staging check.
 
 ## Log

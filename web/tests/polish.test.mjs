@@ -82,15 +82,15 @@ test('the stored menu state round-trips, keeps "all closed" and ignores invalid 
 
 test('the menu pins the primary sections and groups the rest, with every section still reachable', () => {
   assert.deepEqual(navigationPinned.map(item => item.key),
-    ['work-orders', 'plot-search', 'field-notebook', 'clients', 'inputs']);
+    ['work-orders', 'plot-search', 'field-notebook', 'dashboard', 'clients', 'inputs']);
   assert.deepEqual(navigationGroups.map(group => group.key), ['catalogs', 'planning', 'audit', 'administration', 'documentation']);
   // round-density S20: Contratistas moved into Catálogos; S18: Comparación de presupuestos into Planificación.
   assert.deepEqual(navigationGroups[0].items.map(item => item.key),
     ['providers', 'contractors', 'labor-types', 'stages', 'crops', 'campaigns', 'soil-analyses', 'seed-analyses']);
   const reachable = [...navigationPinned, ...navigationGroups.flatMap(group => group.items)].map(item => item.key);
   // Buscar lote (odd/tasks/fit-screens-lot-search.md, S8), Cuaderno de campo (odd/tasks/field-notebook.md, S1) and
-  // Análisis de suelo (odd/tasks/soil-section-provider-email.md, S1) are the sections added since.
-  const before = ['work-orders', 'plot-search', 'field-notebook', 'clients', 'quote-comparisons', 'contractors', 'providers', 'inputs', 'labor-types', 'stages', 'crops',
+  // Análisis de suelo (odd/tasks/soil-section-provider-email.md, S1) are the sections added since, then Tablero (round-density S22).
+  const before = ['work-orders', 'plot-search', 'field-notebook', 'dashboard', 'clients', 'quote-comparisons', 'contractors', 'providers', 'inputs', 'labor-types', 'stages', 'crops',
     'campaigns', 'soil-analyses', 'seed-analyses', 'plot-campaign-areas', 'recipes', 'recipe-lines', 'import-records', 'staff', 'operacion-del-negocio'];
   assert.deepEqual([...reachable].sort(), [...before].sort());
   assert.equal(new Set(reachable).size, reachable.length);

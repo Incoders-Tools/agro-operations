@@ -8,6 +8,7 @@ import { brandName, brandTagline } from './brand.mjs';
 import { BusinessDocSection } from './business-doc.jsx';
 import { businessDocs } from './business/document.mjs';
 import CatalogSection from './catalogs.jsx';
+import DashboardSection from './dashboard.jsx';
 import ClientsSection from './clients.jsx';
 import { Field, PasswordField } from './field.jsx';
 import FieldNotebookSection, { FieldNotebookApp } from './field-notebook.jsx';
@@ -167,6 +168,7 @@ function renderSection(key, identity, params, navigate, reloadSession) {
   if (key === 'staff') return <StaffSection identity={identity} />;
   if (key === 'plot-search') return <PlotSearchSection identity={identity} navigate={navigate} />;
   if (key === 'field-notebook') return <FieldNotebookSection />;
+  if (key === 'dashboard') return <DashboardSection />;
   // A link from Buscar lote opens Clientes at a plot (S8); the menu opens it at the client list.
   if (key === 'clients') return <ClientsSection key={JSON.stringify(params)} identity={identity} navigate={navigate} initial={params} />;
   if (key === 'providers') return <ProvidersSection identity={identity} />;

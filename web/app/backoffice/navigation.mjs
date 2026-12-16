@@ -22,9 +22,10 @@ const entryLandings = { lotes: 'plot-search', cuaderno: 'field-notebook' };
 export const landingFor = entry => entryLandings[entry] ?? landingSection;
 
 // An item with `href` is a link to its own full page (notebook-look S2: the notebook opens at /cuaderno, outside the shell).
+// Tablero (round-density S22) follows the notebook: both read a plot's history.
 export const navigationPinned = [
   { key: 'work-orders', title: 'Órdenes de trabajo' }, { key: 'plot-search', title: 'Buscar lote' },
-  { key: 'field-notebook', title: 'Cuaderno de campo', href: '/cuaderno' }, entity('clients'), entity('inputs'),
+  { key: 'field-notebook', title: 'Cuaderno de campo', href: '/cuaderno' }, { key: 'dashboard', title: 'Tablero' }, entity('clients'), entity('inputs'),
 ];
 
 // Planning and audit titles repeat generic.jsx genericGroups, which a node test cannot import. Contratistas sits in

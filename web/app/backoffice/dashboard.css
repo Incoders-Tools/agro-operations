@@ -1,0 +1,76 @@
+/* Tablero (round-density S22). Colours come only from brand.css (--brand-chart-* and the theme set), so the charts follow
+   the light and the dark theme. One column on phones; a grid that fills 1440 and 1920 px. The page scrolls vertically. */
+.bo-dash{display:grid;gap:18px;min-width:0}
+.bo-main .bo-dash-head{display:block;border:0;padding:0;margin:0}
+.bo-main .bo-dash-head h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.03em;line-height:1.1;margin:0}
+.bo-main .bo-dash-head p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--brand-muted)}
+.bo-dash-banner{margin:0;padding:12px 16px;background:var(--brand-warning-bg);color:var(--brand-warning-ink);border-left:4px solid var(--brand-warning-line);
+  border-radius:4px;font-size:14px;line-height:1.5}
+.bo-filters.bo-dash-filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin:0;align-items:start}
+.bo-dash-period{margin:0;min-width:0;border:1px solid var(--brand-line);border-radius:6px;padding:10px 14px 14px;background:var(--brand-surface);display:grid;gap:10px}
+.bo-dash-period legend{display:flex;align-items:center;gap:8px;padding:0 6px;font-size:13px;font-weight:700}
+.bo-dash-mode{justify-self:start}
+.bo-dash-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bo-dash-swatch{display:inline-block;flex:none;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.bo-dash-swatch-a{background:var(--brand-chart-a)}
+.bo-dash-swatch-b{background:var(--brand-chart-b)}
+.bo-dash-swatch-example{background:repeating-linear-gradient(45deg,var(--brand-muted) 0 3px,var(--brand-paper) 3px 6px);border:1px solid var(--brand-line)}
+.bo-dash-error{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.bo-app .bo-dash-retry,.bo-app .bo-dash-data-toggle{border:1px solid var(--brand-line);background:var(--brand-paper);color:var(--brand-link);border-radius:4px;
+  padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.bo-dash-periods{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;font-size:14px;color:var(--brand-text-soft)}
+.bo-dash-periods>span{display:inline-flex;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}
+.bo-dash .bo-notice,.bo-dash .bo-warning{margin:0}
+.bo-dash-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+.bo-dash-kpi{background:var(--brand-surface);border:1px solid var(--brand-line);border-radius:6px;padding:14px 16px;min-width:0;display:grid;gap:6px;align-content:start}
+.bo-dash-kpi p{margin:0}
+.bo-dash-kpi-title{font-size:13px;font-weight:700;color:var(--brand-label)}
+.bo-dash-kpi-values{display:flex;flex-wrap:wrap;gap:6px 18px}
+.bo-dash-kpi-values span{display:grid}
+.bo-dash-kpi-values small{font-size:11px;color:var(--brand-muted);letter-spacing:.06em}
+.bo-dash-kpi-values strong{font-size:22px;line-height:1.2}
+.bo-dash-kpi-delta,.bo-dash-kpi-sub,.bo-dash-kpi-note{font-size:13px;color:var(--brand-text-soft)}
+.bo-dash-example{font-style:italic;color:var(--brand-warning-ink)}
+.bo-dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px;align-items:start}
+.bo-dash-card{background:var(--brand-surface);border:1px solid var(--brand-line);border-radius:6px;padding:16px;min-width:0;display:grid;gap:12px}
+.bo-dash-wide{grid-column:1/-1}
+.bo-dash-card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.bo-dash-card h2{font-size:18px;margin:0}
+.bo-dash-note,.bo-dash-empty{margin:0;font-size:13px;line-height:1.5;color:var(--brand-text-note)}
+.bo-dash-chart{min-width:0}
+.bo-dash-data{min-width:0;overflow-x:auto}
+.bo-dash-table td,.bo-dash-table th{white-space:normal}
+.bo-dash-pies{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.bo-dash-pie{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:8px 16px;align-items:center;min-width:0}
+.bo-dash-pie-title{grid-column:1/-1;margin:0;font-size:13px;font-weight:700;color:var(--brand-label)}
+.bo-dash-pie>.bo-dash-empty{grid-column:1/-1}
+.bo-dash-pie-svg{width:100%;height:auto;display:block}
+.bo-dash-slice{stroke:var(--brand-surface);stroke-width:1.5}
+.bo-dash-legend,.bo-dash-key,.bo-dash-bars{list-style:none;margin:0;padding:0;min-width:0}
+.bo-dash-legend{display:grid;gap:6px;font-size:13px}
+.bo-dash-legend li{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:2px;align-items:center}
+.bo-dash-legend-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bo-dash-legend-value{grid-column:2;color:var(--brand-text-soft);font-size:12px}
+.bo-dash-key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--brand-text-soft)}
+.bo-dash-key li{display:inline-flex;align-items:center}
+.bo-dash-bars{display:grid;gap:4px}
+.bo-dash-bar-row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 14px;align-items:center;padding:6px 8px;border-radius:4px}
+.bo-dash-highlight{background:var(--brand-tint);outline:1px solid var(--brand-selected-line);outline-offset:-1px}
+.bo-dash-bar-label{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bo-dash-tag{display:inline-block;margin-right:6px;padding:0 6px;border-radius:3px;background:var(--brand-primary);color:var(--brand-on-primary);font-size:11px;font-weight:700}
+.bo-dash-bar-set{display:grid;gap:3px;min-width:0}
+.bo-dash-bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(7.5em,auto);gap:8px;align-items:center}
+.bo-dash-bar-svg{display:block;width:100%;height:14px}
+.bo-dash-hatch-line{stroke:var(--brand-paper);stroke-width:2.5}
+.bo-dash-bar-value{font-size:12px;color:var(--brand-text-soft);white-space:nowrap}
+@media(min-width:1700px){.bo-dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bo-dash-wide{grid-column:auto}}
+@media(max-width:700px){
+  .bo-dash-pies{grid-template-columns:1fr}
+  .bo-dash-bar-row{grid-template-columns:minmax(0,1fr)}
+  .bo-dash-bar-value{white-space:normal}
+}
+@media(max-width:420px){
+  .bo-dash-dates{grid-template-columns:1fr}
+  .bo-dash-pie{grid-template-columns:minmax(0,1fr)}
+  .bo-dash-pie-svg{max-width:220px;justify-self:center}
+}

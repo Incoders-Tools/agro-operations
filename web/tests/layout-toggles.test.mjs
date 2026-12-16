@@ -303,7 +303,7 @@ test('S17 the cards view orders with "Ordenar por": every column in both directi
 // S18, S20: the menu
 
 test('S18 S20 Comparación de presupuestos moves into Planificación and Contratistas into Catálogos', () => {
-  assert.deepEqual(navigationPinned.map(item => item.key), ['work-orders', 'plot-search', 'field-notebook', 'clients', 'inputs']);
+  assert.deepEqual(navigationPinned.map(item => item.key), ['work-orders', 'plot-search', 'field-notebook', 'dashboard', 'clients', 'inputs']);
   const catalogs = navigationGroups.find(group => group.key === 'catalogs').items.map(item => item.key);
   assert.deepEqual(catalogs, ['providers', 'contractors', 'labor-types', 'stages', 'crops', 'campaigns', 'soil-analyses', 'seed-analyses']);
   const planning = navigationGroups.find(group => group.key === 'planning').items.map(item => item.key);

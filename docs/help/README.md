@@ -52,6 +52,7 @@ backoffice navigation map to help keys as follows:
 | `work-orders` | `ordenes-de-trabajo` |
 | `plot-search` (`/lotes`) | `buscar-lote` |
 | `field-notebook` (`/cuaderno`) | `cuaderno-de-campo` |
+| `dashboard` | `tablero` |
 | `/backoffice/work-orders/{id}/print` | `impresion-ot` |
 | `clients` (client and field level) | `clientes` |
 | `clients` (plot level) | `lotes` |

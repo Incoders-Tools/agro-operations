@@ -15,6 +15,7 @@ guardan para tu usuario en cada pantalla: se aplican al instante y te siguen en 
 | [impresion-ot](impresion-ot.md) | Impresión de la OT | Hoja imprimible de una orden de trabajo para guardarla como PDF y enviarla al contratista. |
 | [buscar-lote](buscar-lote.md) | Buscar lote | Encuentra cualquier lote por código, nombre, campo o cliente y mira sus cultivos, análisis de suelo y órdenes recientes, también desde el celular. |
 | [cuaderno-de-campo](cuaderno-de-campo.md) | Cuaderno de campo | El estado actual y el historial de cada lote (órdenes, cultivos, análisis de suelo y rotaciones importadas), pensado para consultarlo desde el celular en el campo. |
+| [tablero](tablero.md) | Tablero | Gráficos de un lote que comparan dos campañas o dos rangos de fechas: insumos, labores, rendimientos y promedios; parte de los datos son de ejemplo. |
 | [clientes](clientes.md) | Clientes | Clientes con sus firmas comerciales, campos y proveedores; punto de entrada a los lotes de cada campo. |
 | [lotes](lotes.md) | Lotes | Lotes de cada campo con su código y superficie, su historial de cultivos y rendimientos por campaña. |
 | [analisis-de-suelo](analisis-de-suelo.md) | Análisis de suelo | Análisis de suelo de todos los lotes, con filtros por cliente, campo, lote y campaña, sus resultados y el historial de cada parámetro. |

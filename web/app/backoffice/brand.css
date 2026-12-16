@@ -59,6 +59,18 @@
   --brand-sidebar-group:#8fb3a8;
   --brand-font:Bahnschrift,'Segoe UI',sans-serif;
   --brand-font-text:'Segoe UI',Arial,sans-serif;
+  /* Tablero charts (round-density S22): six slice colours, "Otros", period A and B, grain and forage. */
+  --brand-chart-1:#226a64;
+  --brand-chart-2:#c79340;
+  --brand-chart-3:#4f7fa8;
+  --brand-chart-4:#9a5b8f;
+  --brand-chart-5:#6e8f3a;
+  --brand-chart-6:#b65b39;
+  --brand-chart-other:#9aa9a4;
+  --brand-chart-a:#226a64;
+  --brand-chart-b:#c79340;
+  --brand-chart-grain:#b7832f;
+  --brand-chart-forage:#5c8f45;
 }
 /* Dark set: text pairs reach WCAG AA (4.5:1) on their backgrounds; the amber focus ring stays visible on every surface. */
 @media screen{[data-theme=dark]{
@@ -107,4 +119,15 @@
   --brand-sidebar-ink:#e3ece8;
   --brand-sidebar-hover:#21403f;
   --brand-sidebar-line:#2c4347;
+  --brand-chart-1:#5cb0a6;
+  --brand-chart-2:#e0b062;
+  --brand-chart-3:#82b4e0;
+  --brand-chart-4:#d08cc4;
+  --brand-chart-5:#a6c86a;
+  --brand-chart-6:#e88a66;
+  --brand-chart-other:#6f8682;
+  --brand-chart-a:#5cb0a6;
+  --brand-chart-b:#e0b062;
+  --brand-chart-grain:#e0b062;
+  --brand-chart-forage:#8fcf72;
 }}
