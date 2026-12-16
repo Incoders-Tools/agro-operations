@@ -46,7 +46,7 @@ values here; the workbook is read at run time and the data goes only to the priv
   AgroOperations.Api.dll import-orders [--dry-run]` reading the JSON lines from stdin, tests.
 - T2 worker (tool) | done: `--export-orders <file>` in the WorkbookImport tool producing the JSON lines from
   Registros (no database needed), tests with a synthetic workbook.
-- T3 worker (web): status importada, paging, notebook by plotId, badges, tests.
+- T3 worker (web): status importada, paging, notebook by plotId, badges, tests. | done
 - T4: independent verification; local backup + dry run + import + checks; staging deploy (api, web) by commit;
   staging volume backup + dry run + import through `railway ssh` + checks; browser check.
 

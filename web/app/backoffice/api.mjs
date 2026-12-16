@@ -1,6 +1,7 @@
 // Fetch wrapper and API error mapping for the private backoffice. The API answers in English; the UI shows Spanish.
 
 import { createSessionGate, sessionEndedEvent } from './session.mjs';
+import { totalCount } from './work-orders.mjs';
 
 const stale = 'Otra persona modificó este registro. Actualiza antes de guardar.';
 const generic = 'Revisa los datos e intenta de nuevo.';
@@ -106,6 +107,9 @@ const validations = {
   'Password must have at least 12 characters, with upper and lower case letters and a digit':
     'La contraseña debe tener al menos 12 caracteres, con mayúsculas, minúsculas y un número.',
   'New password must be different': 'La nueva contraseña debe ser distinta de la actual.',
+  // The paged work order list (import-historical-orders S3).
+  'Limit must be between 1 and 500': 'El tamaño de página debe estar entre 1 y 500.',
+  'Offset must not be negative': 'La posición de la página no puede ser negativa.',
 };
 
 // The same API text can mean different things per request: "Reason is required" cancels an order or decides a comparison.
@@ -173,6 +177,17 @@ export const sessionGate = createSessionGate();
 // `login` words a failed login for its mode (errorMessage). The thrown Error carries the HTTP `status` and the API's own
 // `apiError` text, so a caller can react to one answer without matching Spanish words.
 export async function api(path, options = {}, { login } = {}) {
+  const response = await request(path, options, { login });
+  return response.status === 204 ? null : response.json();
+}
+
+/** A paged list: the parsed body as `data` and the X-Total-Count header as `total` (null when absent or not a count). */
+export async function apiPage(path, options = {}) {
+  const response = await request(path, options);
+  return { data: await response.json(), total: totalCount(response.headers.get('X-Total-Count')) };
+}
+
+async function request(path, options, { login } = {}) {
   const response = await fetch(`/api/v1/${path}`, { cache: 'no-store', credentials: 'same-origin', ...options });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
@@ -184,7 +199,7 @@ export async function api(path, options = {}, { login } = {}) {
     if (sessionGate.report({ status: response.status, path })) globalThis.window?.dispatchEvent(new Event(sessionEndedEvent));
     throw error;
   }
-  return response.status === 204 ? null : response.json();
+  return response;
 }
 
 // Writes carry the session CSRF token; PUT bodies include the record revision (see schema.mjs payloadFor).

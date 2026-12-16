@@ -66,6 +66,9 @@
 .bo-status-emitida{background:var(--brand-info-bg);color:var(--brand-info-ink)}
 .bo-status-realizada{background:var(--brand-notice-bg);color:var(--brand-notice-ink)}
 .bo-status-cancelada{background:var(--brand-danger-soft);color:var(--brand-danger)}
+/* import-historical-orders S3: an imported order, plus the "Importada, sin verificar" badge (outlined, so it never reads as a second status). */
+.bo-status-importada{background:var(--brand-warning-bg);color:var(--brand-warning-ink)}
+.bo-imported-badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap;color:var(--brand-warning-ink);border:1px dashed var(--brand-warning-line)}
 @media(max-width:950px){.bo-line{grid-template-columns:repeat(2,minmax(0,1fr))}.bo-line>.bo-field:first-child{grid-column:1/-1}}
 @media(max-width:560px){.bo-line{grid-template-columns:1fr;border:1px solid var(--brand-line-soft);padding:14px;background:var(--brand-paper)}.bo-line>*{grid-column:1/-1}
 .bo-group{padding:14px}.bo-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -204,6 +207,8 @@
 .bo-wo-heading{min-width:0}
 .bo-list .bo-wo-heading h2{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;overflow-wrap:anywhere}
 .bo-wo-heading .bo-status{font-size:13px;padding:4px 12px;border-radius:12px}
+.bo-wo-paging{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}
+.bo-wo-paging .bo-list-note{margin:0}
 .bo-wo-reason{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--brand-danger);overflow-wrap:anywhere}
 .bo-wo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
 .bo-wo-facts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px 24px;margin:0}
@@ -495,6 +500,11 @@
 .bo-lot-chips li{font-size:13px;padding:3px 10px;border-radius:12px;background:var(--brand-tint);color:var(--brand-ink)}
 .bo-lot-rows>li.bo-lot-order{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px}
 .bo-lot-order>div{display:grid;gap:4px;min-width:0}
+.bo-lot-order>span{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}
+.bo-lot-more{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.bo-lot-more button{min-height:44px;margin-top:10px;padding:10px 16px;font:inherit;font-weight:700;border:1px solid var(--brand-line-strong);border-radius:6px;
+  background:var(--brand-surface);color:var(--brand-ink);cursor:pointer}
+.bo-lot-more button:disabled{opacity:.6;cursor:progress}
 .bo-lot-order .bo-print-link{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;min-height:44px;padding:0 4px}
 @media(min-width:700px){
   .bo-lot-results{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}

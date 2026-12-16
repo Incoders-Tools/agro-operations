@@ -1,15 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from './api.mjs';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { api, apiPage } from './api.mjs';
 import { formatNumber, samplingMethods, sortSoilAnalyses } from './analyses.mjs';
-import { PrintLink } from './orders.jsx';
-import {
-  orderCandidates, ordersWithPlot, orderSearchTerm, plotAreaLabel, plotCropLines, plotSearchIndex, searchLimit, searchPlots, soilHighlights,
-} from './plot-search.mjs';
+import { nextOrderBatch, pinnedOrders, plotOrdersIdle, plotOrdersReducer, plotOrdersStatus } from './field-notebook.mjs';
+import { OrderStatus, PrintLink } from './orders.jsx';
+import { plotAreaLabel, plotCropLines, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
 import { Loading } from './records.jsx';
 import { optionLabel } from './schema.mjs';
-import { displayDate, laborLabel, orderLabel, orderQuery, statuses } from './work-orders.mjs';
+import { displayDate, laborLabel, orderLabel, plotOrdersQuery } from './work-orders.mjs';
 
 // "Buscar lote" (odd/tasks/fit-screens-lot-search.md, S8): the field tool at /lotes. Every plot loads once with its
 // field and client and the list filters on the device as the user types; a card opens the plot on the same screen, with
@@ -43,14 +42,49 @@ function Panel({ id, title, read, label, children }) {
   </section>;
 }
 
-// The plot's recent work orders: the list searched by the plot code (or name), narrowed to the client's firms and the
-// plot's field, then at most orderDetailLimit details read to keep only the orders that include this plot.
-async function recentOrders(entry, firms) {
-  const firmIds = firms.filter(firm => firm.clientId === entry.client?.id).map(firm => firm.id);
-  const summaries = await api(orderQuery({ q: orderSearchTerm(entry.plot) }));
-  const candidates = orderCandidates(summaries, { firmIds, fieldId: entry.plot.fieldId });
-  const details = await Promise.all(candidates.map(row => api(`work-orders/${row.id}`).catch(() => null)));
-  return ordersWithPlot(details, entry.plot.id);
+/**
+ * The plot's work orders (import-historical-orders S3): its summaries from the list filtered by plot id (newest first, at
+ * most plotOrderLimit, with the total), then their details read in batches ("Ver más"), plus the details of the orders
+ * "Estado actual" shows that the first batch does not read (`pinned`). Nothing is read until `enabled`. The transitions
+ * live in plotOrdersReducer, so a failed list or batch always ends the loader (session-theme-fields S1). Cuaderno de
+ * campo uses it too.
+ */
+export function usePlotOrders(plotId, enabled) {
+  const [state, dispatch] = useReducer(plotOrdersReducer, plotOrdersIdle);
+  const active = useRef(0);
+
+  // A failed detail read counts as checked (null); anything else that fails ends the batch with its error.
+  const readBatch = useCallback(async (candidates, checked, run) => {
+    const batch = nextOrderBatch(candidates, checked);
+    try {
+      const details = await Promise.all(batch.map(row => api(`work-orders/${row.id}`).catch(() => null)));
+      if (active.current === run) dispatch({ type: 'batch', details });
+    } catch (cause) {
+      if (active.current === run) dispatch({ type: 'failed', error: cause.message, batch: batch.length });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const run = ++active.current;
+    dispatch({ type: 'start' });
+    apiPage(plotOrdersQuery(plotId)).then(({ data, total }) => {
+      if (active.current !== run) return undefined;
+      dispatch({ type: 'candidates', candidates: data, total });
+      const pinned = pinnedOrders(data);
+      if (pinned.length) Promise.all(pinned.map(row => api(`work-orders/${row.id}`).catch(() => null)))
+        .then(details => { if (active.current === run) dispatch({ type: 'pinned', details }); });
+      return data.length ? readBatch(data, 0, run) : undefined;
+    }).catch(cause => { if (active.current === run) dispatch({ type: 'failed', error: cause.message }); });
+    return () => { active.current += 1; };
+  }, [plotId, enabled, readBatch]);
+
+  const more = () => {
+    if (state.busy || !state.candidates) return;
+    dispatch({ type: 'more' });
+    readBatch(state.candidates, state.checked, active.current);
+  };
+  return { ...state, ...plotOrdersStatus(state), more };
 }
 
 function PlotDetail({ entry, refs, onBack, navigate }) {
@@ -59,7 +93,7 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
   useEffect(() => { heading.current?.focus(); }, [plot.id]);
   const crops = useRead(`crops-${plot.id}`, () => api(`plot-crops?plotId=${encodeURIComponent(plot.id)}`));
   const soil = useRead(`soil-${plot.id}`, () => api(`soil-analyses?plotId=${encodeURIComponent(plot.id)}`));
-  const orders = useRead(refs.data ? `orders-${plot.id}` : null, () => recentOrders(entry, refs.data['commercial-firms']));
+  const orders = usePlotOrders(plot.id, refs.data !== undefined && !refs.error);
   const ref = refs.data ?? { 'commercial-firms': [], campaigns: [], crops: [], 'labor-types': [], labs: [] };
   const firms = ref['commercial-firms'].filter(firm => firm.clientId === client?.id).map(firm => firm.name);
   const title = plot.code ? `${plot.code} · ${plot.name}` : plot.name;
@@ -108,8 +142,9 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
         </>;
       }}</Panel>
 
-      <Panel id="bo-lot-orders-title" title="Órdenes de trabajo recientes" read={withRefs(orders)} label="Cargando órdenes…">{rows =>
-        !rows.length ? <p className="bo-empty">No hay órdenes recientes con este lote.</p> :
+      <Panel id="bo-lot-orders-title" title="Órdenes de trabajo" label="Cargando órdenes…"
+        read={withRefs(orders.error ? { data: null, error: orders.error } : orders.settled ? { data: orders.details, error: '' } : { data: undefined, error: '' })}>{rows =>
+        !orders.total ? <p className="bo-empty">No hay órdenes de trabajo con este lote.</p> : <>
           <ul className="bo-lot-rows" id="bo-lot-orders">{rows.map(order => {
             const label = orderLabel(ref['commercial-firms'].find(firm => firm.id === order.firmId), order.number);
             const worked = order.plots.find(row => row.plotId === plot.id)?.workedAreaHectares;
@@ -117,10 +152,18 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
               <div><strong>{label}</strong>
                 <small>{[displayDate(order.issuedOn), laborLabel(ref['labor-types'].find(labor => labor.id === order.laborTypeId)),
                   worked != null && `${formatNumber(Number(worked), 4)} ha trabajadas`].filter(Boolean).join(' · ')}</small></div>
-              <span className={`bo-status bo-status-${order.status}`}>{optionLabel(statuses, order.status)}</span>
+              <span><OrderStatus status={order.status} /></span>
               <PrintLink id={order.id} label={`Imprimir o guardar en PDF la orden ${label}`} />
             </li>;
-          })}</ul>}</Panel>
+          })}</ul>
+          <div className="bo-lot-more" id="bo-lot-more">
+            <p className="bo-list-note" role="status">Se muestran {rows.length} de {orders.total} órdenes, de la más nueva a la más antigua.
+              {orders.failed > 0 && ` No se pudieron leer ${orders.failed}.`}</p>
+            {orders.unchecked > 0 && <button type="button" id="bo-lot-orders-more" disabled={orders.busy} onClick={orders.more}>
+              {orders.busy ? 'Cargando…' : 'Ver más'}</button>}
+            {orders.unchecked === 0 && orders.total > orders.candidates.length && <p className="bo-list-note">
+              Las {orders.total - orders.candidates.length} órdenes más antiguas están en Órdenes de trabajo.</p>}
+          </div></>}</Panel>
     </div>
   </article>;
 }

@@ -3,7 +3,7 @@ screen: ordenes-de-trabajo
 title: Órdenes de trabajo
 summary: Alta, búsqueda, edición, cierre e impresión de las órdenes de trabajo (OT), numeradas por firma comercial.
 video:
-reviewed: 2026-11-30
+reviewed: 2026-12-16
 related: [impresion-ot, clientes, lotes, labores, etapas, contratistas, insumos, personal, campanas, cultivos]
 ---
 
@@ -46,6 +46,7 @@ los lotes de la OT.
 | Emitida | Recién emitida. Es el único estado que se puede editar, marcar realizada o cancelar. |
 | Realizada | La labor se hizo. Ya no se puede editar. |
 | Cancelada | Anulada con un motivo. Conserva su número y sigue en el listado; el PDF dice ANULADA. |
+| Importada | Copia de una orden de la planilla de registros, con su número original. Lleva la marca **Importada, sin verificar**: nadie la revisó todavía. No se puede editar, marcar realizada ni cancelar, y no cuenta como pendiente. |
 
 **Numeración por firma**: cada firma comercial numera sus OT en forma consecutiva. Un número nunca se reutiliza ni se
 saltea, aunque la OT se cancele. El próximo número de cada firma se ve y se ajusta en Clientes (firma comercial,
@@ -91,8 +92,12 @@ acepta se reemplazan por `-`.
 
 1. En el listado, escribe en **Buscar** un número de orden, o parte del nombre de una firma, campo, lote o código de
    lote. La búsqueda se aplica al dejar de escribir.
-2. Acota con **Firma** y **Estado** si hace falta.
-3. Pulsa el número de la OT para abrir su detalle.
+2. Acota con **Firma** y **Estado** si hace falta. En **Estado**, **Importadas** muestra solo las órdenes que vienen de
+   la planilla.
+3. El listado muestra las 100 órdenes más recientes que coinciden y, debajo, "Mostrando N de TOTAL". Pulsa **Cargar
+   más** para sumar las 100 siguientes; el botón desaparece cuando ya están todas. Al cambiar la búsqueda o un filtro,
+   el listado vuelve a empezar por las más recientes.
+4. Pulsa el número de la OT para abrir su detalle.
 
 **Editar una OT emitida**
 
@@ -145,7 +150,7 @@ resume cuántos hay que revisar y el cursor va al primero. El mensaje se borra a
 | Total de un insumo fuera de rango | El total de cada insumo debe ser mayor que cero y tener hasta 4 decimales. |
 | El mismo lote dos veces | Cada lote puede aparecer una sola vez. |
 | Un lote de otro cliente | Todos los lotes deben ser de campos del cliente de la firma. |
-| Editar, cerrar o cancelar una OT realizada o cancelada | Esta orden ya no se puede editar. |
+| Editar, cerrar o cancelar una OT realizada, cancelada o importada | Esta orden ya no se puede editar. |
 | Cancelar sin motivo | Indica el motivo de la cancelación. |
 | Dos emisiones simultáneas chocan por el número | Otra orden tomó ese número. Actualiza e intenta de nuevo. |
 | Otra persona guardó la OT antes que tú | Otra persona modificó este registro. Actualiza antes de guardar. |
@@ -176,7 +181,12 @@ tanto:
 
 - El selector de responsable carga `GET /staff?role=ingeniero&active=true`; el detalle lee `GET /staff/{id}` para
   mostrar título y matrícula aunque la persona ya no esté activa. La OT envía `responsibleStaffId`.
-- Rutas (API local, prefijo `/api/v1`): `GET /work-orders?firmId=&status=&q=`, `GET /work-orders/{id}`,
+- El listado pide páginas: `GET /work-orders?limit=100&offset=<n>` con los filtros; la respuesta es la página (de la más
+  nueva a la más antigua) y la cabecera `X-Total-Count` trae el total filtrado. `limit` va de 1 a 500 (por defecto 100);
+  fuera de rango responde "El tamaño de página debe estar entre 1 y 500." y un `offset` negativo "La posición de la
+  página no puede ser negativa.". `plotId` filtra las órdenes que incluyen un lote (lo usan Cuaderno de campo y Buscar
+  lote). `status=importada` lista las órdenes importadas de la planilla `Registros`.
+- Rutas (API local, prefijo `/api/v1`): `GET /work-orders?firmId=&status=&q=&plotId=&limit=&offset=`, `GET /work-orders/{id}`,
   `GET /work-orders/{id}/document`, `POST /work-orders`, `PUT /work-orders/{id}` (con `revision`),
   `POST /work-orders/{id}/complete`, `POST /work-orders/{id}/cancel` (con `revision` y `reason`).
 - `q` busca por número exacto cuando es un entero; si no, por texto contenido (sin distinguir mayúsculas) en firma,

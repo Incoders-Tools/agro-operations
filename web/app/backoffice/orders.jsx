@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, send } from './api.mjs';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { api, apiPage, send } from './api.mjs';
 import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx';
 import { focusNextEmpty, submitButton } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
@@ -10,9 +10,9 @@ import { Busy, Loading, SectionHeader, usePending } from './records.jsx';
 import { fieldPlotCount, optionLabel, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 import {
-  clientFirms, costTotals, displayDate, doseRange, doseState, emptyOrder, exceedsPlot, fieldNames, laborLabel, laborOptionGroups, lineCost, lineTotal,
-  newLine, orderFromRecord, orderLabel, orderPayload, orderQuery, plotCropPrefill, plotGroups, responsibleLabel, responsibleNote, statuses, workedTotal,
-  formatAmount } from './work-orders.mjs';
+  clientFirms, costTotals, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, importedBadge, isImported, laborLabel,
+  laborOptionGroups, lineCost, lineTotal, newLine, orderFromRecord, orderLabel, orderPageSize, orderPagesIdle, orderPagesReducer, orderPagesView, orderPayload,
+  orderQuery, plotCropPrefill, plotGroups, responsibleLabel, responsibleNote, statusFilters, statuses, workedTotal, formatAmount } from './work-orders.mjs';
 
 // Catalogs the list, form and detail resolve ids against; firms come back with their next work order number. The
 // responsible engineer is chosen among the active engineers of the staff (S3).
@@ -25,6 +25,12 @@ const printHref = id => `/backoffice/work-orders/${encodeURIComponent(id)}/print
 // Opens the print view in a new tab, so the list or detail keeps its state. Buscar lote uses it too (S8).
 export function PrintLink({ id, label }) {
   return <a className="bo-print-link" href={printHref(id)} target="_blank" rel="noopener" aria-label={label}>Imprimir / PDF</a>;
+}
+
+/** The status pill, followed by the "Importada, sin verificar" badge for an imported order (S3). Cuaderno and Buscar lote use it too. */
+export function OrderStatus({ status }) {
+  return <><span className={`bo-status bo-status-${status}`}>{optionLabel(statuses, status)}</span>
+    {isImported(status) && <> <span className="bo-imported-badge">{importedBadge}</span></>}</>;
 }
 
 function Readout({ label, children }) {
@@ -327,7 +333,8 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
     </ValidatedForm></section>;
 }
 
-// One OT with its plots and lines; emitida orders can be edited, completed or cancelled with a reason. S9: the header
+// One OT with its plots and lines; emitida orders can be edited, completed or cancelled with a reason (an importada one is
+// read-only, import-historical-orders S3). S9: the header
 // data in a 2-3 column grid with the status pill (S7) and the actions, then the plots and the inputs side by side when
 // the screen is wide.
 function OrderDetail({ id, refs, csrfToken, onEdit, onBack, onChanged }) {
@@ -366,7 +373,7 @@ function OrderDetail({ id, refs, csrfToken, onEdit, onBack, onChanged }) {
     {error ? <p className="bo-error" role="alert">{error}</p> : <p role="status">Cargando orden…</p>}</section>;
   const firm = byId(refs['commercial-firms'], order.firmId);
   const label = orderLabel(firm, order.number);
-  const issued = order.status === 'emitida';
+  const issued = editableOrder(order.status);
   const facts = [
     ['Firma comercial', firm?.name], ['Cliente', firm && nameOf(refs.clients, firm.clientId)], ['Fecha', displayDate(order.issuedOn)],
     ['Labor', laborLabel(byId(refs['labor-types'], order.laborTypeId))], ['Etapa', nameOf(refs.stages, order.stageId)],
@@ -382,7 +389,8 @@ function OrderDetail({ id, refs, csrfToken, onEdit, onBack, onChanged }) {
     <section className="bo-list bo-wo-summary" aria-labelledby="bo-wo-detail-title">
       <div className="bo-wo-summary-head">
         <div className="bo-wo-heading">
-          <h2 id="bo-wo-detail-title">Orden {label} <span className={`bo-status bo-status-${order.status}`}>{optionLabel(statuses, order.status)}</span></h2>
+          <h2 id="bo-wo-detail-title">Orden {label} <OrderStatus status={order.status} /></h2>
+          {isImported(order.status) && <p className="bo-hint">Viene de la planilla de registros: no se puede editar, marcar realizada ni cancelar.</p>}
           {order.status === 'cancelada' && <p className="bo-wo-reason">Motivo de la cancelación: {shown(order.cancelReason)}</p>}
         </div>
         <div className="bo-wo-actions">
@@ -437,10 +445,13 @@ function OrderDetail({ id, refs, csrfToken, onEdit, onBack, onChanged }) {
   </div>;
 }
 
-// Work orders (S5): list with search, firm and status filters, alta, detail, edit, complete, cancel and print.
+// Work orders (S5): list with search, firm and status filters, alta, detail, edit, complete, cancel and print. The list
+// reads pages of orderPageSize; "Cargar más" appends the next one and any filter or search starts again (S3).
 export default function WorkOrdersSection({ identity, navigate }) {
   const [refs, setRefs] = useState(() => Object.fromEntries(references.map(key => [key, []])));
-  const [orders, setOrders] = useState([]);
+  const [pages, dispatchPages] = useReducer(orderPagesReducer, orderPagesIdle);
+  const orders = pages.rows;
+  const paging = orderPagesView(pages);
   const [filters, setFilters] = useState({ firmId: '', status: '', q: '' });
   const [term, setTerm] = useState('');
   const request = useRef(0);
@@ -458,15 +469,25 @@ export default function WorkOrdersSection({ identity, navigate }) {
     catch (cause) { setError(cause.message); }
     finally { setLoaded(current => ({ ...current, refs: true })); }
   })()), [trackRefs]);
-  // Only the latest request updates the list, so a slow earlier search cannot overwrite a newer one.
+  // Only the latest request updates the list, so a slow earlier search (or page) cannot overwrite a newer one.
   const loadOrders = useCallback(() => trackOrders((async () => {
     const current = ++request.current;
+    dispatchPages({ type: 'load' });
     try {
-      const rows = await api(orderQuery(filters));
-      if (current === request.current) { setOrders(rows); setError(''); }
-    } catch (cause) { if (current === request.current) setError(cause.message); }
+      const { data, total } = await apiPage(orderQuery({ ...filters, limit: orderPageSize, offset: 0 }));
+      if (current === request.current) { dispatchPages({ type: 'page', rows: data, total, offset: 0 }); setError(''); }
+    } catch (cause) { if (current === request.current) { dispatchPages({ type: 'failed' }); setError(cause.message); } }
     finally { if (current === request.current) setLoaded(state => ({ ...state, orders: true })); }
   })()), [filters, trackOrders]);
+  async function loadMore() {
+    const current = ++request.current;
+    const offset = paging.nextOffset;
+    dispatchPages({ type: 'more' });
+    try {
+      const { data, total } = await apiPage(orderQuery({ ...filters, limit: orderPageSize, offset }));
+      if (current === request.current) dispatchPages({ type: 'page', rows: data, total, offset });
+    } catch (cause) { if (current === request.current) { dispatchPages({ type: 'failed' }); setError(cause.message); } }
+  }
   useEffect(() => { loadRefs(); }, [loadRefs]);
   useEffect(() => { loadOrders(); }, [loadOrders]);
   // The search is sent 300 ms after the last keystroke.
@@ -486,7 +507,7 @@ export default function WorkOrdersSection({ identity, navigate }) {
   const firmOptions = refs['commercial-firms'].map(row => ({ value: row.id, label: row.name, detail: row.taxId ? `CUIT ${row.taxId}` : undefined }));
   const refsReady = loaded.refs && !refsLoading;
   return <>
-    <SectionHeader identity={identity} title="Órdenes de trabajo" count={view.mode === 'list' && loaded.orders ? orders.length : undefined}
+    <SectionHeader identity={identity} title="Órdenes de trabajo" count={view.mode === 'list' && loaded.orders ? paging.total : undefined}
       description="Cada orden se numera por firma comercial. Una orden cancelada conserva su número y sigue en el listado." />
     {notice && <p className="bo-notice" role="status">{notice}</p>}
     {error && <p className="bo-error" role="alert">{error}</p>}
@@ -505,7 +526,7 @@ export default function WorkOrdersSection({ identity, navigate }) {
           <input id="bo-wo-filter-q" type="search" value={term} aria-describedby={hintId} onChange={event => setTerm(event.target.value)} />}</Field>
         <ComboField id="bo-wo-filter-firm" label="Firma" required={false} value={filters.firmId} options={firmOptions} none="Todas"
           onChange={firmId => setFilters(current => ({ ...current, firmId }))} />
-        <Select id="bo-wo-filter-status" label="Estado" required={false} value={filters.status} options={statuses} placeholder="Todos"
+        <Select id="bo-wo-filter-status" label="Estado" required={false} value={filters.status} options={statusFilters} placeholder="Todos"
           onChange={status => setFilters(current => ({ ...current, status }))} />
       </div>
       <Busy ready={loaded.orders && loaded.refs} busy={ordersLoading || refsLoading} label="Cargando órdenes…">
@@ -519,10 +540,14 @@ export default function WorkOrdersSection({ identity, navigate }) {
               <td data-label="Firma">{firm?.name ?? 'Sin referencia'}</td>
               <td data-label="Labor">{laborLabel(byId(refs['labor-types'], order.laborTypeId))}</td>
               <td data-label="Campos">{fieldNames(refs.fields, order.fieldIds)}</td>
-              <td data-label="Estado"><span className={`bo-status bo-status-${order.status}`}>{optionLabel(statuses, order.status)}</span></td>
+              <td data-label="Estado"><OrderStatus status={order.status} /></td>
               <td data-label="PDF"><PrintLink id={order.id} label={`Imprimir o guardar en PDF la orden ${orderLabel(firm, order.number)}`} /></td>
             </tr>;
           })}</tbody></table>}
+      {orders.length > 0 && <div className="bo-wo-paging" id="bo-wo-paging">
+        <p className="bo-list-note" id="bo-wo-paging-count" role="status">{paging.label}</p>
+        {paging.hasMore && <button type="button" id="bo-wo-more" disabled={pages.more} onClick={loadMore}>{pages.more ? 'Cargando…' : 'Cargar más'}</button>}
+      </div>}
       </Busy>
     </section>}
   </>;

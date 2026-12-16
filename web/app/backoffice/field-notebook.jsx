@@ -1,19 +1,18 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeToggle, UserMenu } from './account.jsx';
 import { api } from './api.mjs';
 import {
-  breakParts, currentState, entryTypes, importedRotations, nextOrderBatch, notebookTimeline, orderStatusSummary, plotIdFromSearch, plotOrdersIdle,
-  plotOrdersReducer, plotOrdersStatus, plotStamp, searchWithPlot, unverifiedLabel,
+  breakParts, currentState, entryTypes, importedRotations, notebookTimeline, orderEntry, orderStatusSummary, plotIdFromSearch, plotStamp, searchWithPlot,
+  unverifiedLabel,
 } from './field-notebook.mjs';
 import { HelpButton, HelpPanel } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
 import { PrintLink } from './orders.jsx';
-import { orderCandidates, orderSearchTerm, plotAreaLabel, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
-import { useRead } from './plot-search.jsx';
+import { plotAreaLabel, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
+import { usePlotOrders, useRead } from './plot-search.jsx';
 import { Loading } from './records.jsx';
-import { orderQuery } from './work-orders.mjs';
 
 // "Cuaderno de campo" (odd/tasks/field-notebook.md, S1-S4): the plot notebook at /cuaderno. An index of every plot with
 // the search of Buscar lote, and the plot page: hero, current state and one history. The open plot lives in the URL
@@ -46,48 +45,9 @@ async function readRefs() {
   return { firms, campaigns, crops, labors, stages, contractors, inputs, labs };
 }
 
-/**
- * The plot's work orders: the list searched by the plot code (or name), narrowed to the client's firms and the plot's
- * field, then their details read in batches ("Ver más"); only the details that include the plot reach the history.
- * The transitions live in plotOrdersReducer, so a failed search or batch always ends the loader (session-theme-fields S1).
- */
-function usePlotOrders(entry, firms) {
-  const [state, dispatch] = useReducer(plotOrdersReducer, plotOrdersIdle);
-  const active = useRef(0);
-  const plotId = entry.plot.id;
-
-  // A failed detail read counts as checked (null); anything else that fails ends the batch with its error.
-  const readBatch = useCallback(async (candidates, checked, run) => {
-    const batch = nextOrderBatch(candidates, checked);
-    try {
-      const details = await Promise.all(batch.map(row => api(`work-orders/${row.id}`).catch(() => null)));
-      if (active.current === run) dispatch({ type: 'batch', details });
-    } catch (cause) {
-      if (active.current === run) dispatch({ type: 'failed', error: cause.message, batch: batch.length });
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!firms) return undefined;
-    const run = ++active.current;
-    dispatch({ type: 'start' });
-    const firmIds = firms.filter(firm => firm.clientId === entry.client?.id).map(firm => firm.id);
-    api(orderQuery({ q: orderSearchTerm(entry.plot) })).then(summaries => {
-      if (active.current !== run) return undefined;
-      const candidates = orderCandidates(summaries, { firmIds, fieldId: entry.plot.fieldId }, Infinity);
-      dispatch({ type: 'candidates', candidates });
-      return candidates.length ? readBatch(candidates, 0, run) : undefined;
-    }).catch(cause => { if (active.current === run) dispatch({ type: 'failed', error: cause.message }); });
-    return () => { active.current += 1; };
-  }, [plotId, firms, entry, readBatch]);
-
-  const more = () => {
-    if (state.busy || !state.candidates) return;
-    dispatch({ type: 'more' });
-    readBatch(state.candidates, state.checked, active.current);
-  };
-  return { ...state, ...plotOrdersStatus(state), more };
-}
+// The status pill of an order and, for an imported one, the "Importada, sin verificar" badge (S3).
+const StatusPill = ({ entry }) => <><span className={`bo-status bo-status-${entry.status}`}>{entry.statusLabel}</span>
+  {entry.badge && <> <span className="bo-nb-unverified">{entry.badge}</span></>}</>;
 
 // One card under the order paper: its title and its content, a loader while its data arrives.
 function StateCard({ id, title, ready, label, children }) {
@@ -106,7 +66,7 @@ function ProductList({ entry }) {
 function OrderEntry({ entry }) {
   return <>
     <div className="bo-nb-entry-main">
-      <p className="bo-nb-entry-title"><strong>{entry.title}</strong> <span className={`bo-status bo-status-${entry.status}`}>{entry.statusLabel}</span></p>
+      <p className="bo-nb-entry-title"><strong>{entry.title}</strong> <StatusPill entry={entry} /></p>
       <p className="bo-nb-entry-meta">{[entry.labor, entry.stage, entry.contractor].filter(Boolean).join(' · ')}</p>
       {entry.worked && <p className="bo-nb-entry-meta">{entry.worked} trabajadas en este lote{entry.plotCount > 1 && ` (la orden tiene ${entry.plotCount} lotes)`}</p>}
       <PrintLink id={entry.id} label={`Imprimir o guardar en PDF la orden ${entry.title}`} />
@@ -160,16 +120,21 @@ function PlotPage({ entry, refs, imports, onBack, focusOnOpen }) {
   useEffect(() => { if (focusOnOpen.current) heading.current?.focus(); focusOnOpen.current = false; }, [plot.id, focusOnOpen]);
   const crops = useRead(`nb-crops-${plot.id}`, () => api(`plot-crops?plotId=${encodeURIComponent(plot.id)}`));
   const soil = useRead(`nb-soil-${plot.id}`, () => api(`soil-analyses?plotId=${encodeURIComponent(plot.id)}`));
-  const orders = usePlotOrders(entry, refs.data?.firms);
+  // The orders wait for the catalogs, so their names never show as "Sin referencia" first.
+  const orders = usePlotOrders(plot.id, Boolean(refs.data));
   const ref = useMemo(() => refs.data ?? {}, [refs.data]);
   const rotations = useMemo(() => importedRotations(imports.data, plot.id), [imports.data, plot.id]);
   const firms = (ref.firms ?? []).filter(firm => firm.clientId === client?.id).map(firm => firm.name);
 
   const timeline = useMemo(() => notebookTimeline({ plotId: plot.id, orders: orders.details, plotCrops: crops.data ?? [], soilAnalyses: soil.data ?? [],
     rotations, refs: ref }), [plot.id, orders.details, crops.data, soil.data, rotations, ref]);
+  // The current state comes from every summary of the plot, so it holds with hundreds of orders; only loaded details render.
   const now = currentState({ plotId: plot.id, plotCrops: crops.data ?? [], campaigns: ref.campaigns, crops: ref.crops, rotations,
-    orders: orders.details, soilAnalyses: soil.data ?? [] });
+    orders: orders.details, summaries: orders.candidates, soilAnalyses: soil.data ?? [] });
   const byEntryId = new Map(timeline.map(item => [item.id, item]));
+  const pinned = new Map(orders.pinned.map(order => [order.id, order]));
+  // A state order is shown from its detail when read, else from its summary (without products).
+  const stateEntry = order => order && (byEntryId.get(order.id) ?? orderEntry(pinned.get(order.id) ?? order, plot.id, ref));
   const refsReady = refs.data !== undefined;
   // Without the catalogs the orders cannot be narrowed to the client, so they never load: the cards say so.
   const refsFailed = Boolean(refs.error);
@@ -190,14 +155,18 @@ function PlotPage({ entry, refs, imports, onBack, focusOnOpen }) {
   const pendingSources = sources.filter(source => (filter === 'all' || filter === source.key) && (source.loading || (source.key === 'order' && !refsReady && !refs.error)));
   const errors = [...(refs.error ? [`No se pudieron cargar los catálogos: ${refs.error}`] : []),
     ...sources.filter(source => source.error && (filter === 'all' || filter === source.key)).map(source => `${typeLabel[source.key]}: ${source.error}`)];
-  const count = key => timeline.filter(item => item.type === key).length;
-  const orderNote = unchecked > 0 ? ` Se revisaron ${orders.checked} de ${orders.candidates.length} órdenes posibles.` : '';
+  // The order chip counts every order of the plot, also those whose detail is not loaded yet.
+  const loadedOrders = timeline.filter(item => item.type === 'order').length;
+  const count = key => key === 'order' ? Math.max(orders.total, loadedOrders) : timeline.filter(item => item.type === key).length;
+  const allCount = timeline.length - loadedOrders + count('order');
+  const orderNote = unchecked > 0 ? ` Se muestran ${loadedOrders} de ${orders.total} órdenes.` : '';
+  const older = orders.candidates && unchecked === 0 && orders.total > orders.candidates.length ? orders.total - orders.candidates.length : 0;
 
-  const lastDone = now.lastDone && byEntryId.get(now.lastDone.id);
-  const [current, ...otherPending] = now.pending.map(order => byEntryId.get(order.id));
+  const lastDone = stateEntry(now.lastDone);
+  const [current, ...otherPending] = now.pending.map(stateEntry);
   const stamp = plotStamp({ crop: now.crop, latestOrder: ordersSettled ? timeline.find(item => item.type === 'order') : null });
   const status = !ordersSettled ? 'Cargando…' : noOrders ? 'Sin datos de órdenes'
-    : orderStatusSummary({ pending: now.pending.length, lastDone: lastDone?.date ?? null });
+    : orderStatusSummary({ pending: now.pending.length, lastDone: lastDone?.date ?? null, lastLabel: lastDone?.statusLabel.toLowerCase() });
 
   return <article className="bo-nb-page" aria-labelledby="bo-nb-title">
     {backButton(onBack)}
@@ -236,29 +205,31 @@ function PlotPage({ entry, refs, imports, onBack, focusOnOpen }) {
         <div className="bo-nb-chips" role="group" aria-label="Filtrar el historial por tipo">
           {[{ key: 'all', plural: 'Todo' }, ...entryTypes].map(type => <button key={type.key} type="button" id={`bo-nb-chip-${type.key}`} className="bo-nb-chip"
             aria-pressed={filter === type.key} onClick={() => setFilter(type.key)}>
-            {type.plural} <span className="bo-nb-chip-count">{type.key === 'all' ? timeline.length : count(type.key)}</span></button>)}
+            {type.plural} <span className="bo-nb-chip-count">{type.key === 'all' ? allCount : count(type.key)}</span></button>)}
         </div>
         {errors.map(message => <p key={message} className="bo-error" role="alert">{message}</p>)}
         {pendingSources.map(source => <Loading key={source.key} label={source.label} />)}
         {shown.length ? <ol className="bo-nb-timeline" id="bo-nb-timeline">{shown.map(item => <HistoryEntry key={`${item.type}:${item.id}`} entry={item} />)}</ol>
           : !pendingSources.length && <p className="bo-empty">{emptyHistory[filter]}{(filter === 'all' || filter === 'order') && orderNote}</p>}
         {(filter === 'all' || filter === 'order') && unchecked > 0 && <div className="bo-nb-more">
-          <p className="bo-list-note">Se revisaron {orders.checked} de {orders.candidates.length} órdenes que pueden incluir este lote.</p>
+          <p className="bo-list-note">Se muestran {loadedOrders} de {orders.total} órdenes de este lote, de la más nueva a la más antigua.</p>
           <button type="button" id="bo-nb-more" disabled={orders.busy} onClick={orders.more}>{orders.busy ? 'Cargando…' : 'Ver más'}</button>
         </div>}
+        {(filter === 'all' || filter === 'order') && older > 0 && <p className="bo-list-note" id="bo-nb-older">
+          Las {older} órdenes más antiguas de este lote están en Órdenes de trabajo.</p>}
       </section>
 
       <section className="bo-nb-block bo-nb-orders" aria-labelledby="bo-nb-orders-title">
         <div className="bo-nb-heading"><p className="bo-nb-eyebrow">02 / Órdenes</p><h3 id="bo-nb-orders-title">Orden vigente</h3></div>
         <OrderPaper entry={current} ready={ordersSettled}
-          empty={noOrders ? 'Sin datos de órdenes.' : `No hay órdenes emitidas pendientes.${orderNote}`} />
+          empty={noOrders ? 'Sin datos de órdenes.' : 'No hay órdenes emitidas pendientes.'} />
         <div className="bo-nb-state" id="bo-nb-state">
           {otherPending.length > 0 && <StateCard id="bo-nb-state-pending" title="Otras órdenes emitidas" ready label="">
             <ul className="bo-nb-state-list">{otherPending.map(pending => <li key={pending.id}>{pending.date} · {pending.title} · {pending.labor}</li>)}</ul>
           </StateCard>}
-          <StateCard id="bo-nb-state-done" title="Última orden realizada" ready={ordersSettled} label="Cargando órdenes…">
-            {!lastDone ? <p className="bo-nb-none">{noOrders ? 'Sin datos de órdenes.' : `Sin órdenes realizadas.${orderNote}`}</p> : <>
-              <p className="bo-nb-state-value">{lastDone.date}</p>
+          <StateCard id="bo-nb-state-done" title="Última orden" ready={ordersSettled} label="Cargando órdenes…">
+            {!lastDone ? <p className="bo-nb-none">{noOrders ? 'Sin datos de órdenes.' : 'Sin órdenes realizadas ni importadas.'}</p> : <>
+              <p className="bo-nb-state-value">{lastDone.date} <StatusPill entry={lastDone} /></p>
               <p className="bo-nb-entry-meta">{lastDone.title} · {lastDone.labor}</p>
               {lastDone.products.length > 0 && <p className="bo-nb-entry-meta">{lastDone.products.map(product => product.name).join(', ')}</p>}</>}
           </StateCard>

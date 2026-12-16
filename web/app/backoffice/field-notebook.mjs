@@ -6,7 +6,7 @@ import { formatNumber, samplingMethods } from './analyses.mjs';
 import { soilHighlights } from './plot-search.mjs';
 import { fold, optionLabel, roles } from './schema.mjs';
 import { displayUnit } from './units.mjs';
-import { displayDate, formatAmount, laborLabel, lineTotal, orderLabel, productLabel, statuses } from './work-orders.mjs';
+import { displayDate, formatAmount, importedBadge, isImported, laborLabel, lineTotal, orderLabel, productLabel, statuses } from './work-orders.mjs';
 
 const text = value => value == null ? '' : String(value);
 const byId = (rows, id) => (rows ?? []).find(row => row.id === id);
@@ -89,14 +89,19 @@ export function importedRotations(records, plotId) {
 const campaignOf = (campaigns, id) => byId(campaigns, id);
 const seasonLabel = name => `Campaña ${name}`;
 
-function orderEntry(order, plotId, refs) {
-  const worked = order.plots.find(row => row.plotId === plotId)?.workedAreaHectares;
+/**
+ * One order of the history from its detail; a list summary (no plots or lines, read when its detail is not) gives the same
+ * entry without the worked area and products. `badge` marks an imported order no one has verified (S3).
+ */
+export function orderEntry(order, plotId, refs) {
+  const worked = order.plots?.find(row => row.plotId === plotId)?.workedAreaHectares;
   return {
     type: 'order', id: order.id, when: text(order.issuedOn), date: displayDate(order.issuedOn),
     title: orderLabel(byId(refs.firms, order.firmId), order.number), status: order.status, statusLabel: optionLabel(statuses, order.status),
+    badge: isImported(order.status) ? importedBadge : null,
     labor: laborLabel(byId(refs.labors, order.laborTypeId)), stage: order.stageId ? byId(refs.stages, order.stageId)?.name ?? 'Sin referencia' : null,
     contractor: byId(refs.contractors, order.contractorId)?.name ?? 'Sin referencia', worked: worked == null ? null : `${formatAmount(worked)} ha`,
-    plotCount: order.plots.length,
+    plotCount: order.plots?.length ?? order.plotCount ?? 1,
     products: (order.lines ?? []).map(line => {
       const input = byId(refs.inputs, line.inputId);
       const here = worked == null ? null : lineTotal(line.dosePerHectare, worked);
@@ -155,13 +160,16 @@ export function notebookTimeline({ plotId, orders = [], plotCrops = [], soilAnal
 }
 
 const newestOrder = (a, b) => text(b.issuedOn).localeCompare(text(a.issuedOn)) || b.number - a.number;
+/** The statuses of an order already done: completed here or imported from the workbook (S3). */
+const doneStatuses = new Set(['realizada', 'importada']);
 
 /**
  * The plot today (S2): `crop` is the crops of its newest campaign ('recorded'), or the imported rotation when its season
- * is newer than every recorded campaign ('imported', with `verified`); `lastDone` the newest completed order; `pending`
- * the issued orders, newest first; `soil` the newest soil analysis. Only the given (loaded) orders are considered.
+ * is newer than every recorded campaign ('imported', with `verified`); `lastDone` the newest realizada or importada order
+ * (S3); `pending` the emitida orders, newest first; `soil` the newest soil analysis. The orders are the plot's list
+ * `summaries` (already narrowed to the plot) when given, else the loaded details that include the plot.
  */
-export function currentState({ plotId, plotCrops = [], campaigns = [], crops = [], rotations = [], orders = [], soilAnalyses = [] }) {
+export function currentState({ plotId, plotCrops = [], campaigns = [], crops = [], rotations = [], orders = [], summaries, soilAnalyses = [] }) {
   const recorded = plotCrops.map(row => ({ row, campaign: campaignOf(campaigns, row.campaignId) }))
     .map(item => ({ ...item, years: seasonYears(item.campaign?.name) }))
     .sort((a, b) => newerYears(a.years, b.years) || text(b.campaign?.name).localeCompare(text(a.campaign?.name)));
@@ -176,9 +184,9 @@ export function currentState({ plotId, plotCrops = [], campaigns = [], crops = [
       crops: same.map(item => byId(crops, item.row.cropId)?.name ?? 'Sin referencia'),
       details: same.map(item => text(item.row.variety).trim()).filter(Boolean) };
   }
-  const own = orders.filter(order => order?.plots?.some(row => row.plotId === plotId)).sort(newestOrder);
+  const own = (summaries ?? orders.filter(order => order?.plots?.some(row => row.plotId === plotId))).filter(Boolean).sort(newestOrder);
   const soil = [...soilAnalyses].sort((a, b) => text(b.sampledOn).localeCompare(text(a.sampledOn)))[0] ?? null;
-  return { crop, lastDone: own.find(order => order.status === 'realizada') ?? null, pending: own.filter(order => order.status === 'emitida'), soil };
+  return { crop, lastDone: own.find(order => doneStatuses.has(order.status)) ?? null, pending: own.filter(order => order.status === 'emitida'), soil };
 }
 
 /** The stamp's note when the current crop is workbook text no one has verified (S2). */
@@ -202,10 +210,10 @@ export function plotStamp({ crop, latestOrder }) {
   return { campaign: crop ? campaignShort(crop.season) : null, note: unverified ? stampUnverified : latestOrder?.statusLabel ?? null };
 }
 
-/** The "Estado" fact: the issued orders still pending and the date of the last completed one. */
-export function orderStatusSummary({ pending, lastDone }) {
+/** The "Estado" fact: the issued orders still pending and the date of the last done one, realizada unless `lastLabel` says. */
+export function orderStatusSummary({ pending, lastDone, lastLabel = 'realizada' }) {
   const open = !pending ? 'Sin órdenes pendientes' : pending === 1 ? '1 orden pendiente' : `${pending} órdenes pendientes`;
-  return lastDone ? `${open} · última realizada ${lastDone}` : open;
+  return lastDone ? `${open} · última ${lastLabel} ${lastDone}` : open;
 }
 
 /**
@@ -224,16 +232,28 @@ export const orderBatchSize = 20;
 export const nextOrderBatch = (candidates, loaded, size = orderBatchSize) => candidates.slice(loaded, loaded + size);
 
 /**
- * The plot's order loader (session-theme-fields S1): `candidates` (undefined until the search answers), the details read
- * so far, how many candidates were `checked` and how many of those reads `failed`. Every path ends with busy false: a
- * failed search or batch sets `error`, and a failed detail read still counts as checked.
+ * The orders "Estado actual" shows whole whose detail the first batch does not read (S3): the last realizada or importada
+ * one and the newest emitida one, from the plot's summaries.
  */
-export const plotOrdersIdle = { candidates: undefined, details: [], checked: 0, failed: 0, busy: false, error: '' };
+export function pinnedOrders(summaries, size = orderBatchSize) {
+  const first = new Set(nextOrderBatch(summaries, 0, size).map(row => row.id));
+  const now = currentState({ summaries });
+  return [now.lastDone, now.pending[0]].filter(row => row && !first.has(row.id));
+}
+
+/**
+ * The plot's order loader (session-theme-fields S1): `candidates` (the plot's summaries, undefined until the list
+ * answers), `total` (its X-Total-Count, else the candidates), the details read so far, how many candidates were `checked`
+ * and how many of those reads `failed`; `pinned` the details of the current state's orders read outside the batches (S3).
+ * Every path ends with busy false: a failed list or batch sets `error`, and a failed detail read still counts as checked.
+ */
+export const plotOrdersIdle = { candidates: undefined, total: 0, details: [], pinned: [], checked: 0, failed: 0, busy: false, error: '' };
 
 export function plotOrdersReducer(state, action) {
   switch (action.type) {
     case 'start': return { ...plotOrdersIdle, busy: true };
-    case 'candidates': return { ...state, candidates: action.candidates, busy: action.candidates.length > 0 };
+    case 'candidates': return { ...state, candidates: action.candidates, total: action.total ?? action.candidates.length, busy: action.candidates.length > 0 };
+    case 'pinned': return { ...state, pinned: [...state.pinned, ...action.details.filter(Boolean)] };
     case 'more': return { ...state, busy: true, error: '' };
     case 'batch': {
       const read = action.details.filter(Boolean);

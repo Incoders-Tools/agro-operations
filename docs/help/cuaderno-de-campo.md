@@ -32,15 +32,15 @@ navegador con el lote abierto para compartirlo: quien lo abre ve ese lote, tambi
 | Índice de lotes | **Explorar · Lotes**, con la cantidad de lotes, el buscador y la lista: código, nombre del lote y campo · cliente. |
 | Ficha del lote | Cliente / campo, el nombre del lote en grande, su código y su firma comercial. |
 | Sello | El círculo junto al nombre: la campaña del cultivo actual (por ejemplo "26-27") y, debajo, **Importado · sin verificar** si ese cultivo viene de la planilla, o el estado de la orden más reciente. |
-| Estado actual | La fila debajo del nombre: **Cultivo actual**, **Superficie** y **Estado** (órdenes pendientes y fecha de la última realizada). |
+| Estado actual | La fila debajo del nombre: **Cultivo actual**, **Superficie** y **Estado** (órdenes pendientes y fecha de la última orden, realizada o importada). |
 | 01 / Bitácora — Historial | Todo lo que pasó en el lote en una sola lista, de lo más reciente a lo más antiguo. |
-| 02 / Órdenes — Orden vigente | La orden emitida más reciente como hoja de orden: número, labor, fecha, contratista, productos y dosis, e **Imprimir / PDF**. Debajo, la última orden realizada, el último análisis de suelo y las otras órdenes emitidas. |
+| 02 / Órdenes — Orden vigente | La orden emitida más reciente como hoja de orden: número, labor, fecha, contratista, productos y dosis, e **Imprimir / PDF**. Debajo, la **Última orden** (realizada o importada, con su estado), el último análisis de suelo y las otras órdenes emitidas. |
 
 Tipos de entrada del **Historial**:
 
 | Entrada | Qué significa |
 | --- | --- |
-| Orden de trabajo | Una orden que incluye el lote: fecha, número, labor, etapa, contratista, estado, ha trabajadas en este lote y los productos con su dosis por ha y su total en el lote (y en la orden, si tiene varios lotes). Incluye **Imprimir / PDF**. |
+| Orden de trabajo | Una orden que incluye el lote: fecha, número, labor, etapa, contratista, estado, ha trabajadas en este lote y los productos con su dosis por ha y su total en el lote (y en la orden, si tiene varios lotes). Incluye **Imprimir / PDF**. Una orden copiada de la planilla de registros tiene el estado **Importada** y la marca **Importada, sin verificar**. |
 | Cultivo | Un cultivo cargado para el lote en una campaña: posición, uso (renta o servicio), variedad y rendimientos. Se ubica al final de su campaña. |
 | Análisis de suelo | Un análisis del lote: fecha de muestreo, laboratorio, campaña, método y sus resultados. |
 | Rotación importada | El texto de la columna de campaña de la planilla importada (por ejemplo "TRIGO/SOJA" en "CAMPAÑA 22-23"). Lleva la marca **Importado, sin verificar**: nadie lo revisó todavía. |
@@ -63,7 +63,9 @@ En una pantalla ancha (computadora o TV) el índice queda a la izquierda y la fi
 1. En la ficha, baja hasta **01 / Bitácora — Historial**.
 2. Para ver un solo tipo de entrada toca un filtro: **Órdenes**, **Cultivos**, **Análisis** o **Rotaciones
    importadas**. **Todo** vuelve a mostrar la lista completa.
-3. Si aparece **Ver más**, toca el botón para revisar las siguientes órdenes del lote.
+3. El historial muestra las 20 órdenes más recientes del lote y dice cuántas tiene en total ("Se muestran 20 de 340
+   órdenes de este lote"). Toca **Ver más** para sumar las 20 siguientes. El filtro **Órdenes** cuenta todas las del
+   lote, también las que todavía no se muestran.
 4. Para imprimir una orden toca **Imprimir / PDF**; se abre en otra pestaña. La orden vigente tiene el mismo enlace en su
    hoja, en **02 / Órdenes**.
 
@@ -71,9 +73,11 @@ En una pantalla ancha (computadora o TV) el índice queda a la izquierda y la fi
 
 - **Cultivo actual** es el de la campaña más reciente cargada para el lote. Si la planilla importada trae una campaña
   más nueva que la última cargada, muestra ese texto con la marca **Importado, sin verificar**.
-- Las órdenes se buscan por el código del lote (o su nombre si no tiene código) entre las firmas del cliente y el campo
-  del lote, y se revisan de a 20; solo se muestran las que incluyen el lote. **Estado actual** usa las órdenes ya
-  revisadas: si quedan órdenes por revisar, la pantalla lo dice y **Ver más** revisa las siguientes.
+- Las órdenes son las que incluyen el lote, de la más nueva a la más antigua (hasta 500; si el lote tiene más, la
+  pantalla indica cuántas más antiguas están en **Órdenes de trabajo**). Su detalle se lee de a 20 con **Ver más**.
+- **Estado actual** usa todas esas órdenes, aunque su detalle no se haya leído: **Última orden** es la más reciente
+  realizada o importada (el estado dice cuál) y las pendientes son solo las emitidas. Una orden importada nunca cuenta
+  como pendiente.
 - Las rotaciones importadas se ordenan por los años de su campaña ("22-23" es 2022/23). Valen igual las dos formas en
   que la planilla se importó: columnas "CAMPAÑA 22-23" o el grupo de campañas de la primera importación; una celda que
   no es texto no se muestra. Si el dato está mal, corrígelo
@@ -93,8 +97,9 @@ Ninguna por ahora.
   navegador, sin recargar la página.
 - API: `GET /clients`, `GET /fields` y `GET /plots` una vez al abrir; al abrir el primer lote, los catálogos (firmas,
   campañas, cultivos, labores, etapas, contratistas, insumos y laboratorios) y `GET /import-records`; por lote,
-  `GET /plot-crops?plotId=`, `GET /soil-analyses?plotId=`, `GET /work-orders?q=<código o nombre>` y el detalle
-  `GET /work-orders/{id}` de a 20 órdenes.
+  `GET /plot-crops?plotId=`, `GET /soil-analyses?plotId=`, `GET /work-orders?plotId=<id>&limit=500` (resúmenes y
+  total en `X-Total-Count`) y el detalle `GET /work-orders/{id}` de a 20 órdenes, más el de la última orden y la
+  orden vigente cuando no están entre las 20 primeras.
 - Las rotaciones salen del registro de procedencia del lote (`entityType` `plot`): las celdas de la fila de BASEDATOS
   cuyo encabezado empieza con "CAMPA", o el objeto `campanias` (`{"22-23": "PASTURA"}`) de la primera importación.
 - Código: `web/app/backoffice/field-notebook.jsx` (pantalla), `field-notebook.mjs` (historial, estado actual y parámetro

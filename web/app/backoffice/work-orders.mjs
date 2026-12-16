@@ -6,7 +6,25 @@ export const statuses = [
   { value: 'emitida', label: 'Emitida' },
   { value: 'realizada', label: 'Realizada' },
   { value: 'cancelada', label: 'Cancelada' },
+  { value: 'importada', label: 'Importada' },
 ];
+
+/** The status filter of the list, one plural option per status. */
+export const statusFilters = [
+  { value: 'emitida', label: 'Emitidas' },
+  { value: 'realizada', label: 'Realizadas' },
+  { value: 'cancelada', label: 'Canceladas' },
+  { value: 'importada', label: 'Importadas' },
+];
+
+/**
+ * import-historical-orders S3: an importada order comes from the workbook's Registros sheet. It is read-only like a
+ * completed one, never pending, and shows this badge until someone verifies it.
+ */
+export const importedBadge = 'Importada, sin verificar';
+export const isImported = status => status === 'importada';
+/** Only an emitida order can be edited, completed or cancelled; the API answers 409 for any other. */
+export const editableOrder = status => status === 'emitida';
 
 let lineKey = 0;
 export const newLine = () => ({ key: ++lineKey, inputId: '', dose: '' });
@@ -209,14 +227,62 @@ export function plotGroups(fields, plots, term) {
   });
 }
 
-/** The list request: search text, firm and status, each only when set. */
-export function orderQuery({ firmId, status, q }) {
+/** Orders per page of the list (S3); "Cargar más" reads the next one. */
+export const orderPageSize = 100;
+/** The most summaries one request returns: a plot's orders are read in one request of this size. */
+export const plotOrderLimit = 500;
+
+/** The list request: search text, firm, status, plot and the page (limit, offset), each only when set. */
+export function orderQuery({ firmId, status, q, plotId, limit, offset }) {
   const params = new URLSearchParams();
   if (firmId) params.set('firmId', firmId);
   if (status) params.set('status', status);
   if (text(q).trim()) params.set('q', text(q).trim());
+  if (plotId) params.set('plotId', plotId);
+  if (Number.isInteger(limit)) params.set('limit', String(limit));
+  if (Number.isInteger(offset)) params.set('offset', String(offset));
   const query = params.toString();
   return query ? `work-orders?${query}` : 'work-orders';
+}
+
+/** A plot's orders, newest first: the summaries that include it, at most plotOrderLimit. */
+export const plotOrdersQuery = plotId => orderQuery({ plotId, limit: plotOrderLimit });
+
+/** The X-Total-Count header as a count; null when absent or not a non-negative integer. */
+export function totalCount(value) {
+  const trimmed = text(value).trim();
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+/**
+ * The paged list (S3). `load` starts again from the first page (filters, search, refresh) and keeps the rows in view
+ * until it answers; `more` asks for the next page. `page` replaces the rows (offset 0) or appends the ones not shown yet;
+ * `failed` ends either. `fetched` is the offset of the next page; `last` the size of the latest page.
+ */
+export const orderPagesIdle = { rows: [], total: null, fetched: 0, last: 0, loading: false, more: false };
+
+export function orderPagesReducer(state, action) {
+  switch (action.type) {
+    case 'load': return { ...state, loading: true, more: false };
+    case 'more': return { ...state, more: true };
+    case 'page': {
+      const first = !action.offset;
+      const seen = new Set(first ? [] : state.rows.map(row => row.id));
+      const rows = first ? action.rows : [...state.rows, ...action.rows.filter(row => !seen.has(row.id))];
+      return { rows, total: action.total ?? null, fetched: (action.offset ?? 0) + action.rows.length, last: action.rows.length, loading: false, more: false };
+    }
+    case 'failed': return { ...state, loading: false, more: false };
+    default: return state;
+  }
+}
+
+/** What the list shows: "Mostrando N de TOTAL" and whether "Cargar más" has a next page (without a total, after a full page). */
+export function orderPagesView(state) {
+  const shown = state.rows.length;
+  const known = state.total !== null;
+  const hasMore = known ? state.fetched < state.total && (state.last > 0 || state.fetched === 0) : state.last === orderPageSize;
+  const total = known ? state.total : shown;
+  return { shown, total, hasMore, nextOffset: state.fetched, label: known ? `Mostrando ${shown} de ${total}` : `Mostrando ${shown}` };
 }
 
 /** Names of a summary's fieldIds, in the order the API gives them. */

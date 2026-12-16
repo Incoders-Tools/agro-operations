@@ -97,7 +97,7 @@ test('S2 /cuaderno renders the notebook on its own page and the backoffice menu 
   assert.match(workspace, /entry === 'cuaderno' && section === 'field-notebook'/);
   const notebookSource = read('app/backoffice/field-notebook.jsx');
   for (const words of ['CUADERNO', 'DE CAMPO', 'Volver al sistema', 'href="/backoffice"', 'Explorar', 'Ficha de lote', '01 / Bitácora', '02 / Órdenes',
-    'Orden vigente', 'Cultivo actual', 'Superficie', 'Estado', 'Último análisis de suelo', 'Última orden realizada']) {
+    'Orden vigente', 'Cultivo actual', 'Superficie', 'Estado', 'Último análisis de suelo', 'Última orden']) {
     assert.ok(notebookSource.includes(words), words);
   }
 });
