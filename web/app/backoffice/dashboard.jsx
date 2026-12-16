@@ -80,7 +80,7 @@ function PeriodField({ side, form, onChange, campaignOptions, campaigns, problem
   return <fieldset className={`bo-dash-period bo-dash-period-${side}`} id={id}>
     <legend><span className={`bo-dash-swatch bo-dash-swatch-${side}`} aria-hidden="true" />{sideTitle[side]}</legend>
     <div className="bo-view-toggle bo-dash-mode" role="group" aria-label={`Tipo de ${sideTitle[side]}`}>
-      {[['campaign', 'Campaña'], ['range', 'Fechas']].map(([value, label]) => <button key={value} type="button" id={`${id}-${value}`}
+      {[['campaign', 'Campaña'], ['range', 'Fechas']].map(([value, label]) => <button key={value} type="button" id={`${id}-mode-${value}`}
         aria-pressed={form.mode === value} onClick={() => mode(value)}><span>{label}</span></button>)}
     </div>
     {form.mode === 'range' ? <div className="bo-dash-dates">
