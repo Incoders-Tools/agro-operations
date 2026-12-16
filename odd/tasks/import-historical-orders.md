@@ -59,3 +59,13 @@ values here; the workbook is read at run time and the data goes only to the priv
   FINA|GRUESA and 6 empty; MOMENTO mixes stages, labor names, "#REF!" and empty; dates are datetimes (9,076) or Excel
   serials (2,129), range 2020-05-06..2026-11-10; units include Lt, cm3, kg, gr, Cm3, Kg, Gr, Pack, cc, gr/ha, BOLSAS,
   Cajas, Lrt, KG, kg/ha, Unidad, Lt/ha, Veg, semilla/metro; 48 "#VALUE!" and 1 "#REF!" cells.
+- L3 (verify): independent verification found no blockers (transaction per order, idempotent, dry run writes nothing,
+  numbering untouched, 016 keeps earlier values); advisory findings recorded (a line whose total rounds to zero skips
+  the order; a non-23xxx database error stops the run at the same order; gr/ha maps to g).
+- L4 (local evidence, backup .local/backups/before-016-orders.dump): dry run and real run identical — 6,380 orders read,
+  5,367 imported, skipped: 9 firm not found, 999 no plot matched, 2 labor unknown, 2 contractor unknown, 1 invalid;
+  1,867 rows with an unmatched plot (770 field not in BASEDATOS for that client, 812 plot not in its field, loose
+  spelling matching would recover only 43); 58 orders with differing doses; 7 campaigns and 150 inputs created;
+  18,060 lines; 423 of 468 plots with orders; rerun imports 0; no firm's next number at or below an existing order.
+  Browser: OT list "Mostrando 100 de 5369" with Cargar más; notebook on a phone shows imported history with products.
+
