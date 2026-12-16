@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, send } from './api.mjs';
 import { sectionDescriptions } from './descriptions.mjs';
+import { EngineerNote } from './engineer-note.jsx';
 import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
@@ -11,7 +12,8 @@ import { Busy, RecordList, SectionHeader, usePending } from './records.jsx';
 import { entityPickerWidth, optionLabel, recipeStages, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 
-// Planning and provenance sections that keep the earlier generic editor.
+// Planning and provenance sections that keep the earlier generic editor. `note` shows that engineer note at the top of
+// the form (round-density S15: Recetas and Líneas de receta share Q24 and its answers).
 export const genericGroups = {
   'plot-campaign-areas': {
     title: 'Superficie por campaña', singular: 'registro de superficie', area: true,
@@ -19,7 +21,7 @@ export const genericGroups = {
     primaryLabel: row => `${row.areaHectares} ha`,
   },
   recipes: {
-    title: 'Recetas', singular: 'receta', feminine: true, stage: true,
+    title: 'Recetas', singular: 'receta', feminine: true, stage: true, note: 'recipes-fixed',
     parents: [
       { group: 'plots', key: 'plotId', label: 'Lote' },
       { group: 'campaigns', key: 'campaignId', label: 'Campaña' },
@@ -28,7 +30,7 @@ export const genericGroups = {
     primaryLabel: row => `${optionLabel(recipeStages, row.stage)} · ${row.targetUse}`,
   },
   'recipe-lines': {
-    title: 'Líneas de receta', singular: 'línea de receta', feminine: true, dose: true,
+    title: 'Líneas de receta', singular: 'línea de receta', feminine: true, dose: true, note: 'recipes-fixed',
     parents: [{ group: 'recipes', key: 'recipeId', label: 'Receta' }],
     primaryLabel: row => `${row.productName} · ${row.doseValue} ${displayUnit(row.doseUnit)}`,
   },
@@ -118,6 +120,7 @@ export default function GenericSection({ group, identity }) {
           <FormTopBar id={`bo-${group}-form`} title={editing ? `Editar ${meta.singular}` : newTitle} panelToggle={<PanelToggle panel={panel} />}
             dirty={dirty} canDiscard={Boolean(editing)} onDiscard={() => { start(emptyForm, null); setError(''); }} busy={busy}
             disabled={!editing && !parentsReady} submitLabel={busy ? 'Guardando…' : editing ? 'Guardar cambios' : `Crear ${meta.singular}`} />
+          {meta.note && <EngineerNote questionKey={meta.note} csrfToken={identity.csrfToken} />}
           {!editing && meta.parents.map(parent => <ComboField key={parent.key} id={`bo-parent-${parent.key}`} label={parent.label}
             width={entityPickerWidth(parent.group)} value={form.parents[parent.key] ?? ''} placeholder="Elige un registro"
             options={(rows[parent.group] ?? []).map(option => ({ value: option.id, label: labelOf(parent.group, option) }))}

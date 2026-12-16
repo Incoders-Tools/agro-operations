@@ -724,3 +724,53 @@
   .bo-lot-orders-table:not(.bo-table-cards) td::before{content:attr(data-label);font-size:12px;font-weight:700;color:var(--brand-label)}
   .bo-lot-orders-table:not(.bo-table-cards) .bo-lot-clip{white-space:normal;overflow-wrap:break-word}
 }
+/* round-density T5 (odd/tasks/round-density-notes-dashboard.md): the engineer note (S15, S20) and the producer chips (S21). */
+/* S20: a warm yellow sticky note in the Whimsical style, compact so the form keeps its no-page-scroll fit: the answers
+   scroll inside the note; the dark theme uses a darker amber paper with light ink. */
+.bo-engineer-note{--bo-note-paper:#fff3a6;--bo-note-ink:#3d3200;--bo-note-soft:#6b5a12;--bo-note-line:#e6cf5c;--bo-note-field:#fffbe0;
+  --bo-note-avatar:#f2c94c;--bo-note-avatar-ink:#3d3200;--bo-note-button:#3d3200;--bo-note-button-ink:#fff3a6;
+  display:grid;gap:8px;min-width:0;padding:10px 12px;border:1px solid var(--bo-note-line);border-radius:3px 3px 10px 3px;
+  background:var(--bo-note-paper);color:var(--bo-note-ink);box-shadow:0 1px 2px rgba(60,45,0,.12),0 6px 14px -8px rgba(110,80,0,.45)}
+[data-theme=dark] .bo-engineer-note{--bo-note-paper:#4a3b10;--bo-note-ink:#fbe9ad;--bo-note-soft:#e3cc85;--bo-note-line:#8a6d1c;--bo-note-field:#33290b;
+  --bo-note-avatar:#d9a925;--bo-note-avatar-ink:#2a1f00;--bo-note-button:#f2c94c;--bo-note-button-ink:#2a1f00;box-shadow:0 6px 14px -8px rgba(0,0,0,.7)}
+.bo-app .bo-engineer-note p{margin:0;color:inherit;font-size:13px;line-height:1.45}
+.bo-note-head{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap}
+.bo-app .bo-engineer-note .bo-note-title{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.bo-app .bo-engineer-note .bo-note-toggle{padding:4px 6px;border:0;background:transparent;color:var(--bo-note-ink);font:inherit;font-size:12px;
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.bo-note-body{display:grid;gap:8px;min-width:0}
+.bo-note-body[hidden]{display:none}
+.bo-app .bo-engineer-note .bo-note-question{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.bo-app .bo-engineer-note .bo-note-status{color:var(--bo-note-soft)}
+.bo-note-answers{list-style:none;margin:0;padding:0 4px 0 0;display:grid;gap:8px;max-height:9.5rem;overflow:auto;overscroll-behavior:contain}
+.bo-note-answers>li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;padding-top:8px;border-top:1px dashed var(--bo-note-line)}
+.bo-note-avatar{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bo-note-avatar);color:var(--bo-note-avatar-ink);
+  font-size:11px;font-weight:700;letter-spacing:.02em}
+.bo-note-answer{min-width:0}
+.bo-app .bo-engineer-note .bo-note-meta{display:flex;flex-wrap:wrap;gap:0 8px;font-size:12px}
+.bo-note-meta time{color:var(--bo-note-soft)}
+.bo-app .bo-engineer-note .bo-note-text{white-space:pre-line;overflow-wrap:anywhere}
+.bo-note-reply{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.bo-app .bo-engineer-note .bo-note-reply label{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:700}
+.bo-app .bo-engineer-note textarea{width:100%;min-height:40px;height:40px;margin:0;padding:8px 10px;resize:vertical;font:inherit;font-size:13px;
+  border:1px solid var(--bo-note-line);border-radius:3px;background:var(--bo-note-field);color:var(--bo-note-ink)}
+.bo-app .bo-engineer-note .bo-note-send{min-height:40px;padding:8px 14px;border:0;border-radius:3px;background:var(--bo-note-button);color:var(--bo-note-button-ink);
+  font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.bo-app .bo-engineer-note .bo-note-send:disabled{opacity:.5;cursor:not-allowed}
+.bo-app .bo-engineer-note .bo-note-error{color:var(--brand-danger);font-weight:600}
+[data-theme=dark] .bo-app .bo-engineer-note .bo-note-error{color:#ffb4a8}
+@media(max-width:560px){.bo-note-reply{grid-template-columns:minmax(0,1fr)}.bo-app .bo-engineer-note .bo-note-send{justify-self:end;min-height:44px}}
+/* S21: the producers as chips over one input that looks like the other fields; the focus ring is the whole box. */
+.bo-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;min-height:40px;padding:4px 6px;border:1px solid var(--brand-input-line);
+  border-radius:3px;background:var(--brand-paper);color:var(--brand-ink);cursor:text}
+.bo-chips:focus-within{outline:3px solid var(--brand-accent);outline-offset:3px}
+.bo-chip-list{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%;list-style:none;margin:0;padding:0}
+.bo-chip{display:inline-flex;align-items:center;gap:2px;max-width:100%;min-width:0;padding:2px 2px 2px 10px;border-radius:14px;background:var(--brand-tint);
+  color:var(--brand-ink);font-size:13px;line-height:1.3;cursor:default}
+.bo-chip>span{min-width:0;overflow-wrap:anywhere}
+.bo-app .bo-chip>button{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;margin:0;padding:0;border:0;border-radius:50%;
+  background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1;text-decoration:none;cursor:pointer}
+.bo-app .bo-chip>button:hover{background:color-mix(in srgb,currentColor 14%,transparent)}
+.bo-app .bo-chip>button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:0}
+.bo-app .bo-editor .bo-chips>input{flex:1 1 140px;min-width:0;width:auto;min-height:30px;margin:0;padding:4px 6px;border:0;background:transparent;color:inherit;font:inherit}
+.bo-app .bo-chips>input:focus-visible{outline:none}

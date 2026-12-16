@@ -4,6 +4,7 @@ import { cloneElement, isValidElement, useEffect, useLayoutEffect, useRef, useSt
 import { passwordVisibility } from './accounts.mjs';
 import { Combobox } from './combobox.jsx';
 import { errorIdFor, useFieldError, useReportedError } from './form-validation.jsx';
+import { ProducerChips } from './producer-chips.jsx';
 import { fieldWidth, widthClass } from './schema.mjs';
 import { phoneInput } from './validation.mjs';
 
@@ -108,7 +109,8 @@ export const optionNodes = options => options.map(option => option.options
 // Renders one schema field (see schema.mjs). `options` resolves named option sets such as 'crops': those are entities and
 // render as a combobox; a fixed list of options (tenure, role, category) stays a native select.
 // `suggestions` lists values offered while typing (a datalist) without restricting the field. A phone keeps only the
-// characters it accepts as they are typed or pasted (round-density S4d). `problem` is passed to Field.
+// characters it accepts as they are typed or pasted (round-density S4d). A 'chips' field (the client's producers, S21)
+// edits a list of names stored one per line. `problem` is passed to Field.
 export function SchemaControl({ field, id, value, onChange, optionSets = {}, problem }) {
   const common = { id, required: !field.optional && field.type !== 'checkbox' };
   const words = { noun: field.noun, messages: field.messages };
@@ -133,6 +135,7 @@ export function SchemaControl({ field, id, value, onChange, optionSets = {}, pro
       </select>;
     }
     if (field.type === 'textarea') return <textarea {...props} rows={3} maxLength={field.maxLength ?? 2000} />;
+    if (field.type === 'chips') return <ProducerChips id={id} value={value} onChange={onChange} describedBy={hintId} label={field.label} />;
     const numeric = field.type === 'number' || field.type === 'integer';
     return <input {...props} type={numeric ? 'number' : field.type} inputMode={field.inputMode} list={listId}
       min={field.min} max={field.max} step={field.step} maxLength={numeric ? undefined : field.maxLength ?? 200} />;

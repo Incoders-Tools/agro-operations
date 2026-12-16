@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.mjs';
 import { PanelShowButton, usePanelLayout } from './layout.jsx';
+import { producersSummary } from './producers.mjs';
 import { Busy, RecordDetail, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import SoilAnalysesPanel from './soil-analyses.jsx';
 import { ClientProviderLinks, providerLabel } from './providers.jsx';
@@ -136,7 +137,7 @@ export default function ClientsSection({ identity, navigate, initial }) {
         empty="Aún no hay clientes. Crea el primero desde el formulario." />}
       {level === 'clients' && <>
         <RecordDetail title="Datos del cliente" onEdit={() => open('clients', client)} items={[
-          ['Nombre', client.name], ['CUIT', client.taxId], ['Productores', client.producers], ['Email', client.email],
+          ['Nombre', client.name], ['CUIT', client.taxId], ['Productores', producersSummary(client.producers)], ['Email', client.email],
           ['Celular', client.phone], ['Dirección', client.address]]} />
         <RecordList entity="commercial-firms" rows={rows['commercial-firms']} onRefresh={refresh('commercial-firms')}
           onNew={() => open('commercial-firms')} newLabel="Nueva firma" onEdit={row => open('commercial-firms', row)}

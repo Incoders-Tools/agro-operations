@@ -37,6 +37,16 @@ El catálogo trae precargado el contratista "Propio". Los contratistas importado
 1. Completa el formulario "Nuevo contratista".
 2. Pulsa **Crear contratista**.
 
+**Responder la pregunta para los ingenieros**
+
+Arriba del formulario hay una nota amarilla, "Pregunta para los ingenieros", con una pregunta abierta (Q23: si un contratista ofrece una o más labores) y las respuestas ya
+cargadas, cada una con las iniciales y el nombre de quien respondió y la fecha (dd/mm/aaaa).
+
+1. Escribe tu respuesta en **Tu respuesta** (hasta 2000 caracteres).
+2. Pulsa **Responder**. La respuesta queda guardada en la app y se agrega al final de la nota; no se edita ni se borra.
+3. **Ocultar nota** la pliega y **Ver nota (N respuestas)** la vuelve a abrir. Este navegador recuerda tu elección
+   para esa pregunta.
+
 **Buscar y editar**
 
 1. Escribe en **Buscar** parte del nombre o del CUIT.
@@ -57,16 +67,20 @@ estaba.
 | Teléfono con menos de 6 dígitos o con otros caracteres | Escribe un teléfono válido, solo números, espacios y + - ( ). |
 | Sitio web con espacios | El sitio web no puede tener espacios. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
+| Respuesta vacía o de más de 2000 caracteres | El botón **Responder** queda desactivado; si la API la rechaza: "Escribe una respuesta de hasta 2000 caracteres." |
 
 Un sitio web que empieza con otro esquema (no `http` ni `https`) se guarda pero no se muestra como enlace.
 
 ## Preguntas abiertas
 
 - Q4: si una OT puede necesitar más de un contratista. Hoy, uno por OT ([preguntas](../engineer-questions.md)).
+- Q23: si un contratista ofrece una o más labores, para definir la relación entre contratistas y labores. Se responde
+  en la nota amarilla del formulario.
 
 ## Notas técnicas
 
-- Rutas: `GET/POST /contractors`, `PUT /contractors/{id}` (con `revision`).
+- Rutas: `GET/POST /contractors`, `PUT /contractors/{id}` (con `revision`); la nota: `GET /engineer-notes?question=contractor-labors`,
+  `POST /engineer-notes`.
 - Tabla: `contractors` (nombre único `lower(name)`). Migraciones `006_catalogs.sql`, `010_reference_alignment.sql`
   (sitio web).
 - Código: `web/app/backoffice/catalogs.jsx`, `schema.mjs`; dominio `ContractorCatalog.cs`.

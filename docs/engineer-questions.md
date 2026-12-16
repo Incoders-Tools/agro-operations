@@ -4,6 +4,10 @@ Open questions to resolve with the engineers before or during the next meetings.
 raised it and the current behaviour, so the answer can be applied directly. Mark an item `[x]` and add the answer
 underneath when it is resolved. Answers already given by the engineers' domain reference document are marked with it. Public repository: no client, contractor or person names here.
 
+Questions with an on-screen key (Q23-Q25) also show as a yellow note, "Pregunta para los ingenieros", on the screen they
+concern. Engineers can answer on screen: each answer is stored in the app (append-only, with its author and date; table
+`engineer_note_answer`, read with `GET /engineer-notes?question=<key>`). Copy the answers here when an item is resolved.
+
 ## Work orders (OT)
 
 - [x] Q1. Can a client issue OTs under more than one commercial firm? Evidence: 29 of 31 firms in the workbook carry
@@ -44,6 +48,10 @@ underneath when it is resolved. Answers already given by the engineers' domain r
 - [ ] Q15. Field tenure (own, fixed rent, percentage rent): who owns this data and does it affect any document?
   Partly answered (domain reference, point 2): the three tenure types are confirmed. Still open: does tenure affect
   any document or report?
+- [ ] Q25. Are a client's producers occasional, or should they be registered in the system with their own catalog
+  (create, edit, link to clients)? Evidence: the client form stores producers as free names. Current behaviour: the
+  Productores field is a list of names (chips), stored one per line in the client's `producers` text; no producer
+  catalog exists. On-screen key: `client-producers` (client form, under Productores).
 
 ## Brand
 
@@ -74,3 +82,12 @@ underneath when it is resolved. Answers already given by the engineers' domain r
 - [ ] Q22. 59 historical orders use different doses of the same product on different plots. The import keeps the first
   dose. Confirm that is acceptable for historical records (see Q2).
 
+## Contractors and recipes
+
+- [ ] Q23. Does a contractor offer one labor or several? It sets the relation between contractors and labors (one or
+  many). Evidence: the contractor catalog has no labor; each OT names one contractor and one labor. Current behaviour:
+  any contractor can be chosen for any labor. On-screen key: `contractor-labors` (Contratistas form).
+- [ ] Q24. Is a recipe fixed, or does it change over time? Do the engineers need the recipe tool at all, or can it be
+  dropped? Evidence: the team does not remember whether a recipe (plot, campaign, labor, stage, products and
+  doses) is fixed, and no OT uses a recipe yet. Current behaviour: recipes and their lines are edited in place, with
+  no history. On-screen key: `recipes-fixed` (Recetas and Líneas de receta share the note and its answers).

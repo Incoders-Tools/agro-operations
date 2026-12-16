@@ -25,7 +25,7 @@ muestra dónde estás y permite volver a cualquier nivel.
 | --- | --- |
 | Nombre | Obligatorio. |
 | CUIT | Opcional. 11 dígitos, con o sin guiones; se guarda solo con los dígitos. |
-| Productores | Opcional. Una o más personas productoras del cliente. |
+| Productores | Opcional. Una o más personas productoras del cliente, como etiquetas (chips). Se guardan una por línea; en el listado y en los datos del cliente se leen separadas por coma. |
 | Email | Opcional. Un texto, un único `@` y un dominio con al menos un punto que termina en dos o más letras, sin espacios (por ejemplo `nombre@empresa.com.ar`). |
 | Celular | Opcional. Solo números, espacios y + - ( ), con al menos 6 dígitos; otros caracteres no se escriben. |
 | Dirección | Opcional. |
@@ -55,6 +55,24 @@ crea sin firma y la agregas con otro nombre.
 
 1. En el nivel Clientes, completa el formulario "Nuevo cliente".
 2. Pulsa **Crear cliente**. Se crea también su firma comercial con el mismo nombre.
+
+**Cargar los productores**
+
+1. En **Productores**, escribe un nombre y pulsa **Enter** o una coma: el nombre queda como etiqueta.
+2. Para cargar varios de una vez, pega una lista separada por comas o por líneas.
+3. Para quitar uno, pulsa la × de su etiqueta ("Quitar" y el nombre); con el campo vacío, la tecla Retroceso quita el
+   último. Un nombre repetido (sin distinguir mayúsculas ni espacios) no se agrega dos veces.
+4. Guarda el cliente.
+
+**Responder la pregunta para los ingenieros**
+
+Debajo de Productores hay una nota amarilla, "Pregunta para los ingenieros", con una pregunta abierta (Q25: si los productores son eventuales o conviene darlos de alta con su propio catálogo) y las respuestas ya
+cargadas, cada una con las iniciales y el nombre de quien respondió y la fecha (dd/mm/aaaa).
+
+1. Escribe tu respuesta en **Tu respuesta** (hasta 2000 caracteres).
+2. Pulsa **Responder**. La respuesta queda guardada en la app y se agrega al final de la nota; no se edita ni se borra.
+3. **Ocultar nota** la pliega y **Ver nota (N respuestas)** la vuelve a abrir. Este navegador recuerda tu elección
+   para esa pregunta.
 
 **Buscar y abrir un cliente**
 
@@ -107,6 +125,7 @@ estaba.
 | Próximo Nº menor o igual que la última OT | El próximo número debe ser mayor que N. |
 | Proveedor ya vinculado | Ese proveedor ya está vinculado a este cliente. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
+| Respuesta vacía o de más de 2000 caracteres | El botón **Responder** queda desactivado; si la API la rechaza: "Escribe una respuesta de hasta 2000 caracteres." |
 
 - Nada se borra desde esta pantalla: un cliente, campo o lote con registros asociados no se elimina como efecto
   secundario de otra acción.
@@ -117,6 +136,8 @@ estaba.
 - Q1: dos firmas de la planilla que no coinciden con ningún cliente ([preguntas](../engineer-questions.md)).
 - Q14: stock de productos de cada cliente.
 - Q15: si la tenencia del campo afecta algún documento o informe.
+- Q25: si los productores de un cliente son eventuales o conviene darlos de alta en el sistema con su propio
+  catálogo. Se responde en la nota amarilla del formulario del cliente.
 
 ## Notas técnicas
 

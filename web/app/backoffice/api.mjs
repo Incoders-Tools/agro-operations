@@ -108,6 +108,8 @@ const validations = {
   // round-density S4d: digits, spaces, + - ( ) and at least 6 digits.
   'Invalid phone': phoneMessage,
   'Display name must have at most 200 characters': 'El nombre admite hasta 200 caracteres.',
+  // An engineer note answer (round-density S20): a blank or too long body (the key comes from the app's registry).
+  'Invalid note': 'Escribe una respuesta de hasta 2000 caracteres.',
   'Email and password are required': 'Indica tu email y tu contraseña.',
   'Current password is incorrect': 'La contraseña actual no es correcta.',
   'Password must have at least 12 characters, with upper and lower case letters and a digit':

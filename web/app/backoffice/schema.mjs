@@ -1,5 +1,6 @@
 // Entity definitions shared by the forms and the request payloads. Field keys match the API JSON (camelCase).
 
+import { producersSummary } from './producers.mjs';
 import { displayUnit } from './units.mjs';
 
 export const tenures = [
@@ -56,9 +57,13 @@ export const entities = {
     fields: [
       name, taxId, email, { ...phone, label: 'Celular' },
       { key: 'address', label: 'Dirección', type: 'text', optional: true, width: 'full' },
-      { key: 'producers', label: 'Productores', type: 'textarea', optional: true, hint: 'Una o más personas productoras del cliente.' },
+      // round-density S21: chips stored one per line in the same text; `note` shows the Q25 engineer note under the field.
+      {
+        key: 'producers', label: 'Productores', type: 'chips', optional: true, width: 'full', note: 'client-producers',
+        hint: 'Escribe un nombre y pulsa Enter o coma para agregarlo.',
+      },
     ],
-    detail: row => joined([row.taxId && `CUIT ${row.taxId}`, row.email, row.phone]),
+    detail: row => joined([row.taxId && `CUIT ${row.taxId}`, row.email, row.phone, producersSummary(row.producers)]),
   },
   'commercial-firms': {
     title: 'Firmas comerciales', singular: 'firma comercial', feminine: true, parent: 'clientId',
@@ -117,7 +122,8 @@ export const entities = {
     ],
   },
   contractors: {
-    title: 'Contratistas', singular: 'contratista', search: ['name', 'taxId'],
+    // round-density S20: the form shows the Q23 engineer note at its top.
+    title: 'Contratistas', singular: 'contratista', search: ['name', 'taxId'], note: 'contractor-labors',
     fields: [
       name, taxId, email, phone, website,
       { key: 'ownEquipment', label: 'Equipo propio', type: 'checkbox', hint: 'Maquinaria del propio cliente (PROPIO en la planilla).' },
