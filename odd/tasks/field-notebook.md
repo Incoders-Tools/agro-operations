@@ -23,7 +23,7 @@ Owner round of 2026-12-16. Web only (existing protected API routes).
 
 ## Tasks
 - T1 (S1-S4) worker: notebook section, route, helpers, tests, help. | done
-- T2: browser check (390 px and 1440x900, ingeniero-visible), push, staging check.
+- T2: browser check (390 px and 1440x900, ingeniero-visible), push, staging check. | done
 
 ## Log
 - L1 (owner, 2026-12-16, verbatim): "El buscador de lotes de momento lo podemos dejar, pero me referia a una busqueda de
@@ -35,3 +35,9 @@ Owner round of 2026-12-16. Web only (existing protected API routes).
   el telefono. Es para usuarios logueados. Generlamente la accede un Ingeniero. En este caso Esteban deberia poder"
 - L3 (evidence): the local notebook at `/` (web/app/preview.jsx, web/src/demo.mjs) used only invented data and was
   never connected to the API; staging redirects `/` to the backoffice.
+- L4 (T2 evidence, local browser on real data, nothing saved): /cuaderno lands on Cuaderno de campo after login;
+  "blanco cami" finds the plot; the plot page shows Estado actual (current crop SOJA 26-27 imported and unverified, no
+  completed orders, 1 issued order BLANCO Nº 1511, no soil analysis) and a 6-entry history (1 order with product,
+  dose/ha and total; 5 imported rotations 22-23..26-27); the rotation chip filters; browser back returns to the index;
+  /cuaderno?lote=<id> opens the plot on desktop with the index beside it; no horizontal overflow, no page errors.
+
