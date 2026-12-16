@@ -13,9 +13,10 @@ import {
 const children = { clients: 'fields', fields: 'plots', plots: 'plot-crops' };
 
 // Client -> fields -> plots -> crops per campaign (S4). Children are always created inside the selected parent.
-export default function ClientsSection({ identity, navigate }) {
+// `initial` ({ clientId, fieldId, plotId }) opens a level directly, as the "Ver en Clientes" link of Buscar lote does (S8).
+export default function ClientsSection({ identity, navigate, initial }) {
   const [rows, setRows] = useState({ clients: [], 'commercial-firms': [], fields: [], plots: [], 'plot-crops': [], crops: [], campaigns: [], providers: [] });
-  const [path, setPath] = useState({ clientId: null, fieldId: null, plotId: null });
+  const [path, setPath] = useState(() => ({ clientId: initial?.clientId ?? null, fieldId: initial?.fieldId ?? null, plotId: initial?.plotId ?? null }));
   // editor: { entity, record } for an explicit edit or "new" target; null shows the default "new child" form.
   const [editor, setEditor] = useState(null);
   const [formKey, setFormKey] = useState(0);

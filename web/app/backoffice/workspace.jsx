@@ -16,10 +16,11 @@ import { helpKeyFor, loginHelpKey } from './help.mjs';
 import { HelpButton, HelpPanel, HelpProvider } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
 import {
-  groupOf, groupOpen, landingSection, menuReducer, menuStorageKey, navigationGroupsFor, navigationPinned, railStorageKey, readMenuState, readRailState,
+  groupOf, groupOpen, landingFor, menuReducer, menuStorageKey, navigationGroupsFor, navigationPinned, railStorageKey, readMenuState, readRailState,
   sectionTitle } from './navigation.mjs';
 import WorkOrdersSection from './orders.jsx';
 import { PasswordChangeForm } from './password.jsx';
+import PlotSearchSection from './plot-search.jsx';
 import ProvidersSection from './providers.jsx';
 import QuoteComparisonsSection from './quotes.jsx';
 import SeedAnalysesSection from './seed-analyses.jsx';
@@ -91,7 +92,9 @@ function renderSection(key, identity, params, navigate, preference, reloadSessio
   if (businessDocs[key]) return <BusinessDocSection key={key} identity={identity} docKey={key} />;
   if (key === 'work-orders') return <WorkOrdersSection identity={identity} navigate={navigate} />;
   if (key === 'staff') return <StaffSection identity={identity} />;
-  if (key === 'clients') return <ClientsSection identity={identity} navigate={navigate} />;
+  if (key === 'plot-search') return <PlotSearchSection identity={identity} navigate={navigate} />;
+  // A link from Buscar lote opens Clientes at a plot (S8); the menu opens it at the client list.
+  if (key === 'clients') return <ClientsSection key={JSON.stringify(params)} identity={identity} navigate={navigate} initial={params} />;
   if (key === 'providers') return <ProvidersSection identity={identity} />;
   if (key === 'quote-comparisons') return <QuoteComparisonsSection key={JSON.stringify(params)} identity={identity} initial={params} />;
   if (key === 'seed-analyses') return <SeedAnalysesSection identity={identity} />;
@@ -99,14 +102,16 @@ function renderSection(key, identity, params, navigate, preference, reloadSessio
   return <GenericSection key={key} group={key} identity={identity} />;
 }
 
-export default function Backoffice() {
+// `entry` is the page the backoffice was opened from: 'lotes' (/lotes) or 'backoffice' (/backoffice), see landingFor.
+export default function Backoffice({ entry }) {
+  const landing = landingFor(entry);
   const [identity, setIdentity] = useState(null);
   const [loading, setLoading] = useState(true);
   // railway-staging S2: 'accounts' (email and password) or 'local-admin' (one local password), from session/options.
   const [mode, setMode] = useState('accounts');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [section, setSection] = useState(landingSection);
+  const [section, setSection] = useState(landing);
   const [params, setParams] = useState({});
   const navigate = (key, next = {}) => { setSection(key); setParams(next); setError(''); };
   const [error, setError] = useState('');
@@ -166,21 +171,21 @@ export default function Backoffice() {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(loginPayload(mode, { email, password })),
       }, { login: mode });
       setPassword('');
-      // S4: every session starts on Órdenes de trabajo.
-      setSection(landingSection); setParams({});
+      // S4, S8: every session starts on the entry page's section: Órdenes de trabajo, or Buscar lote from /lotes.
+      setSection(landing); setParams({});
       setIdentity(session);
     } catch (cause) { setPassword(''); setError(cause.message); }
     finally { setBusy(false); }
   }
-  // After a password change: the session again (a new CSRF token, mustChangePassword off). `land` opens Órdenes de
-  // trabajo, as after logging in. If the change ended this session, the login screen says why.
+  // After a password change: the session again (a new CSRF token, mustChangePassword off). `land` opens the entry
+  // section, as after logging in. If the change ended this session, the login screen says why.
   async function reloadSession({ land }) {
     try {
       const session = await api('session');
-      if (land) { setSection(landingSection); setParams({}); }
+      if (land) { setSection(landing); setParams({}); }
       setIdentity(session);
     } catch (cause) {
-      setIdentity(null); setSection(landingSection); setParams({});
+      setIdentity(null); setSection(landing); setParams({});
       setError(cause.status === 401 ? 'Tu contraseña cambió. Ingresa de nuevo con la contraseña nueva.' : cause.message);
     }
   }
@@ -188,7 +193,7 @@ export default function Backoffice() {
     setBusy(true); setError('');
     try { await api('session/logout', { method: 'POST', headers: { 'X-Agro-CSRF': identity.csrfToken } }); }
     catch (cause) { setError(cause.message); }
-    finally { setIdentity(null); setSection(landingSection); setParams({}); setBusy(false); }
+    finally { setIdentity(null); setSection(landing); setParams({}); setBusy(false); }
   }
 
   if (loading) return <main className="bo-login"><p role="status">Comprobando acceso…</p></main>;

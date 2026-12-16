@@ -50,6 +50,7 @@ backoffice navigation map to help keys as follows:
 | UI section or view | Help key |
 | --- | --- |
 | `work-orders` | `ordenes-de-trabajo` |
+| `plot-search` (`/lotes`) | `buscar-lote` |
 | `/backoffice/work-orders/{id}/print` | `impresion-ot` |
 | `clients` (client and field level) | `clientes` |
 | `clients` (plot level) | `lotes` |

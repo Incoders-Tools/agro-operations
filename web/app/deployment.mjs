@@ -15,6 +15,12 @@ export const backofficeEnabled = env => localPreview(env) || env.AGRO_BACKOFFICE
 export const demoEnabled = env => localPreview(env);
 
 /**
+ * Where / sends the visitor (S8): nowhere in the local preview (the demo notebook answers), /backoffice (the login)
+ * wherever the demo is off and the backoffice is on; null otherwise, so / stays not found.
+ */
+export const rootDestination = env => !demoEnabled(env) && backofficeEnabled(env) ? '/backoffice' : null;
+
+/**
  * The API origin /api/v1 is proxied to: AGRO_API_URL when set (only a plain http(s) origin, without credentials, path
  * or query; null otherwise, so a mistyped value never sends requests elsewhere), else the loopback API on
  * AGRO_API_PORT (5081 by default), which the local launcher picks.

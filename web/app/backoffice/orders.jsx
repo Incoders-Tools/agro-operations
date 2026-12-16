@@ -22,8 +22,8 @@ const byId = (rows, id) => rows.find(row => row.id === id);
 const nameOf = (rows, id) => byId(rows, id)?.name;
 const printHref = id => `/backoffice/work-orders/${encodeURIComponent(id)}/print`;
 
-// Opens the print view in a new tab, so the list or detail keeps its state.
-function PrintLink({ id, label }) {
+// Opens the print view in a new tab, so the list or detail keeps its state. Buscar lote uses it too (S8).
+export function PrintLink({ id, label }) {
   return <a className="bo-print-link" href={printHref(id)} target="_blank" rel="noopener" aria-label={label}>Imprimir / PDF</a>;
 }
 

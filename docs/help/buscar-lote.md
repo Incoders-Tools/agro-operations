@@ -1,0 +1,70 @@
+---
+screen: buscar-lote
+title: Buscar lote
+summary: Encuentra cualquier lote por código, nombre, campo o cliente y mira sus cultivos, análisis de suelo y órdenes recientes, también desde el celular.
+video:
+reviewed: 2026-12-16
+related: [lotes, clientes, analisis-de-suelo, ordenes-de-trabajo, impresion-ot]
+---
+
+# Buscar lote
+
+## Para qué sirve
+
+Es la herramienta para el campo: desde el celular encuentras un lote en segundos y ves lo que necesitas saber de él sin
+recorrer Clientes → campo → lote. Abre directamente en la dirección **/lotes** (guárdala en la pantalla de inicio del
+celular) y también desde el menú, debajo de **Órdenes de trabajo**.
+
+Si entras por /lotes, después de ingresar se abre esta pantalla; si entras por /backoffice, se abre Órdenes de trabajo.
+
+## Conceptos
+
+| Dato | Qué muestra |
+| --- | --- |
+| Tarjeta de resultado | Código y nombre del lote, campo · cliente y la superficie en ha. |
+| Datos del lote | Cliente, firma comercial, campo, código y superficie. |
+| Cultivos por campaña | Campaña, cultivo, posición, uso (renta o servicio), variedad y rendimientos cargados, de la campaña más reciente a la más antigua. |
+| Análisis de suelo | Los 5 más recientes: fecha de muestreo, campaña, laboratorio, método y algunos parámetros con su unidad. |
+| Órdenes de trabajo recientes | Las órdenes más recientes que incluyen el lote: número, fecha, labor, ha trabajadas, estado y **Imprimir / PDF**. |
+
+## Cómo se hace
+
+**Buscar un lote**
+
+1. Abre **/lotes** o elige **Buscar lote** en el menú.
+2. Escribe en el buscador parte del código, del nombre del lote, del campo o del cliente. No importan mayúsculas ni
+   acentos, y puedes combinar palabras: "norte 3" encuentra el lote 3 del campo Norte.
+3. Los resultados cambian mientras escribes. Si hay más de 50, la pantalla te pide que refines la búsqueda.
+
+**Ver un lote**
+
+1. Toca la tarjeta del lote.
+2. Revisa sus datos, cultivos, análisis y órdenes. Para imprimir una orden, toca **Imprimir / PDF**.
+3. Para volver a los resultados toca **Resultados** o el botón atrás del celular; la búsqueda se conserva.
+
+**Editar el lote**
+
+1. En la ficha del lote toca **Ver en Clientes**.
+2. Se abre el lote dentro de Clientes, donde editas sus datos, sus cultivos y sus análisis de suelo.
+
+## Reglas y validaciones
+
+- Esta pantalla solo consulta: no crea ni modifica datos.
+- Un código exacto aparece primero; después, los lotes ordenados por cliente, campo y código.
+- Las órdenes recientes son las últimas órdenes del cliente que incluyen el lote (hasta 8 revisadas). Para ver todas,
+  busca el código del lote en **Órdenes de trabajo**.
+- Si un dato no carga, la sección muestra el error y el resto de la ficha sigue disponible.
+
+## Preguntas abiertas
+
+Ninguna por ahora.
+
+## Notas técnicas
+
+- Rutas de la web: `/lotes` (`web/app/lotes/page.jsx`, habilitada donde está el backoffice); `/` redirige a
+  `/backoffice` donde la demostración local está apagada (`deployment.mjs` `rootDestination`).
+- API: `GET /clients`, `GET /fields` y `GET /plots` una vez al abrir; al abrir un lote, `GET /plot-crops?plotId=`,
+  `GET /soil-analyses?plotId=`, `GET /work-orders?q=<código o nombre>` y el detalle `GET /work-orders/{id}` de hasta 8
+  órdenes del cliente en el campo del lote, más los catálogos de firmas, campañas, cultivos, labores y laboratorios.
+- Código: `web/app/backoffice/plot-search.jsx` (pantalla) y `plot-search.mjs` (búsqueda sin acentos ni mayúsculas,
+  límite de 50 resultados).
