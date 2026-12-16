@@ -13,11 +13,17 @@ const entity = key => ({ key, title: entities[key].title });
 /** The section shown right after logging in (and after logging out and in again). */
 export const landingSection = 'work-orders';
 
-/** The page a session starts on per entry route (S8): /lotes opens Buscar lote; /backoffice, Órdenes de trabajo. */
-export const landingFor = entry => entry === 'lotes' ? 'plot-search' : landingSection;
+const entryLandings = { lotes: 'plot-search', cuaderno: 'field-notebook' };
+
+/**
+ * The page a session starts on per entry route (S8, field-notebook S1): /lotes opens Buscar lote; /cuaderno, Cuaderno de
+ * campo; /backoffice, Órdenes de trabajo.
+ */
+export const landingFor = entry => entryLandings[entry] ?? landingSection;
 
 export const navigationPinned = [
-  { key: 'work-orders', title: 'Órdenes de trabajo' }, { key: 'plot-search', title: 'Buscar lote' }, entity('clients'), entity('inputs'), entity('contractors'),
+  { key: 'work-orders', title: 'Órdenes de trabajo' }, { key: 'plot-search', title: 'Buscar lote' },
+  { key: 'field-notebook', title: 'Cuaderno de campo' }, entity('clients'), entity('inputs'), entity('contractors'),
   { key: 'quote-comparisons', title: 'Comparación de presupuestos' },
 ];
 

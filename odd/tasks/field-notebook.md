@@ -22,7 +22,7 @@ Owner round of 2026-12-16. Web only (existing protected API routes).
   index; deep link `/cuaderno?lote=<plotId>` opens a plot directly. "Buscar lote" stays as it is.
 
 ## Tasks
-- T1 (S1-S4) worker: notebook section, route, helpers, tests, help.
+- T1 (S1-S4) worker: notebook section, route, helpers, tests, help. | done
 - T2: browser check (390 px and 1440x900, ingeniero-visible), push, staging check.
 
 ## Log

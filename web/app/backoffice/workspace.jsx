@@ -10,6 +10,7 @@ import { businessDocs } from './business/document.mjs';
 import CatalogSection from './catalogs.jsx';
 import ClientsSection from './clients.jsx';
 import { Field, PasswordField } from './field.jsx';
+import FieldNotebookSection from './field-notebook.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import GenericSection from './generic.jsx';
 import { helpKeyFor, loginHelpKey } from './help.mjs';
@@ -93,6 +94,7 @@ function renderSection(key, identity, params, navigate, preference, reloadSessio
   if (key === 'work-orders') return <WorkOrdersSection identity={identity} navigate={navigate} />;
   if (key === 'staff') return <StaffSection identity={identity} />;
   if (key === 'plot-search') return <PlotSearchSection identity={identity} navigate={navigate} />;
+  if (key === 'field-notebook') return <FieldNotebookSection />;
   // A link from Buscar lote opens Clientes at a plot (S8); the menu opens it at the client list.
   if (key === 'clients') return <ClientsSection key={JSON.stringify(params)} identity={identity} navigate={navigate} initial={params} />;
   if (key === 'providers') return <ProvidersSection identity={identity} />;
@@ -102,7 +104,8 @@ function renderSection(key, identity, params, navigate, preference, reloadSessio
   return <GenericSection key={key} group={key} identity={identity} />;
 }
 
-// `entry` is the page the backoffice was opened from: 'lotes' (/lotes) or 'backoffice' (/backoffice), see landingFor.
+// `entry` is the page the backoffice was opened from: 'lotes' (/lotes), 'cuaderno' (/cuaderno) or 'backoffice'
+// (/backoffice), see landingFor.
 export default function Backoffice({ entry }) {
   const landing = landingFor(entry);
   const [identity, setIdentity] = useState(null);

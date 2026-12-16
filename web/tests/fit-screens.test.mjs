@@ -37,8 +37,9 @@ function placeholders() {
   return found;
 }
 
-// The full-width search field of Buscar lote (S8) names its four keys; at 18 px it shows whole on a 390 px phone.
-const wide = new Set(['plot-search.jsx: Código, lote, campo o cliente']);
+// The full-width search fields of Buscar lote (S8) and Cuaderno de campo (field-notebook S4) name their four keys; at
+// 18 px they show whole on a 390 px phone.
+const wide = new Set(['plot-search.jsx: Código, lote, campo o cliente', 'field-notebook.jsx: Código, lote, campo o cliente']);
 
 test('S2 every placeholder is short enough to show whole in its control (25 characters at most)', () => {
   const list = placeholders();

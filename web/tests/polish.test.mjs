@@ -81,12 +81,14 @@ test('the stored menu state round-trips, keeps "all closed" and ignores invalid 
 });
 
 test('the menu pins the primary sections and groups the rest, with every section still reachable', () => {
-  assert.deepEqual(navigationPinned.map(item => item.key), ['work-orders', 'plot-search', 'clients', 'inputs', 'contractors', 'quote-comparisons']);
+  assert.deepEqual(navigationPinned.map(item => item.key),
+    ['work-orders', 'plot-search', 'field-notebook', 'clients', 'inputs', 'contractors', 'quote-comparisons']);
   assert.deepEqual(navigationGroups.map(group => group.key), ['catalogs', 'planning', 'audit', 'administration', 'documentation']);
   assert.deepEqual(navigationGroups[0].items.map(item => item.key), ['providers', 'labor-types', 'stages', 'crops', 'campaigns', 'seed-analyses']);
   const reachable = [...navigationPinned, ...navigationGroups.flatMap(group => group.items)].map(item => item.key);
-  // Buscar lote (odd/tasks/fit-screens-lot-search.md, S8) is the one section added since.
-  const before = ['work-orders', 'plot-search', 'clients', 'quote-comparisons', 'contractors', 'providers', 'inputs', 'labor-types', 'stages', 'crops',
+  // Buscar lote (odd/tasks/fit-screens-lot-search.md, S8) and Cuaderno de campo (odd/tasks/field-notebook.md, S1) are
+  // the sections added since.
+  const before = ['work-orders', 'plot-search', 'field-notebook', 'clients', 'quote-comparisons', 'contractors', 'providers', 'inputs', 'labor-types', 'stages', 'crops',
     'campaigns', 'seed-analyses', 'plot-campaign-areas', 'recipes', 'recipe-lines', 'import-records', 'staff', 'operacion-del-negocio'];
   assert.deepEqual([...reachable].sort(), [...before].sort());
   assert.equal(new Set(reachable).size, reachable.length);

@@ -7,6 +7,7 @@ Una ayuda por pantalla del backoffice. Formato, carga en la interfaz y regla de 
 | [ordenes-de-trabajo](ordenes-de-trabajo.md) | Órdenes de trabajo | Alta, búsqueda, edición, cierre e impresión de las órdenes de trabajo (OT), numeradas por firma comercial. |
 | [impresion-ot](impresion-ot.md) | Impresión de la OT | Hoja imprimible de una orden de trabajo para guardarla como PDF y enviarla al contratista. |
 | [buscar-lote](buscar-lote.md) | Buscar lote | Encuentra cualquier lote por código, nombre, campo o cliente y mira sus cultivos, análisis de suelo y órdenes recientes, también desde el celular. |
+| [cuaderno-de-campo](cuaderno-de-campo.md) | Cuaderno de campo | El estado actual y el historial de cada lote (órdenes, cultivos, análisis de suelo y rotaciones importadas), pensado para consultarlo desde el celular en el campo. |
 | [clientes](clientes.md) | Clientes | Clientes con sus firmas comerciales, campos y proveedores; punto de entrada a los lotes de cada campo. |
 | [lotes](lotes.md) | Lotes | Lotes de cada campo con su código y superficie, su historial de cultivos y rendimientos por campaña. |
 | [analisis-de-suelo](analisis-de-suelo.md) | Análisis de suelo | Análisis de suelo de un lote por campaña, con sus resultados y el historial de cada parámetro. |

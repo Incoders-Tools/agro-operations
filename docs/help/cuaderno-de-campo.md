@@ -1,0 +1,89 @@
+---
+screen: cuaderno-de-campo
+title: Cuaderno de campo
+summary: El estado actual y el historial de cada lote (órdenes, cultivos, análisis de suelo y rotaciones importadas), pensado para consultarlo desde el celular en el campo.
+video:
+reviewed: 2026-12-16
+related: [buscar-lote, lotes, ordenes-de-trabajo, impresion-ot, analisis-de-suelo, procedencia]
+---
+
+# Cuaderno de campo
+
+## Para qué sirve
+
+Es la ficha de cada lote para decidir en el campo: qué cultivo tiene, qué se hizo, qué está pendiente y qué dijo el
+último análisis de suelo, en una sola pantalla. La puede abrir cualquier usuario que haya ingresado. Solo consulta: no
+crea ni modifica datos.
+
+Abre directamente en la dirección **/cuaderno** (guárdala en la pantalla de inicio del celular) y también desde el menú,
+debajo de **Buscar lote**. Si entras por /cuaderno, después de ingresar se abre esta pantalla.
+
+Cada lote tiene su propio enlace, **/cuaderno?lote=** seguido del identificador del lote. Copia la dirección del
+navegador con el lote abierto para compartirlo: quien lo abre ve ese lote, también después de ingresar.
+
+## Conceptos
+
+| Parte | Qué muestra |
+| --- | --- |
+| Índice de lotes | Buscador y lista de lotes: código, nombre del lote, campo · cliente y superficie. |
+| Ficha del lote | Código y nombre, campo, cliente, firma comercial y superficie. |
+| Estado actual | Cultivo actual, última orden realizada, órdenes emitidas pendientes y último análisis de suelo. |
+| Historial | Todo lo que pasó en el lote en una sola lista, de lo más reciente a lo más antiguo. |
+
+Tipos de entrada del **Historial**:
+
+| Entrada | Qué significa |
+| --- | --- |
+| Orden de trabajo | Una orden que incluye el lote: fecha, número, labor, etapa, contratista, estado, ha trabajadas en este lote y los productos con su dosis por ha y su total en el lote (y en la orden, si tiene varios lotes). Incluye **Imprimir / PDF**. |
+| Cultivo | Un cultivo cargado para el lote en una campaña: posición, uso (renta o servicio), variedad y rendimientos. Se ubica al final de su campaña. |
+| Análisis de suelo | Un análisis del lote: fecha de muestreo, laboratorio, campaña, método y sus resultados. |
+| Rotación importada | El texto de la columna de campaña de la planilla importada (por ejemplo "TRIGO/SOJA" en "CAMPAÑA 22-23"). Lleva la marca **Importado, sin verificar**: nadie lo revisó todavía. |
+
+## Cómo se hace
+
+**Buscar un lote desde el celular**
+
+1. Abre **/cuaderno** o elige **Cuaderno de campo** en el menú.
+2. Escribe en el buscador parte del código, del nombre del lote, del campo o del cliente. No importan mayúsculas ni
+   acentos, y puedes combinar palabras.
+3. Toca el lote. La ficha reemplaza al índice.
+4. Para volver al índice toca **Índice de lotes** o el botón atrás del celular; la búsqueda se conserva.
+
+En una pantalla ancha (computadora o TV) el índice queda a la izquierda y la ficha a la derecha: toca otro lote para
+cambiar de ficha.
+
+**Revisar el historial**
+
+1. En la ficha, baja hasta **Historial**.
+2. Para ver un solo tipo de entrada toca un filtro: **Órdenes**, **Cultivos**, **Análisis** o **Rotaciones
+   importadas**. **Todo** vuelve a mostrar la lista completa.
+3. Si aparece **Ver más**, toca el botón para revisar las siguientes órdenes del lote.
+4. Para imprimir una orden toca **Imprimir / PDF**; se abre en otra pestaña.
+
+## Reglas y validaciones
+
+- **Cultivo actual** es el de la campaña más reciente cargada para el lote. Si la planilla importada trae una campaña
+  más nueva que la última cargada, muestra ese texto con la marca **Importado, sin verificar**.
+- Las órdenes se buscan por el código del lote (o su nombre si no tiene código) entre las firmas del cliente y el campo
+  del lote, y se revisan de a 20; solo se muestran las que incluyen el lote. **Estado actual** usa las órdenes ya
+  revisadas: si quedan órdenes por revisar, la pantalla lo dice y **Ver más** revisa las siguientes.
+- Las rotaciones importadas se ordenan por los años de su campaña ("22-23" es 2022/23). Si el dato está mal, corrígelo
+  cargando el cultivo del lote en **Clientes**; la rotación importada queda como registro de la planilla.
+- Si una parte no carga, la pantalla muestra el error de esa parte y el resto de la ficha sigue disponible.
+
+## Preguntas abiertas
+
+Ninguna por ahora.
+
+## Notas técnicas
+
+- Ruta de la web: `/cuaderno` (`web/app/cuaderno/page.jsx`, habilitada donde está el backoffice); el lote abierto va en
+  el parámetro `lote` de la dirección y en el historial del navegador, sin recargar la página.
+- API: `GET /clients`, `GET /fields` y `GET /plots` una vez al abrir; al abrir el primer lote, los catálogos (firmas,
+  campañas, cultivos, labores, etapas, contratistas, insumos y laboratorios) y `GET /import-records`; por lote,
+  `GET /plot-crops?plotId=`, `GET /soil-analyses?plotId=`, `GET /work-orders?q=<código o nombre>` y el detalle
+  `GET /work-orders/{id}` de a 20 órdenes.
+- Las rotaciones salen del registro de procedencia del lote (`entityType` `plot`): las celdas de la fila de BASEDATOS
+  cuyo encabezado empieza con "CAMPA".
+- Código: `web/app/backoffice/field-notebook.jsx` (pantalla), `field-notebook.mjs` (historial, estado actual y parámetro
+  `lote`) y `field-notebook.css`; el buscador es el de Buscar lote (`plot-search.mjs`).

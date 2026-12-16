@@ -1,5 +1,5 @@
-/* Brand tokens (S6): the only place that names colours and fonts. style.css, help.css, business.css and print.css use
-   these variables only. A future brand manual (Q16) replaces these values; the current ones are the site palette.
+/* Brand tokens (S6): the only place that names colours and fonts. style.css, help.css, business.css, field-notebook.css and
+   print.css use these variables only. A future brand manual (Q16) replaces these values; the current ones are the site palette.
    S2: the light set is the default; data-theme="dark" on the backoffice root #bo-root (theme.mjs) switches to the dark set
    on screen. The print
    views (.ot-page) and printing always use the light set. */

@@ -20,8 +20,8 @@ const soilShown = 5;
 const nameOf = (rows, id) => rows.find(row => row.id === id)?.name;
 const muted = text => <span className="bo-muted">{text}</span>;
 
-/** { data, error } of one read, started again when `key` changes; data is undefined while it loads. */
-function useRead(key, read) {
+/** { data, error } of one read, started again when `key` changes; data is undefined while it loads. Cuaderno de campo uses it too. */
+export function useRead(key, read) {
   const [state, setState] = useState({ key: null, data: undefined, error: '' });
   const reader = useRef(read);
   reader.current = read;
