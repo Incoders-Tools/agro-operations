@@ -20,7 +20,7 @@ Owner round of 2026-12-16 after using staging from a phone. Web only.
 
 ## Tasks
 - T1 (S1-S3) worker. | done
-- T2: browser check (1440 and 390), push, manual Railway deploy and commit check.
+- T2: browser check (1440 and 390), push, manual Railway deploy and commit check. | done
 
 ## Log
 - L1 (owner, 2026-12-16, verbatim): "[captura] el sistema queda indefinidamente cargando ordenes de trabajo que no
@@ -34,3 +34,8 @@ Owner round of 2026-12-16 after using staging from a phone. Web only.
   notebook's order loader has no end state when its batch fails. Railway shows "Could not load branches" for both
   services: the Railway GitHub app cannot read the repository (owner-side GitHub setting). Item 1's request for
   simulated data is a separate decision for the owner.
+- L3 (T2 evidence): worker browser runs with mocked API (expired session returns to login once and reopens
+  /cuaderno?lote=; order loader settles on 500; 46 form checks without clipping or scroll; 390 px without overflow).
+  Local real data: editing "GABARRELLA Y ASOCIADOS" shows the full name, a long email and a website fit, no page
+  scroll; one theme toggle paints in 48 ms including two frames, 2 toggles = 2 PUT requests, no page errors.
+
