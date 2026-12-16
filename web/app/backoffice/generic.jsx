@@ -7,7 +7,7 @@ import { EngineerNote } from './engineer-note.jsx';
 import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
-import { PanelShowButton, PanelToggle, usePanelLayout } from './layout.jsx';
+import { PanelShowButton, PanelToggle, usePanelLayout } from './layout-controls.jsx';
 import { Busy, RecordList, SectionHeader, usePending } from './records.jsx';
 import { entityPickerWidth, optionLabel, recipeStages, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';

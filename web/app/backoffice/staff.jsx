@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.mjs';
 import { Select } from './providers.jsx';
-import { PanelShowButton, usePanelLayout } from './layout.jsx';
+import { PanelShowButton, usePanelLayout } from './layout-controls.jsx';
 import { Busy, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import { staffDetail, staffQuery, staffRoles } from './staff.mjs';
 

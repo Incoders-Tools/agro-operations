@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { identityName, identityRole, initialsOf, isPersonalAccount } from './accounts.mjs';
 import { api, send } from './api.mjs';
 import { Field } from './field.jsx';
-import { layoutPreference } from './layout.jsx';
+import { layoutPreference } from './layout-controls.jsx';
 import { layoutStorageKey } from './layout-preference.mjs';
 import { usePageHelp } from './help-panel.jsx';
 import { PasswordChangeForm } from './password.jsx';
@@ -38,7 +38,7 @@ export function useThemePreference() {
 }
 
 /**
- * Connects the theme store and the layout store (layout.jsx, round-density S14 and S16) to the logged-in identity: the
+ * Connects the theme store and the layout store (layout-controls.jsx, round-density S14 and S16) to the logged-in identity: the
  * cached theme and layout apply at once, then the values stored in the API win (theme.mjs resolveTheme; the layout
  * merges per section). Both read the same first GET of /me/preferences. It runs before the first paint, so a section
  * never shows its default layout first. A layout save may create the preferences row, so its answer's revision goes to

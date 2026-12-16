@@ -26,7 +26,7 @@ const consumed = event => event.defaultPrevented || Boolean(event.target?.closes
  * it; it is called at once when the form is clean and after "¿Descartar los cambios?" when `dirty`. Without
  * `canDiscard` (a clean form with nowhere to go back to) the button is disabled. `submitLabel` names the primary
  * action, a submit button of the form; `extra` adds actions between both. `panelToggle` is the hide or pin control of a
- * side panel (layout.jsx PanelToggle, round-density S14), at the start of the bar.
+ * side panel (layout-controls.jsx PanelToggle, round-density S14), at the start of the bar.
  */
 export function FormTopBar({ title, dirty, onDiscard, canDiscard = true, submitLabel, busy, disabled, extra, id, panelToggle }) {
   const generated = useId();

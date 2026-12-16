@@ -621,7 +621,7 @@
 /* S12: a quote line's input picker takes two cells, so the chosen input reads whole. */
 @media(min-width:561px){.bo-quote-line>.bo-field:has(.bo-combobox){grid-column:span 2}}
 /* round-density T3 (odd/tasks/round-density-notes-dashboard.md): the per-user create panel (S14), the List/Cards switch
-   (S16) and the sortable OT headers (S17). layout.jsx renders the controls; the user's choices live in its store. */
+   (S16) and the sortable OT headers (S17). layout-controls.jsx renders the controls; the user's choices live in its store. */
 .bo-section-head>div{align-items:center;gap:4px 8px}
 /* S16: a segmented control of two pressed-state buttons. */
 .bo-view-toggle{display:inline-flex;flex:none;border:1px solid var(--brand-line);border-radius:6px;overflow:hidden;background:var(--brand-paper)}

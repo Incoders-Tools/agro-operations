@@ -6,7 +6,7 @@ import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx
 import { focusNextEmpty, submitButton } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
-import { tableViewClass, useSectionLayout, ViewToggle } from './layout.jsx';
+import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { Busy, Loading, SectionHeader, usePending } from './records.jsx';
 import { fieldPlotCount, optionLabel, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';

@@ -7,7 +7,7 @@ import { Field, SchemaControl } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { usePageHelp } from './help-panel.jsx';
-import { listViewClass, PanelToggle, useSectionLayout, ViewToggle } from './layout.jsx';
+import { listViewClass, PanelToggle, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { entities, fieldApplies, formFor, payloadFor, rowLabel, searchRecords } from './schema.mjs';
 
 // `description` is one line on what the section holds; without it the header shows none (round-density S13). `helpKey`
@@ -57,7 +57,7 @@ const fieldConflicts = { 'Provider tax id already exists': 'taxId' };
 // Create or edit one record of a schema entity. The parent re-mounts it (key) when the target record changes. The top
 // bar (S3) discards back to the parent (`onCancel`) or, for the default "new" form, clears what was typed. `checks(form)`
 // returns live messages by field key, such as a provider CUIT already in use (S4c); each blocks the save while it lasts.
-// `panel` (layout.jsx usePanelLayout) adds the hide or pin control of the side panel to the top bar (S14). An entity's
+// `panel` (layout-controls.jsx usePanelLayout) adds the hide or pin control of the side panel to the top bar (S14). An entity's
 // `note` shows its engineer note under the top bar and a field's `note` under that field (S20, S21).
 export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSaved, onCancel, missing, context, checks, panel }) {
   const meta = entities[entity];

@@ -6,7 +6,7 @@ import { api, send } from './api.mjs';
 import { ComboField, Field } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
-import { listViewClass, PanelShowButton, PanelToggle, usePanelLayout, useSectionLayout, ViewToggle } from './layout.jsx';
+import { listViewClass, PanelShowButton, PanelToggle, usePanelLayout, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { Select } from './providers.jsx';
 import { Busy, SectionHeader, usePending } from './records.jsx';
 import { staffRoles } from './staff.mjs';

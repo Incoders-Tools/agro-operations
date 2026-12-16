@@ -338,7 +338,7 @@ test('S14 every CRUD section with a side form has the hide control and the "Nuev
     assert.match(source, /PanelShowButton/, file);
     assert.match(source, /panelToggle=|panel=\{panel\}/, file);
   }
-  const layout = read('app/backoffice/layout.jsx');
+  const layout = read('app/backoffice/layout-controls.jsx');
   assert.match(layout, /aria-label="Ocultar formulario"/);
   assert.match(layout, /aria-label="Fijar formulario"/);
   assert.match(layout, /aria-pressed/);
@@ -350,7 +350,7 @@ test('S16 every list has the List/Cards switch', () => {
   for (const file of ['users.jsx', 'soil-analyses.jsx', 'seed-analyses.jsx', 'quotes.jsx', 'orders.jsx', 'plot-search.jsx']) {
     assert.match(read(`app/backoffice/${file}`), /<ViewToggle/, file);
   }
-  const layout = read('app/backoffice/layout.jsx');
+  const layout = read('app/backoffice/layout-controls.jsx');
   assert.match(layout, /role="group" aria-label=\{label\}/);
   assert.match(layout, /label = 'Vista'/);
 });

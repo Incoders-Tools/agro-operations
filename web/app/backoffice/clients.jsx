@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.mjs';
-import { PanelShowButton, usePanelLayout } from './layout.jsx';
+import { PanelShowButton, usePanelLayout } from './layout-controls.jsx';
 import { producersSummary } from './producers.mjs';
 import { Busy, RecordDetail, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import SoilAnalysesPanel from './soil-analyses.jsx';

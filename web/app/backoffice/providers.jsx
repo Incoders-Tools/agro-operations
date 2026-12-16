@@ -5,7 +5,7 @@ import { api, send } from './api.mjs';
 import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
-import { PanelShowButton, usePanelLayout } from './layout.jsx';
+import { PanelShowButton, usePanelLayout } from './layout-controls.jsx';
 import { Busy, RecordDetail, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import {
   currencies, emptyPrice, filterProviders, formatMoney, latestPricesByProvider, priceFromRecord, pricePayload, providerChecks, providerKinds,

@@ -9,7 +9,7 @@ import {
 } from './field-notebook.mjs';
 import { HelpButton, HelpPanel } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
-import { useSectionLayout, ViewToggle } from './layout.jsx';
+import { useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { PrintLink } from './orders.jsx';
 import { plotAreaLabel, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
 import { usePlotOrders, useRead } from './plot-search.jsx';

@@ -6,7 +6,7 @@ import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { HelpButton } from './help-panel.jsx';
-import { listViewClass, PanelShowButton, PanelToggle, usePanelLayout, useSectionLayout, ViewToggle } from './layout.jsx';
+import { listViewClass, PanelShowButton, PanelToggle, usePanelLayout, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { Busy, SectionHeader, usePending } from './records.jsx';
 import {
   emptySoilAnalysis, filterSoilRows, formatNumber, newResult, parameterHistory, samplingMethods, soilFilterOptions, soilFiltersAfter, soilFromRecord,

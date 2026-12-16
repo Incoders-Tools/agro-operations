@@ -6,7 +6,7 @@ import { ComboField, Field, useFocusAfterRender } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { InputPicker, Select } from './providers.jsx';
-import { tableViewClass, useSectionLayout, ViewToggle } from './layout.jsx';
+import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { Busy, RecordDetail, SectionHeader, usePending } from './records.jsx';
 import {
   comparisonPayload, comparisonQuery, comparisonStatuses, comparisonTable, currencies, decidePayload, emptyQuote, formatMoney, newQuoteLine,

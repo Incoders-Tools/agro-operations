@@ -5,7 +5,7 @@ import { api, send } from './api.mjs';
 import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
-import { tableViewClass, useSectionLayout, ViewToggle } from './layout.jsx';
+import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { Busy, RecordDetail, SectionHeader, usePending } from './records.jsx';
 import {
   emptySeedAnalysis, formatNumber, fractions, searchSeeds, seedFromRecord, seedPayload, seedProblem, seedQuery, seedingRate, treatments,

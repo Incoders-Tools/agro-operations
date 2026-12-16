@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { api, apiPage } from './api.mjs';
 import { samplingMethods, sortSoilAnalyses } from './analyses.mjs';
 import { nextOrderBatch, pinnedOrders, plotOrderRows, plotOrdersIdle, plotOrdersReducer, plotOrdersStatus } from './field-notebook.mjs';
-import { tableViewClass, useSectionLayout, ViewToggle } from './layout.jsx';
+import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { OrderStatus, PrintLink } from './orders.jsx';
 import { plotAreaLabel, plotCropLines, plotOrdersSection, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
 import { Loading } from './records.jsx';

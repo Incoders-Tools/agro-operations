@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.mjs';
 import { sectionDescriptions } from './descriptions.mjs';
 import { InputPrices } from './providers.jsx';
-import { PanelShowButton, usePanelLayout } from './layout.jsx';
+import { PanelShowButton, usePanelLayout } from './layout-controls.jsx';
 import { Busy, editorTitle, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import { entities, websiteHref } from './schema.mjs';
 
