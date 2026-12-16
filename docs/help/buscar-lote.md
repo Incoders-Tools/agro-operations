@@ -23,10 +23,10 @@ Si entras por /lotes, después de ingresar se abre esta pantalla; si entras por 
 | --- | --- |
 | Tarjeta de resultado | Código y nombre del lote, campo · cliente y la superficie en ha. Todas las tarjetas tienen el mismo tamaño: un texto largo termina en "…" y se lee entero al dejar el puntero encima. |
 | Ficha del lote | Arriba, en una fila, **Datos del lote**, **Cultivos por campaña** y **Análisis de suelo**; debajo, las **Órdenes de trabajo** a todo el ancho de la pantalla. |
-| Datos del lote | Cliente, firma comercial, campo, código y superficie. |
+| Datos del lote | Cliente, firma comercial, campo, código y superficie, cada dato en una línea. |
 | Cultivos por campaña | Campaña, cultivo, posición, uso (renta o servicio), variedad y rendimientos cargados, de la campaña más reciente a la más antigua. |
 | Análisis de suelo | Los 5 más recientes: fecha de muestreo, campaña, laboratorio, método y algunos parámetros con su unidad. |
-| Órdenes de trabajo | Las órdenes que incluyen el lote, de la más nueva a la más antigua, una fila por orden: **Nº** (firma · número), **Fecha**, **Labor**, **Etapa**, **Contratista**, **Superficie** (ha trabajadas en este lote), **Insumos**, **Estado** e **Imprimir / PDF**. Una orden copiada de la planilla de registros dice **Importada** y lleva la marca **Importada, sin verificar**. |
+| Órdenes de trabajo | Las órdenes que incluyen el lote, de la más nueva a la más antigua, una fila por orden: **Nº** (el número en negrita y, a continuación, la firma), **Fecha**, **Labor**, **Etapa**, **Contratista**, **Superficie** (ha trabajadas en este lote), **Insumos**, **Estado** e **Imprimir / PDF**. Cada orden muestra un solo estado; una orden copiada de la planilla de registros dice **Importada, sin verificar**. |
 | Insumos | Los dos primeros productos de la orden con su dosis por ha y, si tiene más, cuántos faltan: "Glifosato 2 L/ha · Atrazina 1,5 kg/ha +2". Al dejar el puntero encima se leen todos. |
 
 ## Cómo se hace

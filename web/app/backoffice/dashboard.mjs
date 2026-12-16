@@ -302,6 +302,15 @@ export function yieldRows({ plotId, plotCrops = [], campaigns = [], crops = [], 
   });
 }
 
+/**
+ * One yield value of a chart: { value, example }, where `example` holds only when an example value is shown (an empty
+ * value of an example row is just "—", not "dato de ejemplo").
+ */
+export const yieldValue = (value, example) => {
+  const shown = value === null || value === undefined ? null : value;
+  return { value: shown, example: Boolean(example) && shown !== null };
+};
+
 /** The average of `key` ('grain' or 'forage') over the rows that have it, and whether an example value is part of it. */
 export function averageYield(rows, key) {
   const valued = rows.filter(row => row[key] !== null && row[key] !== undefined);

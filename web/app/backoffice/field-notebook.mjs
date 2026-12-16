@@ -114,8 +114,15 @@ export function orderEntry(order, plotId, refs) {
   };
 }
 
-/** round-density S2: the Nº of an order listing, "FIRM · Nº 12" ("Nº 12" without a firm). */
-export const orderNumberLabel = (firm, number) => firm?.name ? `${firm.name} · Nº ${number}` : `Nº ${number}`;
+/** round-density S2: the Nº of an order listing, the number first: "Nº 12 · FIRM" ("Nº 12" without a firm). */
+export const orderNumberLabel = (firm, number) => firm?.name ? `Nº ${number} · ${firm.name}` : `Nº ${number}`;
+
+/**
+ * round-density S2: the one status pill of an order listing: an imported order shows only "Importada, sin verificar"
+ * (its status says the same), any other status its own label.
+ */
+export const orderStatusPill = status => isImported(status) ? { label: importedBadge, className: 'bo-imported-badge' }
+  : { label: optionLabel(statuses, status), className: `bo-status bo-status-${status}` };
 
 /**
  * round-density S2: an order's products (orderEntry) in one short line, the first `max` with their dose and "+N" for the
@@ -139,10 +146,12 @@ export function plotOrderRows(details, plotId, refs) {
   return details.filter(Boolean).sort(newestFirst).map(order => {
     const entry = orderEntry(order, plotId, refs);
     const inputs = orderInputsSummary(entry.products);
+    const firm = byId(refs.firms, order.firmId);
     return {
-      id: entry.id, number: orderNumberLabel(byId(refs.firms, order.firmId), order.number), title: entry.title, date: entry.date,
+      id: entry.id, number: `Nº ${order.number}`, firm: firm?.name || null, numberTitle: orderNumberLabel(firm, order.number), title: entry.title, date: entry.date,
       labor: entry.labor, stage: entry.stage ?? '—', contractor: entry.contractor, worked: entry.worked ?? '—',
       inputs: inputs.text, inputsTitle: inputs.title, status: entry.status, statusLabel: entry.statusLabel, badge: entry.badge,
+      pill: orderStatusPill(entry.status),
     };
   });
 }

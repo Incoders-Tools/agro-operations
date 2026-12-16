@@ -27,7 +27,7 @@ con valores de ejemplo donde todavía no hay registros, para mostrar qué análi
 | Insumos utilizados | Un par de tortas (A y B) por unidad: una en L y otra en kg cuando hay de los dos. |
 | Labores por tipo | Barras de A y B por labor, la más frecuente primero. |
 | Rendimiento por campaña y cultivo | Barras de grano y de biomasa de forraje de cada campaña del lote; las campañas de A y B están resaltadas con su letra. |
-| dato de ejemplo | Valor ilustrativo, no registrado. En las barras se dibuja rayado y en las tablas dice "dato de ejemplo". |
+| dato de ejemplo | Valor ilustrativo, no registrado. En las barras se dibuja rayado y en las tablas dice "dato de ejemplo". Un valor vacío se muestra solo como "—", sin esa marca. |
 
 **A qué período pertenece una orden.** Las órdenes canceladas no se cuentan.
 

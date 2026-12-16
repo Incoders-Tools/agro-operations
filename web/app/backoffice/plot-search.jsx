@@ -5,7 +5,7 @@ import { api, apiPage } from './api.mjs';
 import { samplingMethods, sortSoilAnalyses } from './analyses.mjs';
 import { nextOrderBatch, pinnedOrders, plotOrderRows, plotOrdersIdle, plotOrdersReducer, plotOrdersStatus } from './field-notebook.mjs';
 import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
-import { OrderStatus, PrintLink } from './orders.jsx';
+import { PrintLink } from './orders.jsx';
 import { plotAreaLabel, plotCropLines, plotOrdersSection, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
 import { Loading } from './records.jsx';
 import { optionLabel } from './schema.mjs';
@@ -19,6 +19,8 @@ const historyKey = 'plotSearch';
 const soilShown = 5;
 const nameOf = (rows, id) => rows.find(row => row.id === id)?.name;
 const muted = text => <span className="bo-muted">{text}</span>;
+// A detail line of a top card, cut with an ellipsis; the whole text is its tooltip.
+const Small = ({ text }) => <small title={text}>{text}</small>;
 
 /** { data, error } of one read, started again when `key` changes; data is undefined while it loads. Cuaderno de campo uses it too. */
 export function useRead(key, read) {
@@ -109,14 +111,16 @@ function PlotOrders({ plotId, orders, refs, read }) {
           <thead><tr><th scope="col">Nº</th><th scope="col">Fecha</th><th scope="col">Labor</th><th scope="col">Etapa</th><th scope="col">Contratista</th>
             <th scope="col">Superficie</th><th scope="col">Insumos</th><th scope="col">Estado</th><th scope="col"><span className="bo-sr">Imprimir</span></th></tr></thead>
           <tbody>{rows.map(row => <tr key={row.id}>
-            <td data-label="Nº"><Clip title={row.number}><strong>{row.number}</strong></Clip></td>
+            {/* The number first and bold; the firm after it, muted, the only part cut with an ellipsis. */}
+            <td data-label="Nº"><span className="bo-lot-number" title={row.numberTitle}><strong>{row.number}</strong>
+              {row.firm && <span className="bo-lot-firm"> · {row.firm}</span>}</span></td>
             <td data-label="Fecha"><Clip>{row.date}</Clip></td>
             <td data-label="Labor"><Clip title={row.labor}>{row.labor}</Clip></td>
             <td data-label="Etapa"><Clip title={row.stage}>{row.stage}</Clip></td>
             <td data-label="Contratista"><Clip title={row.contractor}>{row.contractor}</Clip></td>
             <td data-label="Superficie"><Clip>{row.worked}</Clip></td>
             <td data-label="Insumos"><Clip title={row.inputsTitle}>{row.inputs}</Clip></td>
-            <td data-label="Estado"><span className="bo-lot-pills"><OrderStatus status={row.status} /></span></td>
+            <td data-label="Estado"><span className="bo-lot-pills"><span className={row.pill.className}>{row.pill.label}</span></span></td>
             <td data-label="" className="bo-lot-print"><PrintLink id={row.id} label={`Imprimir o guardar en PDF la orden ${row.title}`} /></td>
           </tr>)}</tbody>
         </table>
@@ -141,6 +145,12 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
   const ref = refs.data ?? { 'commercial-firms': [], campaigns: [], crops: [], 'labor-types': [], labs: [], stages: [], contractors: [], inputs: [] };
   const firms = ref['commercial-firms'].filter(firm => firm.clientId === client?.id).map(firm => firm.name);
   const title = plot.code ? `${plot.code} · ${plot.name}` : plot.name;
+  // Each value is one line cut with an ellipsis, never broken inside a word; its tooltip is the whole text.
+  const clientName = client?.name ?? 'Sin referencia';
+  const firmsText = refs.data === undefined ? 'Cargando…' : firms.length ? firms.join(', ') : 'Sin firma';
+  const fieldName = field?.name ?? 'Sin referencia';
+  const codeText = plot.code || 'Sin código';
+  const areaText = plotAreaLabel(plot.areaHectares);
   // Ready once the references arrived, so the names never show as "Sin referencia" first.
   const withRefs = read => refs.error ? { data: null, error: refs.error } : refs.data === undefined ? { data: undefined, error: '' } : read;
 
@@ -155,20 +165,20 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
     <div className="bo-lot-sections bo-lot-top">
       <section className="bo-lot-panel bo-lot-facts" aria-labelledby="bo-lot-facts-title"><h2 id="bo-lot-facts-title">Datos del lote</h2>
         <dl>
-          <div><dt>Cliente</dt><dd>{client?.name ?? muted('Sin referencia')}</dd></div>
-          <div><dt>Firma</dt><dd>{refs.data === undefined ? muted('Cargando…') : firms.length ? firms.join(', ') : muted('Sin firma')}</dd></div>
-          <div><dt>Campo</dt><dd>{field?.name ?? muted('Sin referencia')}</dd></div>
-          <div><dt>Código</dt><dd>{plot.code || muted('Sin código')}</dd></div>
-          <div><dt>Superficie</dt><dd>{plotAreaLabel(plot.areaHectares)}</dd></div>
+          <div><dt>Cliente</dt><dd title={clientName}>{client?.name ?? muted(clientName)}</dd></div>
+          <div><dt>Firma</dt><dd title={firmsText}>{firms.length && refs.data !== undefined ? firmsText : muted(firmsText)}</dd></div>
+          <div><dt>Campo</dt><dd title={fieldName}>{field?.name ?? muted(fieldName)}</dd></div>
+          <div><dt>Código</dt><dd title={codeText}>{plot.code || muted(codeText)}</dd></div>
+          <div><dt>Superficie</dt><dd title={areaText}>{areaText}</dd></div>
         </dl></section>
 
       <Panel id="bo-lot-crops-title" title="Cultivos por campaña" read={withRefs(crops)} label="Cargando cultivos…">{rows => {
         const lines = plotCropLines(rows, ref.campaigns, ref.crops);
         return !lines.length ? <p className="bo-empty">Este lote aún no tiene cultivos cargados.</p> :
           <ul className="bo-lot-rows" id="bo-lot-crops">{lines.map(line => <li key={line.id}>
-            <strong>{line.campaign} · {line.crop}</strong>
-            <small>{[`${line.position}.º cultivo`, line.role, line.variety].filter(Boolean).join(' · ')}</small>
-            {line.yields.length > 0 && <small>{line.yields.join(' · ')}</small>}</li>)}</ul>;
+            <strong title={`${line.campaign} · ${line.crop}`}>{line.campaign} · {line.crop}</strong>
+            <Small text={[`${line.position}.º cultivo`, line.role, line.variety].filter(Boolean).join(' · ')} />
+            {line.yields.length > 0 && <Small text={line.yields.join(' · ')} />}</li>)}</ul>;
       }}</Panel>
 
       <Panel id="bo-lot-soil-title" title="Análisis de suelo" read={withRefs(soil)} label="Cargando análisis de suelo…">{rows => {
@@ -176,10 +186,11 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
         return !analyses.length ? <p className="bo-empty">Este lote aún no tiene análisis de suelo.</p> : <>
           <ul className="bo-lot-rows" id="bo-lot-soil">{analyses.slice(0, soilShown).map(row => {
             const highlights = soilHighlights(row);
+            const when = `${displayDate(row.sampledOn)} · ${nameOf(ref.campaigns, row.campaignId) ?? 'Sin referencia'}`;
             return <li key={row.id}>
-              <strong>{displayDate(row.sampledOn)} · {nameOf(ref.campaigns, row.campaignId) ?? 'Sin referencia'}</strong>
-              <small>{[row.laboratoryId ? nameOf(ref.labs, row.laboratoryId) ?? 'Laboratorio sin referencia' : 'Sin laboratorio',
-                optionLabel(samplingMethods, row.samplingMethod)].join(' · ')}</small>
+              <strong title={when}>{when}</strong>
+              <Small text={[row.laboratoryId ? nameOf(ref.labs, row.laboratoryId) ?? 'Laboratorio sin referencia' : 'Sin laboratorio',
+                optionLabel(samplingMethods, row.samplingMethod)].join(' · ')} />
               {highlights.length > 0 && <ul className="bo-lot-chips" aria-label="Parámetros principales">
                 {highlights.map(text => <li key={text}>{text}</li>)}</ul>}</li>;
           })}</ul>

@@ -29,7 +29,7 @@ navegador con el lote abierto para compartirlo: quien lo abre ve ese lote, tambi
 
 | Parte | Qué muestra |
 | --- | --- |
-| Índice de lotes | **Explorar · Lotes**, con la cantidad de lotes, el buscador, **Vista** y la lista: código, nombre del lote, campo · cliente y superficie, cada dato en su columna y alineado con los de las otras filas. |
+| Índice de lotes | **Explorar · Lotes**, con la cantidad de lotes, el buscador, **Vista** y la lista: código, nombre del lote, campo · cliente y superficie, cada dato en su columna y alineado con los de las otras filas. La columna del código toma el ancho del código más largo de la lista, así el código se lee entero. |
 | Ficha del lote | Cliente / campo, el nombre del lote en grande, su código y su firma comercial. |
 | Sello | El círculo junto al nombre: la campaña del cultivo actual (por ejemplo "26-27") y, debajo, **Importado · sin verificar** si ese cultivo viene de la planilla, o el estado de la orden más reciente. |
 | Estado actual | La fila debajo del nombre: **Cultivo actual**, **Superficie** y **Estado** (órdenes pendientes y fecha de la última orden, realizada o importada). |

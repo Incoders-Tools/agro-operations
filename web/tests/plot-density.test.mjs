@@ -36,8 +36,8 @@ const order = (id, extra = {}) => ({
 
 // S2: the orders row model
 
-test('S2 the Nº column is "firm · Nº number", or "Nº number" without a firm', () => {
-  assert.equal(orderNumberLabel({ name: 'AGRO SUR' }, 341), 'AGRO SUR · Nº 341');
+test('S2 the Nº column is "Nº number · firm", or "Nº number" without a firm', () => {
+  assert.equal(orderNumberLabel({ name: 'AGRO SUR' }, 341), 'Nº 341 · AGRO SUR');
   assert.equal(orderNumberLabel(undefined, 7), 'Nº 7');
   assert.equal(orderNumberLabel({ name: '' }, 7), 'Nº 7');
 });
@@ -65,10 +65,10 @@ test('S2 a plot order row has number, date, labor, stage, contractor, worked are
   assert.deepEqual(rows.map(row => row.id), ['same-day', 'new', 'old']);
   const [, fresh, imported] = rows;
   assert.deepEqual(fresh, {
-    id: 'new', number: 'AGROPECUARIA_EL_REFUGIO · Nº 20', title: 'AGROPECUARIA_EL_REFUGIO Nº 20', date: '01/05/2026',
+    id: 'new', number: 'Nº 20', firm: 'AGROPECUARIA_EL_REFUGIO', numberTitle: 'Nº 20 · AGROPECUARIA_EL_REFUGIO', title: 'AGROPECUARIA_EL_REFUGIO Nº 20', date: '01/05/2026',
     labor: 'Pulverización (PT)', stage: 'Barbecho', contractor: 'Servicios Agrícolas Norte', worked: '12,5 ha',
     inputs: 'Glifosato 2 L/ha · Atrazina 1,5 kg/ha +1', inputsTitle: 'Glifosato 2 L/ha · Atrazina 1,5 kg/ha · Aceite 0,5 L/ha',
-    status: 'emitida', statusLabel: 'Emitida', badge: null,
+    status: 'emitida', statusLabel: 'Emitida', badge: null, pill: { label: 'Emitida', className: 'bo-status bo-status-emitida' },
   });
   assert.equal(imported.status, 'importada');
   assert.equal(imported.statusLabel, 'Importada');
@@ -122,7 +122,7 @@ test('S2 the plot detail shows data, crops and soil in one row and the orders be
     assert.ok(search.includes(`<th scope="col">${label}</th>`), label);
     assert.ok(search.includes(`data-label="${label}"`), label);
   }
-  assert.match(search, /<OrderStatus status=\{row\.status\} \/>/);
+  assert.match(search, /<span className=\{row\.pill\.className\}>\{row\.pill\.label\}<\/span>/);
   assert.match(search, /<PrintLink id=\{row\.id\}/);
   assert.match(search, /Cargar más/);
   assert.doesNotMatch(search, /bo-lot-order"/, 'the stacked order rows are gone');
@@ -133,13 +133,13 @@ test('S2 the plot detail shows data, crops and soil in one row and the orders be
 
 test('S2 no order text breaks letter by letter: one line with an ellipsis and its tooltip, words wrap whole in cards', () => {
   const search = read('app/backoffice/plot-search.jsx');
-  for (const key of ['number', 'labor', 'stage', 'contractor', 'inputsTitle']) assert.match(search, new RegExp(`title=\\{row\\.${key}\\}`), key);
+  for (const key of ['numberTitle', 'labor', 'stage', 'contractor', 'inputsTitle']) assert.match(search, new RegExp(`title=\\{row\\.${key}\\}`), key);
   assert.match(style, /\.bo-lot-orders-table td\{[^}]*overflow-wrap:normal[^}]*word-break:normal/);
   assert.match(style, /\.bo-lot-clip\{[^}]*white-space:nowrap[^}]*overflow:hidden[^}]*text-overflow:ellipsis/);
   assert.match(style, /\.bo-lot-orders-table\.bo-table-cards \.bo-lot-clip[^{]*\{[^}]*white-space:normal[^}]*overflow-wrap:break-word/);
   // The columns line up across rows from a wide container and stack as labelled rows below it.
   assert.match(style, /\.bo-lot-orders\{[^}]*container:lot-orders\/inline-size/);
-  assert.match(style, /@container lot-orders \(min-width:900px\)\{[^}]*\.bo-lot-orders-table:not\(\.bo-table-cards\) tr\{[^}]*grid-template-columns:var\(--bo-lot-order-columns\)/);
+  assert.match(style, /@container lot-orders \(min-width:1100px\)\{[^}]*\.bo-lot-orders-table:not\(\.bo-table-cards\) tr\{[^}]*grid-template-columns:var\(--bo-lot-order-columns\)/);
   assert.doesNotMatch(style, /\.bo-lot-orders-table[^{]*\{[^}]*overflow-wrap:anywhere/);
 });
 

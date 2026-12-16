@@ -491,9 +491,9 @@
 .bo-lot-facts dl{display:grid;margin:0}
 .bo-lot-facts dl>div{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--brand-line-soft)}
 .bo-lot-facts dt{font-size:13px;font-weight:700;color:var(--brand-label)}
-.bo-lot-facts dd{margin:0;overflow-wrap:anywhere}
+.bo-lot-facts dd{margin:0;overflow-wrap:break-word}
 .bo-lot-rows{list-style:none;margin:0;padding:0}
-.bo-lot-rows>li{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--brand-line-soft);overflow-wrap:anywhere}
+.bo-lot-rows>li{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--brand-line-soft);overflow-wrap:break-word}
 .bo-lot-rows small{font-size:13px;color:var(--brand-text-faint)}
 .bo-lot-chips{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .bo-lot-chips li{font-size:13px;padding:3px 10px;border-radius:12px;background:var(--brand-tint);color:var(--brand-ink)}
@@ -685,7 +685,7 @@
 /* round-density T4 S2 (odd/tasks/round-density-notes-dashboard.md): the plot detail of Buscar lote. Data, crops and soil
    are one row of compact cards (three columns from 1100 px, each as tall as its content, a long crop list scrolls);
    the orders fill the width below as one aligned row per order. Every cell is one line cut with an ellipsis (the whole
-   text in its tooltip) and never breaks inside a word; below a 900 px wide listing, and in the cards view (S19), each
+   text in its tooltip) and never breaks inside a word; below a 1100 px wide listing, and in the cards view (S19), each
    order is a labelled card whose words wrap whole. */
 .bo-lot-top{align-items:start}
 .bo-lot-top .bo-lot-panel{padding:12px 16px}
@@ -694,19 +694,33 @@
 .bo-lot-top .bo-lot-rows>li{padding:8px 0}
 .bo-lot-top #bo-lot-crops{max-height:22rem;overflow:auto;overscroll-behavior:contain}
 @media(min-width:1100px){.bo-lot-top{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Browser check at 1440: no value of the three cards breaks inside a word ("AGROPECUARIA_EL_REFUG / IO"): each value and
+   detail line is one line cut with an ellipsis, its tooltip the whole text; the soil chips wrap whole. */
+.bo-lot-top dd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.bo-lot-top .bo-lot-rows>li{overflow-wrap:normal;min-width:0}
+.bo-lot-top .bo-lot-rows>li>:is(strong,small){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bo-lot-top .bo-lot-chips li{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* S1, S2: Buscar lote and the plot detail use the whole main area, with the compact padding of the CRUD screens. */
+@media(min-width:951px){.bo-main:has(>.bo-lot-search,>.bo-lot-detail){padding:20px 24px 32px}}
 .bo-lot-orders{container:lot-orders/inline-size;min-width:0;margin-top:20px}
 .bo-lot-orders-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:0 0 8px}
 .bo-lot-orders-head h2{font-size:18px;margin:0}
 .bo-lot-orders .bo-loading,.bo-lot-orders .bo-empty{margin:0}
-.bo-lot-orders-table{--bo-lot-order-columns:minmax(140px,1.5fr) 96px minmax(120px,1.2fr) minmax(80px,.8fr) minmax(110px,1.1fr) 92px minmax(150px,1.8fr) minmax(120px,1fr) 112px}
+.bo-lot-orders-table{--bo-lot-order-columns:minmax(150px,1.4fr) 96px minmax(110px,1.2fr) minmax(80px,.8fr) minmax(110px,1.1fr) 92px minmax(140px,1.8fr) minmax(196px,.9fr) 120px}
 .bo-lot-orders-table td{overflow-wrap:normal;word-break:normal;min-width:0}
 .bo-lot-clip{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bo-lot-pills{display:flex;flex-wrap:wrap;gap:4px}
+/* One status pill per order ("Importada, sin verificar" alone for an imported one), so every row is one line. */
+.bo-lot-pills{display:flex;flex-wrap:nowrap;gap:4px;min-width:0}
+.bo-lot-pills>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* The Nº: the number first and bold, then the firm, muted, the only part cut with an ellipsis (table and cards). */
+.bo-lot-number{display:flex;align-items:baseline;min-width:0;white-space:nowrap}
+.bo-lot-number>strong{flex:none}
+.bo-lot-firm{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--brand-text-faint);white-space:pre}
 .bo-lot-orders-table .bo-print-link{display:inline-flex;align-items:center;min-height:36px;padding:0 4px}
 .bo-lot-orders-table td.bo-lot-print::before{display:none}
 .bo-lot-orders-table td.bo-lot-print{grid-template-columns:minmax(0,1fr)}
 .bo-lot-orders-table.bo-table-cards .bo-lot-clip{white-space:normal;overflow-wrap:break-word}
-@container lot-orders (min-width:900px){
+@container lot-orders (min-width:1100px){
   .bo-lot-orders-table:not(.bo-table-cards) tr{display:grid;grid-template-columns:var(--bo-lot-order-columns)}
   .bo-lot-orders-table:not(.bo-table-cards),.bo-lot-orders-table:not(.bo-table-cards) :is(thead,tbody){display:block}
   .bo-lot-orders-table:not(.bo-table-cards) thead tr{border-bottom:1px solid var(--brand-line-strong)}
@@ -716,7 +730,7 @@
   .bo-lot-orders-table:not(.bo-table-cards) th{white-space:nowrap}
   .bo-lot-orders-table:not(.bo-table-cards) tbody tr:hover{background:var(--brand-selected-bg)}
 }
-@container lot-orders (max-width:899px){
+@container lot-orders (max-width:1099px){
   .bo-lot-orders-table:not(.bo-table-cards) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .bo-lot-orders-table:not(.bo-table-cards),.bo-lot-orders-table:not(.bo-table-cards) tbody{display:block}
   .bo-lot-orders-table:not(.bo-table-cards) tr{display:grid;gap:4px;border-top:1px solid var(--brand-line-soft);padding:10px 0}

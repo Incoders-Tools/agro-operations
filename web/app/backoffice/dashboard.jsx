@@ -6,7 +6,7 @@ import { api, apiPage } from './api.mjs';
 import {
   averageYield, campaignRange, campaignsNewestFirst, dashboardBanner, defaultPeriods, deltaLabel, exampleLabel, inPeriod, inputUsage, laborCounts,
   mapLimit, orderCropsByCampaign, orderCampaign, orderFacts, percentDelta, periodCampaignIds, periodFromForm, periodLabel, periodSummary, pieGeometry,
-  pieSlices, readAllPages, sliceColors, slicePath, usageByUnit, yieldRows,
+  pieSlices, readAllPages, sliceColors, slicePath, usageByUnit, yieldRows, yieldValue,
 } from './dashboard.mjs';
 import { ComboField, Field } from './field.jsx';
 import { Loading } from './records.jsx';
@@ -276,7 +276,7 @@ function Board({ plotId, catalogs, data, periods }) {
             <td data-label="Origen">{row.example ? <em className="bo-dash-example">{exampleLabel}</em> : 'Registrado'}</td></tr>)}</tbody></table>}>
         {yields.length ? <><Legend series={yieldSeries} example={yields.some(row => row.example)} />
           <BarRows series={yieldSeries} unit="kg/ha" rows={yields.map(row => ({ key: row.key, label: `${row.campaign} · ${row.crop}`, tag: tag(row.campaignId),
-            values: { grain: { value: row.grain, example: row.example }, forage: { value: row.forage, example: row.example } } }))} /></>
+            values: { grain: yieldValue(row.grain, row.example), forage: yieldValue(row.forage, row.example) } }))} /></>
           : <p className="bo-dash-empty">Este lote no tiene campañas para mostrar.</p>}
       </ChartCard>
     </div>

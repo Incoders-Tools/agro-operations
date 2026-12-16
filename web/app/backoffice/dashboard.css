@@ -22,6 +22,8 @@
 .bo-dash-periods>span{display:inline-flex;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}
 .bo-dash .bo-notice,.bo-dash .bo-warning{margin:0}
 .bo-dash-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+/* Browser check at 1440: the five KPI cards share one row from 1200 px; below it they wrap by the 210 px minimum. */
+@media(min-width:1200px){.bo-dash-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .bo-dash-kpi{background:var(--brand-surface);border:1px solid var(--brand-line);border-radius:6px;padding:14px 16px;min-width:0;display:grid;gap:6px;align-content:start}
 .bo-dash-kpi p{margin:0}
 .bo-dash-kpi-title{font-size:13px;font-weight:700;color:var(--brand-label)}
