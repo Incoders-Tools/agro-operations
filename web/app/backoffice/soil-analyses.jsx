@@ -6,6 +6,7 @@ import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { HelpButton } from './help-panel.jsx';
+import { listViewClass, PanelShowButton, PanelToggle, usePanelLayout, useSectionLayout, ViewToggle } from './layout.jsx';
 import { Busy, SectionHeader, usePending } from './records.jsx';
 import {
   emptySoilAnalysis, filterSoilRows, formatNumber, newResult, parameterHistory, samplingMethods, soilFilterOptions, soilFiltersAfter, soilFromRecord,
@@ -37,7 +38,7 @@ function TextInput({ id, label, value, onChange, optional = true, hint, type = '
 // Create or edit one soil analysis with its results (full replace on save). `plot` fixes the plot (the panel of a plot);
 // without it (the Análisis de suelo section, soil-section S1) a new analysis chooses its plot among `plotOptions` and an
 // edited one shows its plot as text, since an analysis never changes plot (the API ignores plotId on PUT).
-function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, onSaved, onCancel, canDiscard = true, className }) {
+function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, onSaved, onCancel, canDiscard = true, className, panel }) {
   const choosePlot = !plot && !record;
   const [form, setForm] = useState(() => {
     const start = record ? soilFromRecord(record) : emptySoilAnalysis();
@@ -79,7 +80,7 @@ function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, 
       {fixedPlot && ` · ${fixedPlot.detail}`}. Un análisis no cambia de lote.</p>}
     <ValidatedForm onSubmit={save}>
       <FormTopBar id="bo-soil-form" title={title} dirty={dirty} onDiscard={onCancel} canDiscard={canDiscard} busy={busy} disabled={Boolean(missing)}
-        submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'} />
+        submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'} panelToggle={<PanelToggle panel={panel} />} />
       {/* round-density S7, S8: the plot ("code · plot" over "field · client"), the sampling method and the laboratory take two
         columns of the side form, so their values read whole; each sits beside a one-column field. */}
       <div className="bo-pair">
@@ -260,6 +261,9 @@ export function SoilAnalysesSection({ identity }) {
   const loadRows = useCallback(() => track(api('soil-analyses').then(setAnalyses).catch(cause => setError(cause.message)))
     .finally(() => setLoaded(current => ({ ...current, rows: true }))), [track]);
   useEffect(() => { loadRefs(); loadRows(); }, [loadRefs, loadRows]);
+  // round-density S14, S16: the form can be hidden (editing an analysis shows it) and the list shows as a list or cards.
+  const panel = usePanelLayout('soil-analyses', { editing: Boolean(editing) });
+  const { view, setView } = useSectionLayout('soil-analyses');
 
   function reset() { setEditing(null); setFormKey(key => key + 1); }
   async function edit(row) {
@@ -284,11 +288,13 @@ export function SoilAnalysesSection({ identity }) {
     {notice && <p className="bo-notice" role="status">{notice}</p>}
     {error && <p className="bo-error" role="alert">{error}</p>}
     {labError && <p className="bo-warning" role="status">No se pudieron cargar los laboratorios: {labError}</p>}
-    <Busy ready={loaded.refs && loaded.rows} busy={loading} label="Cargando análisis de suelo…" className="bo-columns"><div className="bo-stack">
+    <Busy ready={loaded.refs && loaded.rows} busy={loading} label="Cargando análisis de suelo…" className={panel.columns}><div className="bo-stack">
       <section className="bo-list" aria-label="Listado de análisis de suelo">
         <div className="bo-section-head"><h2>Análisis</h2><div>
-          {editing && <button type="button" onClick={() => { setNotice(''); reset(); }}>Nuevo análisis</button>}
-          <button type="button" onClick={refresh}>Actualizar</button></div></div>
+          <PanelShowButton panel={panel} label="Nuevo análisis" />
+          {editing && <button type="button" onClick={() => { setNotice(''); reset(); if (!panel.pinned) panel.show(); }}>Nuevo análisis</button>}
+          <button type="button" onClick={refresh}>Actualizar</button>
+          <ViewToggle id="bo-view-soil-analyses" view={view} onChange={setView} /></div></div>
         {/* round-density S4e: the filters inside the list panel, so the list starts level with the form. */}
         <div className="bo-filters bo-soil-filters">
           {filter('clientId', 'Cliente', choices.clients)}
@@ -301,7 +307,7 @@ export function SoilAnalysesSection({ identity }) {
             onChange={event => setTerm(event.target.value)} />}</Field></div>}
         {!rows.length ? <p className="bo-empty">Aún no hay análisis de suelo. Carga el primero desde el formulario.</p>
           : !shown.length ? <p className="bo-empty">Ningún análisis coincide con los filtros o la búsqueda.</p>
-          : <ul className="bo-scroll">{shown.map(row => <li key={row.id} className={row.id === editing?.id ? 'bo-current' : undefined}>
+          : <ul className={listViewClass(view, 'bo-scroll')}>{shown.map(row => <li key={row.id} className={row.id === editing?.id ? 'bo-current' : undefined}>
             <div className="bo-row"><strong>{row.plot} · {row.field} · {row.client}</strong>
               <small>{[row.campaign, `Muestreo ${displayDate(row.sampledOn)}`, row.laboratory ?? 'Sin laboratorio', row.method, count(row.results)].join(' · ')}</small></div>
             <button type="button" onClick={() => edit(row)} aria-label={`Editar análisis de suelo de ${row.plot} del ${displayDate(row.sampledOn)}`}>Editar</button>
@@ -309,7 +315,7 @@ export function SoilAnalysesSection({ identity }) {
       </section>
     </div>
       <SoilForm key={`${editing?.id ?? 'new'}-${formKey}`} plotOptions={soilPlotOptions(refs)} record={editing} campaigns={refs.campaigns} labs={refs.labs}
-        csrfToken={identity.csrfToken} onSaved={saved} onCancel={reset} canDiscard={Boolean(editing)} className="bo-soil-editor" />
+        csrfToken={identity.csrfToken} onSaved={saved} onCancel={reset} canDiscard={Boolean(editing)} className="bo-soil-editor" panel={panel} />
     </Busy>
   </>;
 }

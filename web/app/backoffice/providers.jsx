@@ -5,6 +5,7 @@ import { api, send } from './api.mjs';
 import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
+import { PanelShowButton, usePanelLayout } from './layout.jsx';
 import { Busy, RecordDetail, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import {
   currencies, emptyPrice, filterProviders, formatMoney, latestPricesByProvider, priceFromRecord, pricePayload, providerChecks, providerKinds,
@@ -224,6 +225,8 @@ export default function ProvidersSection({ identity }) {
   }, [load, track]);
   useEffect(() => { setContacts([]); loadContacts(); }, [loadContacts]);
   const ready = loaded.base && (!providerId || loaded.providerId === providerId);
+  // round-density S14: the side form can be hidden; editing a provider or a contact (or "Nuevo contacto") shows it.
+  const panel = usePanelLayout('providers', { editing: Boolean(editor) });
 
   const provider = rows.find(row => row.id === providerId);
   function open(entity, record = null) { setEditor({ entity, record }); setFormKey(key => key + 1); setError(''); }
@@ -244,8 +247,9 @@ export default function ProvidersSection({ identity }) {
       <li><button type="button" onClick={() => go(null)}>Proveedores</button></li>
       <li><button type="button" aria-current="page" onClick={() => go(provider.id)}>{provider.name}</button></li></ol></nav>}
     {error && <p className="bo-error" role="alert">{error}</p>}
-    <Busy ready={ready} busy={loading} label={providerId ? 'Cargando proveedor…' : 'Cargando proveedores…'} className="bo-columns"><div className="bo-stack">
+    <Busy ready={ready} busy={loading} label={providerId ? 'Cargando proveedor…' : 'Cargando proveedores…'} className={panel.columns}><div className="bo-stack">
       {!provider && <RecordList entity="providers" rows={shown} searchable onRefresh={() => { setError(''); load(); }} selectedId={editor?.record?.id}
+        actions={<PanelShowButton panel={panel} label="Nuevo proveedor" />}
         onSelect={row => go(row.id)} selectLabel="Ver detalle" onEdit={row => open('providers', row)}
         filters={<div className="bo-filters bo-filters-single">
           <Select id="bo-provider-kind" label="Tipo" required={false} value={kind} onChange={setKind} placeholder="Todos los tipos" options={providerKinds} />
@@ -268,7 +272,7 @@ export default function ProvidersSection({ identity }) {
         parent={{ providerId }} csrfToken={identity.csrfToken}
         checks={target.entity === 'providers' ? form => providerChecks(rows, form, target.record) : undefined}
         context={target.entity === 'provider-contacts' && !target.record ? `Se crea en el proveedor ${provider?.name}.` : undefined}
-        onCancel={editor ? () => { setEditor(null); setFormKey(key => key + 1); } : undefined} onSaved={saved} />
+        onCancel={editor ? () => { setEditor(null); setFormKey(key => key + 1); } : undefined} onSaved={saved} panel={panel} />
     </Busy>
   </>;
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.mjs';
 import { Select } from './providers.jsx';
+import { PanelShowButton, usePanelLayout } from './layout.jsx';
 import { Busy, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import { staffDetail, staffQuery, staffRoles } from './staff.mjs';
 
@@ -25,6 +26,8 @@ export default function StaffSection({ identity }) {
     return track(api(staffQuery(filters)).then(setRows).catch(cause => setError(cause.message))).finally(() => setLoaded(true));
   }, [filters, track]);
   useEffect(() => { load(); }, [load]);
+  // round-density S14: the form can be hidden; editing a member shows it for that edit.
+  const panel = usePanelLayout('staff', { editing: Boolean(editing) });
 
   function reset() { setEditing(null); setFormKey(key => key + 1); }
   function saved(member, edited) {
@@ -37,8 +40,9 @@ export default function StaffSection({ identity }) {
       description="Personas de la empresa. Los ingenieros activos son los que se eligen como responsables de una orden de trabajo; a quien deja la empresa se lo desactiva, no se lo borra." />
     {notice && <p className="bo-notice" role="status">{notice}</p>}
     {error && <p className="bo-error" role="alert">{error}</p>}
-    <Busy ready={loaded} busy={loading} label="Cargando personal…" className="bo-columns">
+    <Busy ready={loaded} busy={loading} label="Cargando personal…" className={panel.columns}>
       <RecordList entity="staff" rows={rows} searchable onRefresh={load} detail={staffDetail} selectedId={editing?.id}
+        actions={<PanelShowButton panel={panel} label="Nueva persona" />}
         onEdit={row => { setEditing(row); setFormKey(key => key + 1); setNotice(''); }}
         filters={<div className="bo-filters">
           <Select id="bo-staff-filter-role" label="Rol" required={false} value={filters.role} options={staffRoles} placeholder="Todos"
@@ -48,7 +52,7 @@ export default function StaffSection({ identity }) {
         </div>}
         empty={filtered ? 'Nadie del personal coincide con los filtros.' : 'Aún no hay personal. Agrega a la primera persona desde el formulario.'} />
       <RecordForm key={`${editing?.id ?? 'new'}-${formKey}`} entity="staff" record={editing} csrfToken={identity.csrfToken}
-        onCancel={editing ? reset : undefined} onSaved={saved} />
+        onCancel={editing ? reset : undefined} onSaved={saved} panel={panel} />
     </Busy>
   </>;
 }

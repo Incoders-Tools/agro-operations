@@ -6,6 +6,7 @@ import { api, send } from './api.mjs';
 import { ComboField, Field } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
+import { listViewClass, PanelShowButton, PanelToggle, usePanelLayout, useSectionLayout, ViewToggle } from './layout.jsx';
 import { Select } from './providers.jsx';
 import { Busy, SectionHeader, usePending } from './records.jsx';
 import { staffRoles } from './staff.mjs';
@@ -60,7 +61,7 @@ function TemporaryPasswordDialog({ secret, onClose }) {
 }
 
 /** Create or edit one account; editing adds "Activa" and the password reset, with its confirmation. */
-function AccountForm({ account, staffOptions, csrfToken, onSaved, onReset, onCancel }) {
+function AccountForm({ account, staffOptions, csrfToken, onSaved, onReset, onCancel, panel }) {
   const [form, setForm] = useState(() => accountForm(account));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -99,7 +100,8 @@ function AccountForm({ account, staffOptions, csrfToken, onSaved, onReset, onCan
   const submitLabel = busy ? 'Guardando…' : account ? 'Guardar cambios' : 'Crear cuenta';
   return <section className="bo-editor"><h2>{title}</h2>
     <ValidatedForm key={round} onSubmit={save}>
-      <FormTopBar id="bo-account-form" title={title} dirty={dirty} onDiscard={discard} canDiscard={Boolean(onCancel)} submitLabel={submitLabel} busy={busy} />
+      <FormTopBar id="bo-account-form" title={title} dirty={dirty} onDiscard={discard} canDiscard={Boolean(onCancel)} submitLabel={submitLabel} busy={busy}
+        panelToggle={<PanelToggle panel={panel} />} />
       {account
         ? <dl className="bo-account-email bo-width-wide"><dt>Email</dt><dd>{account.email}</dd></dl>
         : <Field id="bo-account-email" label="Email" width="wide" hint="Es el usuario para ingresar; no se cambia después.">
@@ -152,6 +154,9 @@ export default function UsersSection({ identity }) {
       .catch(cause => setError(cause.message))).finally(() => setLoaded(true));
   }, [track]);
   useEffect(() => { load(); }, [load]);
+  // round-density S14, S16: the form can be hidden (editing an account shows it) and the list shows as a list or cards.
+  const panel = usePanelLayout('users', { editing: Boolean(editing) });
+  const { view, setView } = useSectionLayout('users');
 
   const staffNames = new Map(staff.map(person => [person.id, person.fullName]));
   const staffOptions = staff.map(person => ({
@@ -180,10 +185,12 @@ export default function UsersSection({ identity }) {
       description="Cuentas personales para ingresar al backoffice. La contraseña temporal se muestra una sola vez; las cuentas no se borran, se desactivan." />
     {notice && <p className="bo-notice" role="status">{notice}</p>}
     {error && <p className="bo-error" role="alert">{error}</p>}
-    <Busy ready={loaded} busy={loading} label="Cargando cuentas…" className="bo-columns">
+    <Busy ready={loaded} busy={loading} label="Cargando cuentas…" className={panel.columns}>
       <div className="bo-stack">
         <section className="bo-list" aria-label="Listado de cuentas">
-          <div className="bo-section-head"><h2>Cuentas</h2><div><button type="button" onClick={load}>Actualizar</button></div></div>
+          <div className="bo-section-head"><h2>Cuentas</h2><div><PanelShowButton panel={panel} label="Nueva cuenta" />
+            <button type="button" onClick={load}>Actualizar</button>
+            <ViewToggle id="bo-view-users" view={view} onChange={setView} /></div></div>
           {/* round-density S4e: the filters inside the list panel, so the list starts level with the form. */}
           <div className="bo-filters">
             <Field id="bo-users-search" label="Buscar" hint={`${shown.length} de ${rows.length}`}>{hintId =>
@@ -196,14 +203,14 @@ export default function UsersSection({ identity }) {
           </div>
           {rows.length === 0 ? <p className="bo-empty">Aún no hay cuentas.</p>
             : shown.length === 0 ? <p className="bo-empty">{filtered ? 'Ninguna cuenta coincide con la búsqueda o los filtros.' : 'Aún no hay cuentas.'}</p>
-              : <ul className="bo-scroll">{shown.map(row => <li key={row.id} className={row.id === editing?.id ? 'bo-current' : undefined}>
+              : <ul className={listViewClass(view, 'bo-scroll')}>{shown.map(row => <li key={row.id} className={row.id === editing?.id ? 'bo-current' : undefined}>
                 <div className="bo-row"><strong>{row.displayName}</strong><small>{accountDetail(row, staffNames)}</small></div>
                 <button type="button" onClick={() => { setEditing(row); setFormKey(key => key + 1); setNotice(''); }}
                   aria-label={`Editar ${row.displayName}`}>Editar</button></li>)}</ul>}
         </section>
       </div>
       <AccountForm key={`${editing?.id ?? 'new'}-${formKey}`} account={editing} staffOptions={staffOptions} csrfToken={identity.csrfToken}
-        onSaved={saved} onReset={passwordReset} onCancel={editing ? reset : undefined} />
+        onSaved={saved} onReset={passwordReset} onCancel={editing ? reset : undefined} panel={panel} />
     </Busy>
     {secret && <TemporaryPasswordDialog secret={secret} onClose={() => setSecret(null)} />}
   </>;

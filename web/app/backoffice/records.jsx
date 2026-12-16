@@ -6,6 +6,7 @@ import { Field, SchemaControl } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { usePageHelp } from './help-panel.jsx';
+import { listViewClass, PanelToggle, useSectionLayout, ViewToggle } from './layout.jsx';
 import { entities, fieldApplies, formFor, payloadFor, rowLabel, searchRecords } from './schema.mjs';
 
 // `description` is one line on what the section holds; without it the header shows none (round-density S13). `helpKey`
@@ -55,7 +56,8 @@ const fieldConflicts = { 'Provider tax id already exists': 'taxId' };
 // Create or edit one record of a schema entity. The parent re-mounts it (key) when the target record changes. The top
 // bar (S3) discards back to the parent (`onCancel`) or, for the default "new" form, clears what was typed. `checks(form)`
 // returns live messages by field key, such as a provider CUIT already in use (S4c); each blocks the save while it lasts.
-export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSaved, onCancel, missing, context, checks }) {
+// `panel` (layout.jsx usePanelLayout) adds the hide or pin control of the side panel to the top bar (S14).
+export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSaved, onCancel, missing, context, checks, panel }) {
   const meta = entities[entity];
   const [form, setForm] = useState(() => formFor(entity, record));
   const [conflicts, setConflicts] = useState({});
@@ -94,7 +96,7 @@ export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSa
     {context && <p className="bo-context">{context}</p>}
     <ValidatedForm key={round} onSubmit={save}>
       <FormTopBar id={`bo-${entity}-form`} title={editorTitle(entity, record)} dirty={dirty} onDiscard={discard} canDiscard={Boolean(onCancel)}
-        submitLabel={submitLabel} busy={busy} disabled={Boolean(missing)} />
+        submitLabel={submitLabel} busy={busy} disabled={Boolean(missing)} panelToggle={<PanelToggle panel={panel} />} />
       {fields.map(field => <SchemaControl key={field.key} field={field} id={`bo-${entity}-${field.key}`} value={form[field.key]}
         optionSets={optionSets} problem={problems[field.key]} onChange={value => change(field.key, value)} />)}
       {error && <p className="bo-error" role="alert">{error}</p>}
@@ -106,26 +108,32 @@ export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSa
 
 // A panel listing records. `onSelect` makes the row open its children and `selectLabel` adds that as a visible action;
 // `onEdit` adds an "Editar" action. `filters` render inside the panel under its heading, so the list starts at the top of
-// the column, level with the form beside it (round-density S4e).
+// the column, level with the form beside it (round-density S4e). The header's List/Cards switch (S16) is stored per user
+// under `viewKey` (the entity by default); `actions` go first in the header, such as the "Nuevo" button of a hidden panel.
 export function RecordList({
   entity, title, rows, selectedId, onSelect, selectLabel, onEdit, onRefresh, onNew, newLabel, searchable, empty, label, detail, description, filters,
+  viewKey, actions,
 }) {
   const [term, setTerm] = useState('');
+  const layoutKey = viewKey ?? entity;
+  const { view, setView } = useSectionLayout(layoutKey);
   const meta = entities[entity] ?? {};
   const shown = searchable ? searchRecords(entity, rows, term) : rows;
   const primary = label ?? (row => rowLabel(entity, row));
   const secondary = detail ?? meta.detail ?? (() => '');
   return <section className="bo-list" aria-label={`Listado de ${(title ?? meta.title).toLowerCase()}`}>
     <div className="bo-section-head"><h2>{title ?? meta.title}</h2><div>
+      {actions}
       {onNew && <button type="button" onClick={onNew}>{newLabel}</button>}
-      {onRefresh && <button type="button" onClick={onRefresh}>Actualizar</button>}</div></div>
+      {onRefresh && <button type="button" onClick={onRefresh}>Actualizar</button>}
+      <ViewToggle id={`bo-view-${layoutKey}`} view={view} onChange={setView} /></div></div>
     {description && <p className="bo-list-note">{description}</p>}
     {filters}
     {searchable && rows.length > 0 && <div className="bo-search"><Field id={`bo-search-${entity}`} label="Buscar"
       hint={`${shown.length} de ${rows.length}`}>{hintId =>
         <input id={`bo-search-${entity}`} type="search" value={term} aria-describedby={hintId} onChange={event => setTerm(event.target.value)} />}</Field></div>}
     {rows.length === 0 ? <p className="bo-empty">{empty}</p> : shown.length === 0 ? <p className="bo-empty">Sin coincidencias para “{term}”.</p> :
-      <ul className="bo-scroll">{shown.map(row => {
+      <ul className={listViewClass(view, 'bo-scroll')}>{shown.map(row => {
         const text = <><strong>{primary(row)}</strong><small>{secondary(row) || `Revisión ${row.revision}`}</small></>;
         return <li key={row.id} className={row.id === selectedId ? 'bo-current' : undefined}>
           {onSelect ? <button type="button" className="bo-row" aria-current={row.id === selectedId ? 'true' : undefined} onClick={() => onSelect(row)}>{text}</button>

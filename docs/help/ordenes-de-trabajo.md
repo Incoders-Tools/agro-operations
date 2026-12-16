@@ -99,6 +99,18 @@ acepta se reemplazan por `-`.
    el listado vuelve a empezar por las más recientes.
 4. Pulsa el número de la OT para abrir su detalle.
 
+**Ordenar el listado**
+
+1. Pulsa el encabezado de una columna (**Nº**, **Fecha**, **Firma**, **Labor**, **Campos** o **Estado**) para ordenar
+   por ella. Número y fecha empiezan de mayor a menor (la más nueva primero); los textos, de la A a la Z. Pulsa otra
+   vez el mismo encabezado para invertir el orden. Una flecha marca la columna ordenada.
+2. El orden vale para todo el listado filtrado, no solo para lo que ves: **Cargar más** sigue en el mismo orden y al
+   cambiar el orden el listado vuelve a empezar desde el principio. Sin elegir nada, el listado va de la más nueva a
+   la más antigua.
+3. Con **Vista** puedes ver las órdenes como **Lista** (tabla) o como **Tarjetas**. En tarjetas no hay encabezados:
+   ordena con **Ordenar por**, que ofrece las mismas columnas en los dos sentidos. Tu elección de vista se guarda
+   para tu usuario.
+
 **Editar una OT emitida**
 
 1. Abre el detalle y pulsa **Editar**.
@@ -186,7 +198,10 @@ tanto:
   fuera de rango responde "El tamaño de página debe estar entre 1 y 500." y un `offset` negativo "La posición de la
   página no puede ser negativa.". `plotId` filtra las órdenes que incluyen un lote (lo usan Cuaderno de campo y Buscar
   lote). `status=importada` lista las órdenes importadas de la planilla `Registros`.
-- Rutas (API local, prefijo `/api/v1`): `GET /work-orders?firmId=&status=&q=&plotId=&limit=&offset=`, `GET /work-orders/{id}`,
+- El orden viaja como `sort` (`number`, `date`, `firm`, `labor`, `field` o `status`; la API acepta también `client`,
+  `stage`, `contractor`, `plot` y `area`) y `dir` (`asc` o `desc`); el orden por defecto (fecha descendente) no los
+  envía. Un valor desconocido responde 400 "Invalid sort".
+- Rutas (API local, prefijo `/api/v1`): `GET /work-orders?firmId=&status=&q=&plotId=&sort=&dir=&limit=&offset=`, `GET /work-orders/{id}`,
   `GET /work-orders/{id}/document`, `POST /work-orders`, `PUT /work-orders/{id}` (con `revision`),
   `POST /work-orders/{id}/complete`, `POST /work-orders/{id}/cancel` (con `revision` y `reason`).
 - `q` busca por número exacto cuando es un entero; si no, por texto contenido (sin distinguir mayúsculas) en firma,

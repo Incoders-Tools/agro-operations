@@ -12,7 +12,8 @@ related: [ordenes-de-trabajo, proveedores, procedencia]
 ## Para qué sirve
 
 Lista a quienes ejecutan las labores en el campo. Cada OT lleva un contratista, y su nombre sale impreso en la OT. Los
-contratistas son un catálogo propio, separado de Proveedores, porque las OT los referencian.
+contratistas son un catálogo propio, separado de Proveedores, porque las OT los referencian. Se abre desde el menú en
+**Catálogos → Contratistas**, junto a Proveedores, porque se cargan pocas veces y casi no se editan.
 
 ## Conceptos
 

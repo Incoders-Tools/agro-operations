@@ -5,6 +5,7 @@ import { api, send } from './api.mjs';
 import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
+import { tableViewClass, useSectionLayout, ViewToggle } from './layout.jsx';
 import { Busy, RecordDetail, SectionHeader, usePending } from './records.jsx';
 import {
   emptySeedAnalysis, formatNumber, fractions, searchSeeds, seedFromRecord, seedPayload, seedProblem, seedQuery, seedingRate, treatments,
@@ -190,6 +191,8 @@ export default function SeedAnalysesSection({ identity }) {
   })()), [filters, trackRows]);
   useEffect(() => { loadRefs(); }, [loadRefs]);
   useEffect(() => { loadRows(); }, [loadRows]);
+  // round-density S16: the list shows as a table or as cards.
+  const { view: listView, setView: setListView } = useSectionLayout('seed-analyses');
 
   function saved(analysis, edited) {
     setNotice(`Análisis de semillas ${edited ? 'actualizado' : 'creado'}.`);
@@ -215,7 +218,8 @@ export default function SeedAnalysesSection({ identity }) {
     {view.mode === 'list' && <section className="bo-list" aria-label="Listado de análisis de semillas">
       <div className="bo-section-head"><h2>Análisis</h2><div>
         <button type="button" disabled={!loaded.refs || refsLoading} onClick={() => show({ mode: 'form', record: null })}>Nuevo análisis</button>
-        <button type="button" disabled={refsLoading || rowsLoading} onClick={() => { setNotice(''); loadRows(); loadRefs(); }}>Actualizar</button></div></div>
+        <button type="button" disabled={refsLoading || rowsLoading} onClick={() => { setNotice(''); loadRows(); loadRefs(); }}>Actualizar</button>
+        <ViewToggle id="bo-view-seed-analyses" view={listView} onChange={setListView} /></div></div>
       <div className="bo-filters">
         <ComboField id="bo-seed-filter-client" label="Cliente" required={false} value={filters.clientId} options={options(refs.clients)} none="Todos"
           onChange={clientId => setFilters(current => ({ ...current, clientId }))} />
@@ -226,7 +230,7 @@ export default function SeedAnalysesSection({ identity }) {
       </div>
       <Busy ready={loaded.rows && loaded.refs} busy={rowsLoading || refsLoading} label="Cargando análisis de semillas…">
       {!shown.length ? <p className="bo-empty">{filtered ? 'Ningún análisis coincide con los filtros o la búsqueda.' : 'Aún no hay análisis de semillas. Crea el primero con “Nuevo análisis”.'}</p> :
-        <table className="bo-table"><thead><tr><th>Cultivo y variedad</th><th>Cliente</th><th>Fecha</th><th>PG con curasemilla</th><th>PG sin curasemilla</th><th>P1000</th></tr></thead>
+        <table className={tableViewClass(listView)}><thead><tr><th>Cultivo y variedad</th><th>Cliente</th><th>Fecha</th><th>PG con curasemilla</th><th>PG sin curasemilla</th><th>P1000</th></tr></thead>
           <tbody>{shown.map(row => <tr key={row.id}>
             <td data-label="Cultivo"><button type="button" className="bo-link" onClick={() => show({ mode: 'detail', id: row.id })}>{title(row, refs)}</button></td>
             <td data-label="Cliente">{nameOf(refs.clients, row.clientId) ?? 'Sin referencia'}</td>

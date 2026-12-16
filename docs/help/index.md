@@ -2,6 +2,13 @@
 
 Una ayuda por pantalla del backoffice. Formato, carga en la interfaz y regla de revisión: [README](README.md).
 
+**Controles comunes** (revisado 2026-12-16). En las pantallas con un formulario de alta al costado (catálogos,
+Clientes, Proveedores, Personal, Usuarios, Análisis de suelo y Planificación), el botón **Ocultar formulario** de la
+barra del formulario lo esconde y el listado ocupa todo el ancho; **Nuevo ...**, en el encabezado del listado, lo vuelve
+a mostrar. Con el formulario oculto, **Editar** lo abre solo para esa edición; **Fijar formulario** lo deja visible.
+Cada listado tiene el selector **Vista**: **Lista** o **Tarjetas**, todas del mismo tamaño. Las dos elecciones se
+guardan para tu usuario en cada pantalla: se aplican al instante y te siguen en cualquier navegador.
+
 | Clave | Título | Resumen |
 | --- | --- | --- |
 | [ordenes-de-trabajo](ordenes-de-trabajo.md) | Órdenes de trabajo | Alta, búsqueda, edición, cierre e impresión de las órdenes de trabajo (OT), numeradas por firma comercial. |

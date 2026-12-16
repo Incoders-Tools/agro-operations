@@ -232,13 +232,58 @@ export const orderPageSize = 100;
 /** The most summaries one request returns: a plot's orders are read in one request of this size. */
 export const plotOrderLimit = 500;
 
-/** The list request: search text, firm, status, plot and the page (limit, offset), each only when set. */
-export function orderQuery({ firmId, status, q, plotId, limit, offset }) {
+/**
+ * round-density S17: the OT list columns that sort, by their API key. Numbers and dates start from the largest (newest),
+ * text from A. The default order is the API's own (newest first), which equals the date descending.
+ */
+export const orderSortColumns = [
+  { key: 'number', label: 'Nº' }, { key: 'date', label: 'Fecha' }, { key: 'firm', label: 'Firma' }, { key: 'labor', label: 'Labor' },
+  { key: 'field', label: 'Campos' }, { key: 'status', label: 'Estado' },
+];
+const sortKeys = new Set(orderSortColumns.map(column => column.key));
+export const defaultOrderSort = Object.freeze({ key: 'date', dir: 'desc' });
+export const firstSortDirection = key => key === 'number' || key === 'date' ? 'desc' : 'asc';
+
+/** The order after a click on the header of `key`: that column in its first direction, or the other one when it is already sorted. */
+export function nextOrderSort(current, key) {
+  if (current?.key === key) return { key, dir: current.dir === 'asc' ? 'desc' : 'asc' };
+  return { key, dir: firstSortDirection(key) };
+}
+
+/** A header's aria-sort and arrow: only the sorted column has them. */
+export function sortState(sort, key) {
+  if (sort?.key !== key) return { ariaSort: undefined, arrow: '' };
+  return sort.dir === 'asc' ? { ariaSort: 'ascending', arrow: '↑' } : { ariaSort: 'descending', arrow: '↓' };
+}
+
+const directionWords = {
+  number: ['descendente', 'ascendente'], date: ['más reciente primero', 'más antigua primero'],
+};
+/** "Ordenar por" of the cards view: every column in both directions, its first direction first; values are "key:dir". */
+export const orderSortOptions = orderSortColumns.flatMap(({ key, label }) => {
+  const [desc, asc] = directionWords[key] ?? ['Z-A', 'A-Z'];
+  const options = { desc: { value: `${key}:desc`, label: `${label} (${desc})` }, asc: { value: `${key}:asc`, label: `${label} (${asc})` } };
+  return firstSortDirection(key) === 'desc' ? [options.desc, options.asc] : [options.asc, options.desc];
+});
+
+/** The order of a "key:dir" option; the default order for anything else. */
+export function readOrderSortOption(value) {
+  const [key, dir] = text(value).split(':');
+  return sortKeys.has(key) && (dir === 'asc' || dir === 'desc') ? { key, dir } : defaultOrderSort;
+}
+
+/**
+ * The list request: search text, firm, status, plot, the order (sort, dir: S17) and the page (limit, offset), each only
+ * when set. The default order (newest first) and unknown keys send no order.
+ */
+export function orderQuery({ firmId, status, q, plotId, sort, dir, limit, offset }) {
   const params = new URLSearchParams();
   if (firmId) params.set('firmId', firmId);
   if (status) params.set('status', status);
   if (text(q).trim()) params.set('q', text(q).trim());
   if (plotId) params.set('plotId', plotId);
+  const isDefault = sort === defaultOrderSort.key && dir === defaultOrderSort.dir;
+  if (sortKeys.has(sort) && (dir === 'asc' || dir === 'desc') && !isDefault) { params.set('sort', sort); params.set('dir', dir); }
   if (Number.isInteger(limit)) params.set('limit', String(limit));
   if (Number.isInteger(offset)) params.set('offset', String(offset));
   const query = params.toString();

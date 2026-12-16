@@ -6,6 +6,7 @@ import { ComboField, Field, useFocusAfterRender } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { InputPicker, Select } from './providers.jsx';
+import { tableViewClass, useSectionLayout, ViewToggle } from './layout.jsx';
 import { Busy, RecordDetail, SectionHeader, usePending } from './records.jsx';
 import {
   comparisonPayload, comparisonQuery, comparisonStatuses, comparisonTable, currencies, decidePayload, emptyQuote, formatMoney, newQuoteLine,
@@ -328,6 +329,8 @@ export default function QuoteComparisonsSection({ identity, initial = {} }) {
   useEffect(() => { loadRows(); }, [loadRows]);
 
   const show = next => { setView(next); setNotice(''); setError(''); };
+  // round-density S16: the list shows as a table or as cards.
+  const { view: listView, setView: setListView } = useSectionLayout('quote-comparisons');
   return <>
     <SectionHeader identity={identity} title="Comparación de presupuestos" count={view.mode === 'list' && loaded.rows ? rows.length : undefined}
       description="Presupuestos de distintos proveedores para un cliente: compara precios por producto, elige uno y deja el motivo." />
@@ -342,7 +345,8 @@ export default function QuoteComparisonsSection({ identity, initial = {} }) {
     {view.mode === 'list' && <section className="bo-list" aria-label="Listado de comparaciones de presupuestos">
       <div className="bo-section-head"><h2>Comparaciones</h2><div>
         <button type="button" disabled={!loaded.refs || refsLoading} onClick={() => show({ mode: 'new' })}>Nueva comparación</button>
-        <button type="button" disabled={refsLoading || rowsLoading} onClick={() => { setNotice(''); loadRows(); loadRefs(); }}>Actualizar</button></div></div>
+        <button type="button" disabled={refsLoading || rowsLoading} onClick={() => { setNotice(''); loadRows(); loadRefs(); }}>Actualizar</button>
+        <ViewToggle id="bo-view-quote-comparisons" view={listView} onChange={setListView} /></div></div>
       <div className="bo-filters">
         <ComboField id="bo-cmp-filter-client" label="Cliente" required={false} value={filters.clientId} options={options(refs.clients)} none="Todos"
           onChange={clientId => setFilters(current => ({ ...current, clientId }))} />
@@ -351,7 +355,7 @@ export default function QuoteComparisonsSection({ identity, initial = {} }) {
       </div>
       <Busy ready={loaded.rows && loaded.refs} busy={rowsLoading || refsLoading} label="Cargando comparaciones…">
       {!rows.length ? <p className="bo-empty">{filters.clientId || filters.status ? 'Ninguna comparación coincide con los filtros.' : 'Aún no hay comparaciones. Crea la primera con “Nueva comparación”.'}</p> :
-        <table className="bo-table"><thead><tr><th>Título</th><th>Cliente</th><th>Fecha de solicitud</th><th>Estado</th></tr></thead>
+        <table className={tableViewClass(listView)}><thead><tr><th>Título</th><th>Cliente</th><th>Fecha de solicitud</th><th>Estado</th></tr></thead>
           <tbody>{rows.map(row => <tr key={row.id}>
             <td data-label="Título"><button type="button" className="bo-link" onClick={() => show({ mode: 'detail', id: row.id })}>{row.title}</button></td>
             <td data-label="Cliente">{nameOf(refs.clients, row.clientId)}</td>

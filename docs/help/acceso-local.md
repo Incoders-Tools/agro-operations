@@ -84,8 +84,9 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
 **Moverse por el menú lateral**
 
 1. Arriba del menú están las secciones de uso diario: **Órdenes de trabajo**, **Buscar lote**, **Cuaderno de campo**,
-   **Clientes**, **Insumos**, **Contratistas** y **Comparación de presupuestos**. Debajo, los grupos **Catálogos**,
-   **Planificación**, **Auditoría**, **Administración** y **Documentación**. **Cuaderno de campo** se abre en su
+   **Clientes** e **Insumos**. Debajo, los grupos **Catálogos** (con **Proveedores** y **Contratistas** primero),
+   **Planificación** (con **Comparación de presupuestos** primero), **Auditoría**, **Administración** y
+   **Documentación**. **Cuaderno de campo** se abre en su
    propia página, /cuaderno; para volver usa **Volver al sistema**.
 2. Pulsa el nombre de un grupo para abrirlo o cerrarlo. Al abrir uno se cierran los demás; puedes cerrar todos, también
    el que contiene la sección abierta.

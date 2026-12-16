@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.mjs';
+import { PanelShowButton, usePanelLayout } from './layout.jsx';
 import { Busy, RecordDetail, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import SoilAnalysesPanel from './soil-analyses.jsx';
 import { ClientProviderLinks, providerLabel } from './providers.jsx';
@@ -52,6 +53,8 @@ export default function ClientsSection({ identity, navigate, initial }) {
   useEffect(() => { if (path.fieldId) load('plots', `fieldId=${path.fieldId}`).then(settle('fieldId', path.fieldId)); }, [path.fieldId, load]);
   useEffect(() => { if (path.plotId) load('plot-crops', `plotId=${path.plotId}`).then(settle('plotId', path.plotId)); }, [path.plotId, load]);
   const ready = loaded.base && ['clientId', 'fieldId', 'plotId'].every(key => !path[key] || loaded[key] === path[key]);
+  // round-density S14: the side form can be hidden; an edit or a "Nuevo ..." of a level shows it for that record.
+  const panel = usePanelLayout('clients', { editing: Boolean(editor) });
 
   const client = rows.clients.find(row => row.id === path.clientId);
   const field = path.clientId && rows.fields.find(row => row.id === path.fieldId && row.clientId === path.clientId);
@@ -122,10 +125,11 @@ export default function ClientsSection({ identity, navigate, initial }) {
     </ol></nav>
     {notice && <p className="bo-notice" role="status">{notice}</p>}
     {error && <p className="bo-error" role="alert">{error}</p>}
-    <Busy ready={ready} busy={loading} className="bo-columns"
+    <Busy ready={ready} busy={loading} className={panel.columns}
       label={path.plotId ? 'Cargando lote…' : path.fieldId ? 'Cargando campo…' : path.clientId ? 'Cargando cliente…' : 'Cargando clientes…'}>
       <div className="bo-stack">
       {!level && <RecordList entity="clients" rows={rows.clients} searchable onRefresh={refresh('clients')}
+        actions={<PanelShowButton panel={panel} label="Nuevo cliente" />}
         onSelect={row => go({ clientId: row.id, fieldId: null, plotId: null })} selectLabel="Ver campos y lotes" onEdit={row => open('clients', row)}
         detail={row => [clientCounts(totals.fields, totals.plots, row.id), entities.clients.detail(row)].filter(Boolean).join(' · ')}
         description="Abre un cliente para ver y cargar sus firmas comerciales, sus campos y los lotes de cada campo."
@@ -167,7 +171,8 @@ export default function ClientsSection({ identity, navigate, initial }) {
     </div>
       <RecordForm key={`${target.entity}-${target.record?.id ?? 'new'}-${formKey}`} entity={target.entity} record={target.record}
         parent={parent} optionSets={optionSets} csrfToken={identity.csrfToken} missing={missing} context={context}
-        onCancel={editor ? () => { setEditor(null); setFormKey(key => key + 1); } : undefined} onSaved={result => saved(target.entity, target.record, result)} />
+        onCancel={editor ? () => { setEditor(null); setFormKey(key => key + 1); } : undefined} onSaved={result => saved(target.entity, target.record, result)}
+        panel={panel} />
     </Busy>
   </>;
 }

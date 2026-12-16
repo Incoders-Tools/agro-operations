@@ -24,15 +24,15 @@ export const landingFor = entry => entryLandings[entry] ?? landingSection;
 // An item with `href` is a link to its own full page (notebook-look S2: the notebook opens at /cuaderno, outside the shell).
 export const navigationPinned = [
   { key: 'work-orders', title: 'Órdenes de trabajo' }, { key: 'plot-search', title: 'Buscar lote' },
-  { key: 'field-notebook', title: 'Cuaderno de campo', href: '/cuaderno' }, entity('clients'), entity('inputs'), entity('contractors'),
-  { key: 'quote-comparisons', title: 'Comparación de presupuestos' },
+  { key: 'field-notebook', title: 'Cuaderno de campo', href: '/cuaderno' }, entity('clients'), entity('inputs'),
 ];
 
-// Planning and audit titles repeat generic.jsx genericGroups, which a node test cannot import.
+// Planning and audit titles repeat generic.jsx genericGroups, which a node test cannot import. Contratistas sits in
+// Catálogos (round-density S20: new ones are rare and seldom edited) and Comparación de presupuestos opens Planificación (S18).
 export const navigationGroups = [
-  { key: 'catalogs', title: 'Catálogos', items: [...['providers', 'labor-types', 'stages', 'crops', 'campaigns'].map(entity),
+  { key: 'catalogs', title: 'Catálogos', items: [...['providers', 'contractors', 'labor-types', 'stages', 'crops', 'campaigns'].map(entity),
     { key: 'soil-analyses', title: 'Análisis de suelo' }, { key: 'seed-analyses', title: 'Análisis de semillas' }] },
-  { key: 'planning', title: 'Planificación', items: [
+  { key: 'planning', title: 'Planificación', items: [{ key: 'quote-comparisons', title: 'Comparación de presupuestos' },
     { key: 'plot-campaign-areas', title: 'Superficie por campaña' }, { key: 'recipes', title: 'Recetas' }, { key: 'recipe-lines', title: 'Líneas de receta' }] },
   { key: 'audit', title: 'Auditoría', items: [{ key: 'import-records', title: 'Procedencia' }] },
   { key: 'administration', title: 'Administración', items: [{ key: 'staff', title: 'Personal' }] },

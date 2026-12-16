@@ -6,13 +6,15 @@ import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx
 import { focusNextEmpty, submitButton } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
+import { tableViewClass, useSectionLayout, ViewToggle } from './layout.jsx';
 import { Busy, Loading, SectionHeader, usePending } from './records.jsx';
 import { fieldPlotCount, optionLabel, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 import {
-  clientFirms, costTotals, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, importedBadge, isImported, laborLabel,
-  laborOptionGroups, lineCost, lineTotal, newLine, orderFromRecord, orderLabel, orderPageSize, orderPagesIdle, orderPagesReducer, orderPagesView, orderPayload,
-  orderQuery, plotCropPrefill, plotGroups, responsibleLabel, responsibleNote, statusFilters, statuses, workedTotal, formatAmount } from './work-orders.mjs';
+  clientFirms, costTotals, defaultOrderSort, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, importedBadge, isImported,
+  laborLabel, laborOptionGroups, lineCost, lineTotal, newLine, nextOrderSort, orderFromRecord, orderLabel, orderPageSize, orderPagesIdle, orderPagesReducer,
+  orderPagesView, orderPayload, orderQuery, orderSortColumns, orderSortOptions, plotCropPrefill, plotGroups, readOrderSortOption, responsibleLabel,
+  responsibleNote, sortState, statusFilters, statuses, workedTotal, formatAmount } from './work-orders.mjs';
 
 // Catalogs the list, form and detail resolve ids against; firms come back with their next work order number. The
 // responsible engineer is chosen among the active engineers of the staff (S3).
@@ -446,13 +448,17 @@ function OrderDetail({ id, refs, csrfToken, onEdit, onBack, onChanged }) {
 }
 
 // Work orders (S5): list with search, firm and status filters, alta, detail, edit, complete, cancel and print. The list
-// reads pages of orderPageSize; "Cargar más" appends the next one and any filter or search starts again (S3).
+// reads pages of orderPageSize; "Cargar más" appends the next one and any filter or search starts again (S3). Every
+// column header sorts the whole filtered list on the server (round-density S17); a new order also starts again, and
+// "Cargar más" keeps it. The list shows as a table or as cards (S16); the cards order with "Ordenar por".
 export default function WorkOrdersSection({ identity, navigate }) {
   const [refs, setRefs] = useState(() => Object.fromEntries(references.map(key => [key, []])));
   const [pages, dispatchPages] = useReducer(orderPagesReducer, orderPagesIdle);
   const orders = pages.rows;
   const paging = orderPagesView(pages);
   const [filters, setFilters] = useState({ firmId: '', status: '', q: '' });
+  const [sort, setSort] = useState(defaultOrderSort);
+  const { view: listView, setView: setListView } = useSectionLayout('work-orders');
   const [term, setTerm] = useState('');
   const request = useRef(0);
   // view: { mode: 'list' } | { mode: 'detail', id } | { mode: 'form', record }
@@ -474,17 +480,17 @@ export default function WorkOrdersSection({ identity, navigate }) {
     const current = ++request.current;
     dispatchPages({ type: 'load' });
     try {
-      const { data, total } = await apiPage(orderQuery({ ...filters, limit: orderPageSize, offset: 0 }));
+      const { data, total } = await apiPage(orderQuery({ ...filters, sort: sort.key, dir: sort.dir, limit: orderPageSize, offset: 0 }));
       if (current === request.current) { dispatchPages({ type: 'page', rows: data, total, offset: 0 }); setError(''); }
     } catch (cause) { if (current === request.current) { dispatchPages({ type: 'failed' }); setError(cause.message); } }
     finally { if (current === request.current) setLoaded(state => ({ ...state, orders: true })); }
-  })()), [filters, trackOrders]);
+  })()), [filters, sort, trackOrders]);
   async function loadMore() {
     const current = ++request.current;
     const offset = paging.nextOffset;
     dispatchPages({ type: 'more' });
     try {
-      const { data, total } = await apiPage(orderQuery({ ...filters, limit: orderPageSize, offset }));
+      const { data, total } = await apiPage(orderQuery({ ...filters, sort: sort.key, dir: sort.dir, limit: orderPageSize, offset }));
       if (current === request.current) dispatchPages({ type: 'page', rows: data, total, offset });
     } catch (cause) { if (current === request.current) { dispatchPages({ type: 'failed' }); setError(cause.message); } }
   }
@@ -520,7 +526,8 @@ export default function WorkOrdersSection({ identity, navigate }) {
     {view.mode === 'list' && <section className="bo-list" aria-label="Listado de órdenes de trabajo">
       <div className="bo-section-head"><h2>Órdenes</h2><div>
         <button type="button" disabled={!refsReady} onClick={() => show({ mode: 'form', record: null })}>Nueva orden</button>
-        <button type="button" disabled={refsLoading || ordersLoading} onClick={() => { setNotice(''); loadOrders(); loadRefs(); }}>Actualizar</button></div></div>
+        <button type="button" disabled={refsLoading || ordersLoading} onClick={() => { setNotice(''); loadOrders(); loadRefs(); }}>Actualizar</button>
+        <ViewToggle id="bo-view-work-orders" view={listView} onChange={setListView} /></div></div>
       <div className="bo-filters">
         <Field id="bo-wo-filter-q" label="Buscar" optional hint="Número, firma, campo, lote o código de lote.">{hintId =>
           <input id="bo-wo-filter-q" type="search" value={term} aria-describedby={hintId} onChange={event => setTerm(event.target.value)} />}</Field>
@@ -528,10 +535,19 @@ export default function WorkOrdersSection({ identity, navigate }) {
           onChange={firmId => setFilters(current => ({ ...current, firmId }))} />
         <Select id="bo-wo-filter-status" label="Estado" required={false} value={filters.status} options={statusFilters} placeholder="Todos"
           onChange={status => setFilters(current => ({ ...current, status }))} />
+        {/* S17: the cards have no column headers, so they order here, with the same keys. */}
+        {listView === 'cards' && <Field id="bo-wo-sort" label="Ordenar por">{hintId =>
+          <select id="bo-wo-sort" value={`${sort.key}:${sort.dir}`} aria-describedby={hintId}
+            onChange={event => setSort(readOrderSortOption(event.target.value))}>{optionNodes(orderSortOptions)}</select>}</Field>}
       </div>
       <Busy ready={loaded.orders && loaded.refs} busy={ordersLoading || refsLoading} label="Cargando órdenes…">
       {!orders.length ? <p className="bo-empty">{filters.firmId || filters.status || filters.q.trim() ? 'Ninguna orden coincide con la búsqueda o los filtros.' : 'Aún no hay órdenes de trabajo. Emite la primera con “Nueva orden”.'}</p> :
-        <table className="bo-table bo-orders"><thead><tr><th>Nº</th><th>Fecha</th><th>Firma</th><th>Labor</th><th>Campos</th><th>Estado</th><th><span className="bo-sr">Acciones</span></th></tr></thead>
+        <table className={tableViewClass(listView, 'bo-table bo-orders')}><thead><tr>{orderSortColumns.map(column => {
+          const { ariaSort, arrow } = sortState(sort, column.key);
+          return <th key={column.key} aria-sort={ariaSort}><button type="button" id={`bo-wo-sort-${column.key}`} className="bo-sort"
+            onClick={() => setSort(current => nextOrderSort(current, column.key))}>{column.label}
+            <span className="bo-sort-arrow" aria-hidden="true">{arrow}</span></button></th>;
+        })}<th><span className="bo-sr">Acciones</span></th></tr></thead>
           <tbody>{orders.map(order => {
             const firm = byId(refs['commercial-firms'], order.firmId);
             return <tr key={order.id}>

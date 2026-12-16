@@ -627,3 +627,65 @@
 .bo-lot-area{justify-self:end;text-align:right}
 /* S12: a quote line's input picker takes two cells, so the chosen input reads whole. */
 @media(min-width:561px){.bo-quote-line>.bo-field:has(.bo-combobox){grid-column:span 2}}
+/* round-density T3 (odd/tasks/round-density-notes-dashboard.md): the per-user create panel (S14), the List/Cards switch
+   (S16) and the sortable OT headers (S17). layout.jsx renders the controls; the user's choices live in its store. */
+.bo-section-head>div{align-items:center;gap:4px 8px}
+/* S16: a segmented control of two pressed-state buttons. */
+.bo-view-toggle{display:inline-flex;flex:none;border:1px solid var(--brand-line);border-radius:6px;overflow:hidden;background:var(--brand-paper)}
+.bo-app .bo-view-toggle button{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin:0;padding:6px 10px;border:0;border-radius:0;background:transparent;
+  color:var(--brand-text-soft);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.bo-app .bo-view-toggle button+button{border-left:1px solid var(--brand-line)}
+.bo-app .bo-view-toggle button[aria-pressed=true]{background:var(--brand-tint);color:var(--brand-primary);font-weight:700}
+.bo-app .bo-view-toggle button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:-2px}
+@media(max-width:560px){.bo-view-toggle span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+/* S16: cards of one size, in as many columns as fit; a card keeps the row's text and actions. */
+.bo-app .bo-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));grid-auto-rows:1fr;gap:12px;align-content:start}
+.bo-app .bo-list ul.bo-cards{padding:3px;margin:0 -3px}
+.bo-app .bo-list ul.bo-cards>li,.bo-app .bo-columns .bo-list ul.bo-scroll.bo-cards>li{flex-direction:column;align-items:stretch;justify-content:space-between;gap:8px;
+  min-width:0;padding:14px;border:1px solid var(--brand-line);border-radius:6px;background:var(--brand-paper)}
+.bo-app .bo-list ul.bo-cards>li>button{align-self:flex-start}
+.bo-app .bo-list ul.bo-cards>li.bo-current{box-shadow:none;border-color:var(--brand-primary);background:var(--brand-tint)}
+@media(min-width:1200px){.bo-app .bo-columns .bo-list ul.bo-scroll.bo-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}}
+/* S16: a table in the cards view shows each row as a labelled card (the column names come from data-label). */
+.bo-table.bo-table-cards,.bo-table.bo-table-cards tbody{display:block}
+.bo-table.bo-table-cards thead{display:none}
+.bo-app .bo-table.bo-table-cards tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));grid-auto-rows:1fr;gap:12px}
+.bo-table.bo-table-cards tr{display:grid;align-content:start;gap:6px;min-width:0;padding:14px;border:1px solid var(--brand-line);border-radius:6px;background:var(--brand-paper)}
+.bo-table.bo-table-cards td{display:grid;grid-template-columns:minmax(80px,max-content) minmax(0,1fr);gap:8px;padding:0;border:0;text-align:left;white-space:normal}
+.bo-table.bo-table-cards td::before{content:attr(data-label);font-size:12px;font-weight:700;color:var(--brand-label)}
+/* S17: the OT column headers are buttons; the sorted one carries its arrow (and aria-sort on the th). */
+.bo-app .bo-table th .bo-sort{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;
+  text-align:left;text-decoration:none;cursor:pointer}
+.bo-app .bo-table th .bo-sort:hover{color:var(--brand-primary)}
+.bo-app .bo-table th[aria-sort] .bo-sort{color:var(--brand-ink)}
+.bo-sort-arrow{display:inline-block;min-width:1ch}
+/* S14: the panel's own control (in its top bar) and the "Nuevo" button of a hidden panel (in the list header). */
+.bo-form-topbar .bo-panel-toggle{flex:none;width:36px;height:36px;padding:0;border-radius:50%;border:1px solid var(--brand-line);background:var(--brand-paper);color:var(--brand-ink)}
+.bo-form-topbar .bo-panel-toggle:hover{border-color:var(--brand-primary);color:var(--brand-primary)}
+.bo-app .bo-section-head .bo-panel-show{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--brand-primary);border-radius:3px;
+  color:var(--brand-primary);font-weight:700;text-decoration:none}
+.bo-app .bo-section-head .bo-panel-show:hover{background:var(--brand-tint)}
+/* S14: a hidden panel gives its column to the list. It stays in the page, invisible and out of the tab order, so it can
+   slide out and back in; the slide starts only after the first paint (.bo-panel-motion), so a stored choice never moves
+   the page on load. Up to 950 px the panel is under the list and simply goes away. */
+@media(min-width:951px){
+  .bo-app .bo-columns.bo-panel-hidden{grid-template-columns:minmax(0,1fr) minmax(0,0fr);column-gap:0}
+  .bo-columns.bo-panel-hidden>:nth-child(2){visibility:hidden;opacity:0;transform:translateX(32px);overflow:hidden;min-width:0;padding-left:0;padding-right:0;border-width:0}
+}
+@media(max-width:950px){.bo-columns.bo-panel-hidden>:nth-child(2){display:none}}
+@media(prefers-reduced-motion:no-preference){
+  .bo-columns.bo-panel-motion{transition:grid-template-columns .2s ease,column-gap .2s ease}
+  .bo-columns.bo-panel-motion>:nth-child(2){transition:transform .2s ease,opacity .2s ease,visibility 0s linear 0s}
+  .bo-columns.bo-panel-motion.bo-panel-hidden>:nth-child(2){transition:transform .2s ease,opacity .2s ease,visibility 0s linear .2s}
+}
+/* S16: Buscar lote as one row per plot: code and name, field and client, and the area on one line from 700 px. */
+.bo-lot-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:4px 0 12px}
+.bo-lot-bar .bo-lot-count{margin:0}
+.bo-app .bo-lot-results.bo-lot-list{grid-template-columns:minmax(0,1fr);gap:6px}
+.bo-lot-list .bo-lot-card{min-height:52px;padding:8px 14px}
+@media(min-width:700px){
+  .bo-app .bo-lot-results.bo-lot-list{grid-template-columns:minmax(0,1fr)}
+  .bo-lot-list .bo-lot-card{grid-template-columns:minmax(0,2fr) minmax(0,2fr) auto}
+  .bo-lot-list .bo-lot-card small{grid-column:2;grid-row:1}
+  .bo-lot-list .bo-lot-area{grid-column:3;grid-row:1}
+}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { api, apiPage } from './api.mjs';
 import { formatNumber, samplingMethods, sortSoilAnalyses } from './analyses.mjs';
 import { nextOrderBatch, pinnedOrders, plotOrdersIdle, plotOrdersReducer, plotOrdersStatus } from './field-notebook.mjs';
+import { useSectionLayout, ViewToggle } from './layout.jsx';
 import { OrderStatus, PrintLink } from './orders.jsx';
 import { plotAreaLabel, plotCropLines, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
 import { Loading } from './records.jsx';
@@ -185,6 +186,8 @@ export default function PlotSearchSection({ navigate }) {
       'providers?kind=laboratorio_suelos'].map(path => api(path)));
     return { 'commercial-firms': firms, campaigns, crops, 'labor-types': labors, labs };
   });
+  // round-density S16: the results show as cards (the default) or as one row per plot.
+  const { view, setView } = useSectionLayout('plot-search', { view: 'cards' });
   const index = useMemo(() => base.data ? plotSearchIndex(base.data) : [], [base.data]);
   const found = useMemo(() => searchPlots(index, term), [index, term]);
   const entry = plotId ? index.find(item => item.plot.id === plotId) : null;
@@ -231,13 +234,16 @@ export default function PlotSearchSection({ navigate }) {
       <input id="bo-lot-search" type="search" inputMode="search" enterKeyHint="search" autoComplete="off" spellCheck={false} autoFocus
         placeholder="Código, lote, campo o cliente" value={term} onChange={event => setTerm(event.target.value)} aria-describedby="bo-lot-count" />
     </div>
-    <p id="bo-lot-count" className="bo-lot-count" role="status">
-      {!total ? 'Aún no hay lotes cargados.' : term.trim() ? `${found.total} de ${total} lotes` : `${total} lotes`}
-      {found.more && <> · Se muestran {searchLimit}: refina la búsqueda.</>}</p>
+    <div className="bo-lot-bar">
+      <p id="bo-lot-count" className="bo-lot-count" role="status">
+        {!total ? 'Aún no hay lotes cargados.' : term.trim() ? `${found.total} de ${total} lotes` : `${total} lotes`}
+        {found.more && <> · Se muestran {searchLimit}: refina la búsqueda.</>}</p>
+      <ViewToggle id="bo-view-plot-search" view={view} onChange={setView} />
+    </div>
     {total > 0 && !found.total ? <p className="bo-empty">Sin lotes para “{term.trim()}”. Prueba con parte del código o del nombre.</p> :
       // round-density S1: every card has the same size; a long code, name or "field · client" ends in an ellipsis and
       // reads whole as its tooltip.
-      <ul className="bo-lot-results" id="bo-lot-results">{found.results.map(({ plot, field, client }) => {
+      <ul className={view === 'list' ? 'bo-lot-results bo-lot-list' : 'bo-lot-results'} id="bo-lot-results">{found.results.map(({ plot, field, client }) => {
         const place = [field?.name ?? 'Campo sin referencia', client?.name ?? 'Cliente sin referencia'].join(' · ');
         return <li key={plot.id}>
           <button type="button" id={`bo-lot-card-${plot.id}`} className="bo-lot-card" onClick={() => open(plot.id)}>

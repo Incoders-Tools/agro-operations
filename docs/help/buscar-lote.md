@@ -35,6 +35,8 @@ Si entras por /lotes, después de ingresar se abre esta pantalla; si entras por 
 2. Escribe en el buscador parte del código, del nombre del lote, del campo o del cliente. No importan mayúsculas ni
    acentos, y puedes combinar palabras: "norte 3" encuentra el lote 3 del campo Norte.
 3. Los resultados cambian mientras escribes. Si hay más de 50, la pantalla te pide que refines la búsqueda.
+4. Con **Vista**, junto a la cantidad de lotes, eliges **Tarjetas** (la vista inicial) o **Lista**, una fila por lote.
+   La elección se guarda para tu usuario.
 
 **Ver un lote**
 

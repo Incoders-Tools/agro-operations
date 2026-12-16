@@ -38,6 +38,12 @@ const paths = {
   menu: 'M4 6.5h16M4 12h16M4 17.5h16',
   close: 'M6 6l12 12M18 6L6 18',
   back: 'M19 12H5.5M11 5.5L4.5 12l6.5 6.5',
+  // round-density S14, S16: the create panel (hide, show, pin) and the list or cards view.
+  'panel-hide': 'M4 4h16v16H4zM14 4v16M8 9.5l2.5 2.5L8 14.5',
+  'panel-show': 'M4 4h16v16H4zM14 4v16M10.5 9.5L8 12l2.5 2.5',
+  pin: 'M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6',
+  'view-list': 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  'view-cards': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
 };
 
 /** One line icon by name; an unknown name draws a small dot, so a new section never breaks the menu. */

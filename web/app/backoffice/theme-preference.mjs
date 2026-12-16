@@ -3,7 +3,7 @@
 // the latest choice, never two at once, a stale revision reloaded and the choice sent again. A failed save never reverts
 // the screen; it only leaves `error` for Mi cuenta. Components subscribe to the store, so a change re-renders only them.
 
-import { resolveTheme, themeLabel } from './theme.mjs';
+import { readTheme, resolveTheme, themeLabel } from './theme.mjs';
 
 const idle = { theme: null, revision: 0, status: 'idle', saving: false, error: '', notice: '' };
 
@@ -103,10 +103,21 @@ export function createThemePreference({ apply, schedule, cancel, delay = 300 }) 
     timer = schedule(flush, delay);
   }
 
+  /**
+   * A preferences answer of another write (round-density S14: a layout save creates the row with revision 1). A newer
+   * revision becomes the one the next theme save sends, so it is not answered "Stale revision"; the screen never changes.
+   */
+  function observe(value) {
+    const revision = value?.revision;
+    if (!link || !Number.isInteger(revision) || revision <= state.revision) return;
+    if (readTheme(value.theme)) stored = value.theme;
+    set({ revision });
+  }
+
   return {
     get: () => state,
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
-    connect, disconnect, choose,
+    connect, disconnect, choose, observe,
   };
 }
 

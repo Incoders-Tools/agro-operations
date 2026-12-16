@@ -82,9 +82,11 @@ test('the stored menu state round-trips, keeps "all closed" and ignores invalid 
 
 test('the menu pins the primary sections and groups the rest, with every section still reachable', () => {
   assert.deepEqual(navigationPinned.map(item => item.key),
-    ['work-orders', 'plot-search', 'field-notebook', 'clients', 'inputs', 'contractors', 'quote-comparisons']);
+    ['work-orders', 'plot-search', 'field-notebook', 'clients', 'inputs']);
   assert.deepEqual(navigationGroups.map(group => group.key), ['catalogs', 'planning', 'audit', 'administration', 'documentation']);
-  assert.deepEqual(navigationGroups[0].items.map(item => item.key), ['providers', 'labor-types', 'stages', 'crops', 'campaigns', 'soil-analyses', 'seed-analyses']);
+  // round-density S20: Contratistas moved into Catálogos; S18: Comparación de presupuestos into Planificación.
+  assert.deepEqual(navigationGroups[0].items.map(item => item.key),
+    ['providers', 'contractors', 'labor-types', 'stages', 'crops', 'campaigns', 'soil-analyses', 'seed-analyses']);
   const reachable = [...navigationPinned, ...navigationGroups.flatMap(group => group.items)].map(item => item.key);
   // Buscar lote (odd/tasks/fit-screens-lot-search.md, S8), Cuaderno de campo (odd/tasks/field-notebook.md, S1) and
   // Análisis de suelo (odd/tasks/soil-section-provider-email.md, S1) are the sections added since.

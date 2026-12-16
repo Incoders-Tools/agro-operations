@@ -3,7 +3,7 @@ screen: comparacion-de-presupuestos
 title: Comparación de presupuestos
 summary: Compara presupuestos de varios proveedores para un cliente, producto por producto, y registra cuál conviene y por qué.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-12-16
 related: [clientes, proveedores, insumos]
 ---
 
@@ -13,6 +13,8 @@ related: [clientes, proveedores, insumos]
 
 Cuando un cliente recibe presupuestos de distintos proveedores, aquí los cargas, los comparas producto por producto y
 dejas registrada la elección con su motivo. La comparación queda guardada para consultarla después desde el cliente.
+Se abre desde el menú en **Planificación → Comparación de presupuestos**. El listado se ve como tabla o como
+tarjetas con el selector **Vista** (**Lista** o **Tarjetas**).
 
 ## Conceptos
 

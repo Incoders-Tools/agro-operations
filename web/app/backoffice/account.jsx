@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { identityName, identityRole, initialsOf, isPersonalAccount } from './accounts.mjs';
 import { api, send } from './api.mjs';
 import { Field } from './field.jsx';
+import { layoutPreference } from './layout.jsx';
+import { layoutStorageKey } from './layout-preference.mjs';
 import { usePageHelp } from './help-panel.jsx';
 import { PasswordChangeForm } from './password.jsx';
 import { applyTheme, lastIdentityKey, readTheme, themeLabel, themeStorageKey, toggleTheme } from './theme.mjs';
@@ -36,8 +38,11 @@ export function useThemePreference() {
 }
 
 /**
- * Connects the theme store to the logged-in identity: its cached theme applies at once, then the value stored in the API
- * wins (theme.mjs resolveTheme). The backoffice root calls it without subscribing, so it does not re-render on a change.
+ * Connects the theme store and the layout store (layout.jsx, round-density S14 and S16) to the logged-in identity: the
+ * cached theme and layout apply at once, then the values stored in the API win (theme.mjs resolveTheme; the layout
+ * merges per section). Both read the same first GET of /me/preferences. It runs before the first paint, so a section
+ * never shows its default layout first. A layout save may create the preferences row, so its answer's revision goes to
+ * the theme store. The backoffice root calls it without subscribing, so it does not re-render on a change.
  */
 export function useThemeConnection(identity) {
   // Nothing loads until a temporary password is changed: the API answers every other request with 403.
@@ -45,17 +50,29 @@ export function useThemeConnection(identity) {
   // The latest CSRF token, so a new session token does not reconnect (and drop a pending save).
   const csrfToken = useRef(identity?.csrfToken);
   csrfToken.current = identity?.csrfToken;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const storageKey = themeStorageKey(email);
     if (!storageKey) return undefined;
     writeLocal(lastIdentityKey, email.trim().toLowerCase());
+    const first = api('me/preferences');
+    first.catch(() => { /* each store reports or ignores its own failure */ });
+    let pending = first;
     themePreference.connect({
       local: readTheme(readLocal(storageKey)),
       cache: theme => writeLocal(storageKey, theme),
-      load: () => api('me/preferences'),
+      // The first read is shared with the layout store; a later one (after a stale revision) asks again.
+      load: () => { const read = pending ?? api('me/preferences'); pending = null; return read; },
       save: body => send('me/preferences', 'PUT', body, csrfToken.current),
     });
-    return () => themePreference.disconnect();
+    const layoutKey = layoutStorageKey(email);
+    layoutPreference.connect({
+      local: readLocal(layoutKey),
+      cache: layout => writeLocal(layoutKey, JSON.stringify(layout)),
+      load: () => first,
+      save: body => send('me/preferences/layout', 'PUT', body, csrfToken.current),
+      onSaved: value => themePreference.observe(value),
+    });
+    return () => { themePreference.disconnect(); layoutPreference.disconnect(); };
   }, [email]);
 }
 

@@ -6,6 +6,7 @@ import { sectionDescriptions } from './descriptions.mjs';
 import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
+import { PanelShowButton, PanelToggle, usePanelLayout } from './layout.jsx';
 import { Busy, RecordList, SectionHeader, usePending } from './records.jsx';
 import { entityPickerWidth, optionLabel, recipeStages, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
@@ -63,6 +64,9 @@ export default function GenericSection({ group, identity }) {
     finally { setLoaded(true); }
   })()), [group, meta, track]);
   useEffect(() => { refresh(); }, [refresh]);
+  // round-density S14: the form can be hidden; editing a record shows it for that edit. Procedencia has no form.
+  const panel = usePanelLayout(group, { editing: Boolean(editing) });
+  const newTitle = `${meta.feminine ? 'Nueva' : 'Nuevo'} ${meta.singular}`;
 
   function edit(row) {
     start({
@@ -104,13 +108,14 @@ export default function GenericSection({ group, identity }) {
   return <>
     <SectionHeader identity={identity} title={meta.title} description={sectionDescriptions[group]} count={loaded ? list.length : undefined} />
     {error && <p className="bo-error" role="alert">{error}</p>}
-    <Busy ready={loaded} busy={loading} label={`Cargando ${meta.title.toLowerCase()}…`} className="bo-columns">
+    <Busy ready={loaded} busy={loading} label={`Cargando ${meta.title.toLowerCase()}…`} className={meta.readOnly ? 'bo-columns' : panel.columns}>
       <RecordList entity={group} title="Registros" rows={list} onRefresh={refresh} label={meta.primaryLabel} selectedId={editing?.id}
+        actions={meta.readOnly ? undefined : <PanelShowButton panel={panel} label={newTitle} />}
         detail={meta.secondaryLabel ?? (row => `${meta.parents.map(parent => parentName(parent, row[parent.key])).join(' · ')} · Revisión ${row.revision}`)}
         onEdit={meta.readOnly ? undefined : edit} empty={`Aún no hay ${meta.title.toLowerCase()}. Crea el primer registro desde el formulario.`} />
-      {!meta.readOnly && <section className="bo-editor"><h2>{editing ? `Editar ${meta.singular}` : `${meta.feminine ? 'Nueva' : 'Nuevo'} ${meta.singular}`}</h2>
+      {!meta.readOnly && <section className="bo-editor"><h2>{editing ? `Editar ${meta.singular}` : newTitle}</h2>
         <ValidatedForm key={round} onSubmit={save}>
-          <FormTopBar id={`bo-${group}-form`} title={editing ? `Editar ${meta.singular}` : `${meta.feminine ? 'Nueva' : 'Nuevo'} ${meta.singular}`}
+          <FormTopBar id={`bo-${group}-form`} title={editing ? `Editar ${meta.singular}` : newTitle} panelToggle={<PanelToggle panel={panel} />}
             dirty={dirty} canDiscard={Boolean(editing)} onDiscard={() => { start(emptyForm, null); setError(''); }} busy={busy}
             disabled={!editing && !parentsReady} submitLabel={busy ? 'Guardando…' : editing ? 'Guardar cambios' : `Crear ${meta.singular}`} />
           {!editing && meta.parents.map(parent => <ComboField key={parent.key} id={`bo-parent-${parent.key}`} label={parent.label}
