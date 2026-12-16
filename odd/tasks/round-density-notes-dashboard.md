@@ -116,7 +116,7 @@ list and form side by side without page scroll at 1440x900, help docs updated wh
 - T4 (S2, S5, S19): plot detail and notebook density. worker | done
 - T5 (S15, S20 note, S21): engineer notes and producer chips; docs/engineer-questions Q23-Q25. worker | done
 - T6 (S22): plot dashboard. worker | done
-- T7: browser check, backup, push, deploy api and web by commit, staging check.
+- T7: browser check, backup, push, deploy api and web by commit, staging check. | in progress
 
 ## Log
 - L1 (owner, 2026-12-16, verbatim): "1. Los resultados del buscador de lotes deberian arrojar cards identicas en
@@ -188,4 +188,14 @@ list and form side by side without page scroll at 1440x900, help docs updated wh
   engineer note answers are append-only rows in a new table; the dashboard computes from existing endpoints in the
   browser and draws SVG; producers stay in the existing text column, one per line; Q23-Q25 are added to
   docs/engineer-questions.md for the notes.
+- L4 (T7 evidence): independent verify of 742c5ba: no blockers, 017 additive and rerunnable, no table rewrite, sort
+  whitelist safe, tax id lock without deadlocks; follow-up applied: the phone message names the six-digit minimum
+  (5d35c88). Local: the pre-017 dump failed (Git Bash path conversion) and the stack applied 017 anyway; data counts
+  unchanged (5,369 orders) and a post-017 dump was taken (.local/backups/after-017.dump). The browser check found
+  /backoffice 500 because T3 named a module layout.jsx (Next route file): renamed to layout-controls.jsx with a
+  guard test (6650a53). It also found the plot order number hidden by the firm, duplicate status pills, mid-word
+  breaks, a narrow plot page, cut notebook codes and empty forage values labelled as examples: fixed (ff33d79) and
+  re-measured (one 49 px row per order, 1 pill, no broken values, codes whole, 5 KPI in one row, 0 overflow at 390).
+  Staging pre-check (read-only): 0 phones failing the new rule, 0 shared provider tax ids, 0 client emails failing
+  the email rule; Railway backup before-017-layout-notes.
 
