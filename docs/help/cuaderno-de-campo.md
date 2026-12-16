@@ -29,7 +29,7 @@ navegador con el lote abierto para compartirlo: quien lo abre ve ese lote, tambi
 
 | Parte | Qué muestra |
 | --- | --- |
-| Índice de lotes | **Explorar · Lotes**, con la cantidad de lotes, el buscador y la lista: código, nombre del lote y campo · cliente. |
+| Índice de lotes | **Explorar · Lotes**, con la cantidad de lotes, el buscador, **Vista** y la lista: código, nombre del lote, campo · cliente y superficie, cada dato en su columna y alineado con los de las otras filas. |
 | Ficha del lote | Cliente / campo, el nombre del lote en grande, su código y su firma comercial. |
 | Sello | El círculo junto al nombre: la campaña del cultivo actual (por ejemplo "26-27") y, debajo, **Importado · sin verificar** si ese cultivo viene de la planilla, o el estado de la orden más reciente. |
 | Estado actual | La fila debajo del nombre: **Cultivo actual**, **Superficie** y **Estado** (órdenes pendientes y fecha de la última orden, realizada o importada). |
@@ -53,6 +53,8 @@ Tipos de entrada del **Historial**:
 2. Escribe en el buscador parte del código, del nombre del lote, del campo o del cliente. No importan mayúsculas ni
    acentos, y puedes combinar palabras.
 3. Toca el lote. La ficha reemplaza al índice.
+   Con **Vista**, junto a la cantidad de lotes, eliges **Lista** (la vista inicial, una fila por lote) o **Tarjetas**
+   (una tarjeta del mismo tamaño por lote). La elección se guarda para tu usuario.
 4. Para volver al índice toca **Índice de lotes** o el botón atrás del celular; la búsqueda se conserva.
 
 En una pantalla ancha (computadora o TV) el índice queda a la izquierda y la ficha a la derecha, con la bitácora y las
@@ -83,7 +85,10 @@ En una pantalla ancha (computadora o TV) el índice queda a la izquierda y la fi
   no es texto no se muestra. Si el dato está mal, corrígelo
   cargando el cultivo del lote en **Clientes**; la rotación importada queda como registro de la planilla.
 - Si una parte no carga, la pantalla muestra el error de esa parte y el resto de la ficha sigue disponible.
-- Los nombres largos se cortan en los espacios y después de "_", "-" o "/", no en medio de una palabra.
+- En la ficha, los nombres largos se cortan en los espacios y después de "_", "-" o "/", no en medio de una palabra.
+- En el índice cada dato ocupa una sola línea: si no entra termina en "…" y la fila entera se lee al dejar el puntero
+  encima. En una pantalla angosta campo · cliente va debajo del nombre; en una ancha (TV) todo va en una línea. La
+  superficie solo aparece si el lote la tiene cargada.
 
 ## Preguntas abiertas
 
@@ -103,4 +108,5 @@ Ninguna por ahora.
 - Las rotaciones salen del registro de procedencia del lote (`entityType` `plot`): las celdas de la fila de BASEDATOS
   cuyo encabezado empieza con "CAMPA", o el objeto `campanias` (`{"22-23": "PASTURA"}`) de la primera importación.
 - Código: `web/app/backoffice/field-notebook.jsx` (pantalla), `field-notebook.mjs` (historial, estado actual y parámetro
-  `lote`) y `field-notebook.css`; el buscador es el de Buscar lote (`plot-search.mjs`).
+  `lote`) y `field-notebook.css`; el buscador es el de Buscar lote (`plot-search.mjs`). La vista del índice se guarda
+  en la sección `notebook-plots` de las preferencias de diseño del usuario.

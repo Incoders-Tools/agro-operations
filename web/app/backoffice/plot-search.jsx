@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { api, apiPage } from './api.mjs';
-import { formatNumber, samplingMethods, sortSoilAnalyses } from './analyses.mjs';
-import { nextOrderBatch, pinnedOrders, plotOrdersIdle, plotOrdersReducer, plotOrdersStatus } from './field-notebook.mjs';
-import { useSectionLayout, ViewToggle } from './layout.jsx';
+import { samplingMethods, sortSoilAnalyses } from './analyses.mjs';
+import { nextOrderBatch, pinnedOrders, plotOrderRows, plotOrdersIdle, plotOrdersReducer, plotOrdersStatus } from './field-notebook.mjs';
+import { tableViewClass, useSectionLayout, ViewToggle } from './layout.jsx';
 import { OrderStatus, PrintLink } from './orders.jsx';
-import { plotAreaLabel, plotCropLines, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
+import { plotAreaLabel, plotCropLines, plotOrdersSection, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
 import { Loading } from './records.jsx';
 import { optionLabel } from './schema.mjs';
-import { displayDate, laborLabel, orderLabel, plotOrdersQuery } from './work-orders.mjs';
+import { displayDate, plotOrdersQuery } from './work-orders.mjs';
 
 // "Buscar lote" (odd/tasks/fit-screens-lot-search.md, S8): the field tool at /lotes. Every plot loads once with its
 // field and client and the list filters on the device as the user types; a card opens the plot on the same screen, with
@@ -88,6 +88,49 @@ export function usePlotOrders(plotId, enabled) {
   return { ...state, ...plotOrdersStatus(state), more };
 }
 
+// One cell of the order listing: one line, cut with an ellipsis, the whole text as its tooltip (round-density S2).
+const Clip = ({ title, children }) => <span className="bo-lot-clip" title={title}>{children}</span>;
+
+/**
+ * round-density S2, S19: the plot's orders as a full-width listing, newest first: a table (one aligned row per order)
+ * or equal-size cards, the user's choice. "Cargar más" reads the next batch of details.
+ */
+function PlotOrders({ plotId, orders, refs, read }) {
+  const { view, setView } = useSectionLayout(plotOrdersSection);
+  const orderRefs = useMemo(() => ({ firms: refs['commercial-firms'], labors: refs['labor-types'], stages: refs.stages, contractors: refs.contractors,
+    inputs: refs.inputs }), [refs]);
+  const rows = useMemo(() => read.data ? plotOrderRows(read.data, plotId, orderRefs) : [], [read.data, plotId, orderRefs]);
+  return <section className="bo-lot-orders" aria-labelledby="bo-lot-orders-title">
+    <div className="bo-lot-orders-head"><h2 id="bo-lot-orders-title">Órdenes de trabajo</h2>
+      <ViewToggle id="bo-view-plot-orders" view={view} onChange={setView} label="Vista de las órdenes" /></div>
+    {read.error ? <p className="bo-error" role="alert">{read.error}</p> : read.data === undefined ? <Loading label="Cargando órdenes…" />
+      : !orders.total ? <p className="bo-empty">No hay órdenes de trabajo con este lote.</p> : <>
+        <table className={tableViewClass(view, 'bo-table bo-lot-orders-table')} id="bo-lot-orders">
+          <thead><tr><th scope="col">Nº</th><th scope="col">Fecha</th><th scope="col">Labor</th><th scope="col">Etapa</th><th scope="col">Contratista</th>
+            <th scope="col">Superficie</th><th scope="col">Insumos</th><th scope="col">Estado</th><th scope="col"><span className="bo-sr">Imprimir</span></th></tr></thead>
+          <tbody>{rows.map(row => <tr key={row.id}>
+            <td data-label="Nº"><Clip title={row.number}><strong>{row.number}</strong></Clip></td>
+            <td data-label="Fecha"><Clip>{row.date}</Clip></td>
+            <td data-label="Labor"><Clip title={row.labor}>{row.labor}</Clip></td>
+            <td data-label="Etapa"><Clip title={row.stage}>{row.stage}</Clip></td>
+            <td data-label="Contratista"><Clip title={row.contractor}>{row.contractor}</Clip></td>
+            <td data-label="Superficie"><Clip>{row.worked}</Clip></td>
+            <td data-label="Insumos"><Clip title={row.inputsTitle}>{row.inputs}</Clip></td>
+            <td data-label="Estado"><span className="bo-lot-pills"><OrderStatus status={row.status} /></span></td>
+            <td data-label="" className="bo-lot-print"><PrintLink id={row.id} label={`Imprimir o guardar en PDF la orden ${row.title}`} /></td>
+          </tr>)}</tbody>
+        </table>
+        <div className="bo-lot-more" id="bo-lot-more">
+          <p className="bo-list-note" role="status">Se muestran {rows.length} de {orders.total} órdenes, de la más nueva a la más antigua.
+            {orders.failed > 0 && ` No se pudieron leer ${orders.failed}.`}</p>
+          {orders.unchecked > 0 && <button type="button" id="bo-lot-orders-more" disabled={orders.busy} onClick={orders.more}>
+            {orders.busy ? 'Cargando…' : 'Cargar más'}</button>}
+          {orders.unchecked === 0 && orders.total > orders.candidates.length && <p className="bo-list-note">
+            Las {orders.total - orders.candidates.length} órdenes más antiguas están en Órdenes de trabajo.</p>}
+        </div></>}
+  </section>;
+}
+
 function PlotDetail({ entry, refs, onBack, navigate }) {
   const { plot, field, client } = entry;
   const heading = useRef(null);
@@ -95,7 +138,7 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
   const crops = useRead(`crops-${plot.id}`, () => api(`plot-crops?plotId=${encodeURIComponent(plot.id)}`));
   const soil = useRead(`soil-${plot.id}`, () => api(`soil-analyses?plotId=${encodeURIComponent(plot.id)}`));
   const orders = usePlotOrders(plot.id, refs.data !== undefined && !refs.error);
-  const ref = refs.data ?? { 'commercial-firms': [], campaigns: [], crops: [], 'labor-types': [], labs: [] };
+  const ref = refs.data ?? { 'commercial-firms': [], campaigns: [], crops: [], 'labor-types': [], labs: [], stages: [], contractors: [], inputs: [] };
   const firms = ref['commercial-firms'].filter(firm => firm.clientId === client?.id).map(firm => firm.name);
   const title = plot.code ? `${plot.code} · ${plot.name}` : plot.name;
   // Ready once the references arrived, so the names never show as "Sin referencia" first.
@@ -108,7 +151,8 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
         onClick={() => navigate('clients', { clientId: client.id, fieldId: field.id, plotId: plot.id })}>Ver en Clientes</button>}
     </div>
     <h1 id="bo-lot-title" ref={heading} tabIndex={-1}>{title}</h1>
-    <div className="bo-lot-sections">
+    {/* round-density S2: data, crops and soil as one row of compact cards; the orders fill the width below them. */}
+    <div className="bo-lot-sections bo-lot-top">
       <section className="bo-lot-panel bo-lot-facts" aria-labelledby="bo-lot-facts-title"><h2 id="bo-lot-facts-title">Datos del lote</h2>
         <dl>
           <div><dt>Cliente</dt><dd>{client?.name ?? muted('Sin referencia')}</dd></div>
@@ -142,30 +186,9 @@ function PlotDetail({ entry, refs, onBack, navigate }) {
           {analyses.length > soilShown && <p className="bo-list-note">Se muestran los {soilShown} más recientes de {analyses.length}. El historial completo está en Clientes.</p>}
         </>;
       }}</Panel>
-
-      <Panel id="bo-lot-orders-title" title="Órdenes de trabajo" label="Cargando órdenes…"
-        read={withRefs(orders.error ? { data: null, error: orders.error } : orders.settled ? { data: orders.details, error: '' } : { data: undefined, error: '' })}>{rows =>
-        !orders.total ? <p className="bo-empty">No hay órdenes de trabajo con este lote.</p> : <>
-          <ul className="bo-lot-rows" id="bo-lot-orders">{rows.map(order => {
-            const label = orderLabel(ref['commercial-firms'].find(firm => firm.id === order.firmId), order.number);
-            const worked = order.plots.find(row => row.plotId === plot.id)?.workedAreaHectares;
-            return <li key={order.id} className="bo-lot-order">
-              <div><strong>{label}</strong>
-                <small>{[displayDate(order.issuedOn), laborLabel(ref['labor-types'].find(labor => labor.id === order.laborTypeId)),
-                  worked != null && `${formatNumber(Number(worked), 4)} ha trabajadas`].filter(Boolean).join(' · ')}</small></div>
-              <span><OrderStatus status={order.status} /></span>
-              <PrintLink id={order.id} label={`Imprimir o guardar en PDF la orden ${label}`} />
-            </li>;
-          })}</ul>
-          <div className="bo-lot-more" id="bo-lot-more">
-            <p className="bo-list-note" role="status">Se muestran {rows.length} de {orders.total} órdenes, de la más nueva a la más antigua.
-              {orders.failed > 0 && ` No se pudieron leer ${orders.failed}.`}</p>
-            {orders.unchecked > 0 && <button type="button" id="bo-lot-orders-more" disabled={orders.busy} onClick={orders.more}>
-              {orders.busy ? 'Cargando…' : 'Ver más'}</button>}
-            {orders.unchecked === 0 && orders.total > orders.candidates.length && <p className="bo-list-note">
-              Las {orders.total - orders.candidates.length} órdenes más antiguas están en Órdenes de trabajo.</p>}
-          </div></>}</Panel>
     </div>
+    <PlotOrders plotId={plot.id} orders={orders} refs={ref}
+      read={withRefs(orders.error ? { data: null, error: orders.error } : orders.settled ? { data: orders.details, error: '' } : { data: undefined, error: '' })} />
   </article>;
 }
 
@@ -178,13 +201,14 @@ export default function PlotSearchSection({ navigate }) {
     const [clients, fields, plots] = await Promise.all([api('clients'), api('fields'), api('plots')]);
     return { clients, fields, plots };
   });
-  // The names the detail shows (firms, campaigns, crops, labors, soil laboratories), read once, when a plot first opens.
+  // The names the detail shows (firms, campaigns, crops, labors, soil laboratories, and the stages, contractors and inputs
+  // of the orders), read once, when a plot first opens.
   const [needRefs, setNeedRefs] = useState(false);
   useEffect(() => { if (plotId) setNeedRefs(true); }, [plotId]);
   const refs = useRead(needRefs ? 'refs' : null, async () => {
-    const [firms, campaigns, crops, labors, labs] = await Promise.all(['commercial-firms', 'campaigns', 'crops', 'labor-types',
-      'providers?kind=laboratorio_suelos'].map(path => api(path)));
-    return { 'commercial-firms': firms, campaigns, crops, 'labor-types': labors, labs };
+    const [firms, campaigns, crops, labors, labs, stages, contractors, inputs] = await Promise.all(['commercial-firms', 'campaigns', 'crops',
+      'labor-types', 'providers?kind=laboratorio_suelos', 'stages', 'contractors', 'inputs'].map(path => api(path)));
+    return { 'commercial-firms': firms, campaigns, crops, 'labor-types': labors, labs, stages, contractors, inputs };
   });
   // round-density S16: the results show as cards (the default) or as one row per plot.
   const { view, setView } = useSectionLayout('plot-search', { view: 'cards' });

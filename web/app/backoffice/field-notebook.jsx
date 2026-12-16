@@ -4,11 +4,12 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeToggle, UserMenu } from './account.jsx';
 import { api } from './api.mjs';
 import {
-  breakParts, currentState, entryTypes, importedRotations, notebookTimeline, orderEntry, orderStatusSummary, plotIdFromSearch, plotStamp, searchWithPlot,
-  unverifiedLabel,
+  breakParts, currentState, entryTypes, importedRotations, notebookPlotRow, notebookPlotsSection, notebookTimeline, orderEntry, orderStatusSummary,
+  plotIdFromSearch, plotStamp, searchWithPlot, unverifiedLabel,
 } from './field-notebook.mjs';
 import { HelpButton, HelpPanel } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
+import { useSectionLayout, ViewToggle } from './layout.jsx';
 import { PrintLink } from './orders.jsx';
 import { plotAreaLabel, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
 import { usePlotOrders, useRead } from './plot-search.jsx';
@@ -267,6 +268,8 @@ export default function FieldNotebookSection() {
   const index = useMemo(() => base.data ? plotSearchIndex(base.data) : [], [base.data]);
   const found = useMemo(() => searchPlots(index, term), [index, term]);
   const entry = plotId ? index.find(item => item.plot.id === plotId) : null;
+  // round-density S5, S16: the index as aligned one-line rows (the default) or as cards of one size, the user's choice.
+  const { view, setView } = useSectionLayout(notebookPlotsSection);
 
   useEffect(() => {
     setPlotId(plotIdFromSearch(window.location.search));
@@ -316,18 +319,26 @@ export default function FieldNotebookSection() {
             placeholder="Código, lote, campo o cliente" value={term} onChange={event => setTerm(event.target.value)} aria-describedby="bo-nb-count" /></div>
       </div>
       {base.error ? <p className="bo-error" role="alert">{base.error}</p> : base.data === undefined ? <Loading label="Cargando lotes…" /> : <>
-        <p id="bo-nb-count" className="bo-lot-count" role="status">
-          {!total ? 'Aún no hay lotes cargados.' : term.trim() ? `${found.total} de ${total} lotes` : `${total} lotes`}
-          {found.more && <> · Se muestran {searchLimit}: refina la búsqueda.</>}</p>
+        <div className="bo-nb-count-bar">
+          <p id="bo-nb-count" className="bo-lot-count" role="status">
+            {!total ? 'Aún no hay lotes cargados.' : term.trim() ? `${found.total} de ${total} lotes` : `${total} lotes`}
+            {found.more && <> · Se muestran {searchLimit}: refina la búsqueda.</>}</p>
+          <ViewToggle id="bo-view-notebook-plots" view={view} onChange={setView} label="Vista de los lotes" />
+        </div>
         {total > 0 && !found.total ? <p className="bo-empty">Sin lotes para “{term.trim()}”. Prueba con parte del código o del nombre.</p> :
-          <nav aria-label="Lotes"><ul className="bo-nb-list" id="bo-nb-list">{found.results.map(({ plot, field, client }) => <li key={plot.id}>
-            <button type="button" id={`bo-nb-item-${plot.id}`} className="bo-nb-item" aria-current={plot.id === plotId ? 'page' : undefined}
-              onClick={() => open(plot.id)}>
-              <span className="bo-nb-item-code">{plot.code ? <Breakable text={plot.code} /> : '—'}</span>
-              <span className="bo-nb-item-name"><strong><Breakable text={plot.name} /></strong>
-                <small><Breakable text={field?.name ?? 'Campo sin referencia'} /> · <Breakable text={client?.name ?? 'Cliente sin referencia'} /></small></span>
-              <span className="bo-nb-item-arrow" aria-hidden="true">↗</span>
-            </button></li>)}</ul></nav>}
+          // Each part is one line cut with an ellipsis; the button's tooltip reads the whole row.
+          <nav aria-label="Lotes"><ul className={view === 'cards' ? 'bo-nb-list bo-nb-cards' : 'bo-nb-list'} id="bo-nb-list">{found.results.map(item => {
+            const row = notebookPlotRow(item);
+            return <li key={row.id}>
+              <button type="button" id={`bo-nb-item-${row.id}`} className="bo-nb-item" aria-current={row.id === plotId ? 'page' : undefined}
+                title={row.title} onClick={() => open(row.id)}>
+                <span className="bo-nb-item-code">{row.code}</span>
+                <span className="bo-nb-item-name">{row.name}</span>
+                <span className="bo-nb-item-place">{row.place}</span>
+                <span className="bo-nb-item-area">{row.area}</span>
+                <span className="bo-nb-item-arrow" aria-hidden="true">↗</span>
+              </button></li>;
+          })}</ul></nav>}
       </>}
     </aside>
     <div className="bo-nb-detail">

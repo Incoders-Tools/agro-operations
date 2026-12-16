@@ -22,10 +22,12 @@ Si entras por /lotes, después de ingresar se abre esta pantalla; si entras por 
 | Dato | Qué muestra |
 | --- | --- |
 | Tarjeta de resultado | Código y nombre del lote, campo · cliente y la superficie en ha. Todas las tarjetas tienen el mismo tamaño: un texto largo termina en "…" y se lee entero al dejar el puntero encima. |
+| Ficha del lote | Arriba, en una fila, **Datos del lote**, **Cultivos por campaña** y **Análisis de suelo**; debajo, las **Órdenes de trabajo** a todo el ancho de la pantalla. |
 | Datos del lote | Cliente, firma comercial, campo, código y superficie. |
 | Cultivos por campaña | Campaña, cultivo, posición, uso (renta o servicio), variedad y rendimientos cargados, de la campaña más reciente a la más antigua. |
 | Análisis de suelo | Los 5 más recientes: fecha de muestreo, campaña, laboratorio, método y algunos parámetros con su unidad. |
-| Órdenes de trabajo | Las órdenes que incluyen el lote, de la más nueva a la más antigua: número, fecha, labor, ha trabajadas, estado y **Imprimir / PDF**. Una orden copiada de la planilla de registros dice **Importada** y lleva la marca **Importada, sin verificar**. |
+| Órdenes de trabajo | Las órdenes que incluyen el lote, de la más nueva a la más antigua, una fila por orden: **Nº** (firma · número), **Fecha**, **Labor**, **Etapa**, **Contratista**, **Superficie** (ha trabajadas en este lote), **Insumos**, **Estado** e **Imprimir / PDF**. Una orden copiada de la planilla de registros dice **Importada** y lleva la marca **Importada, sin verificar**. |
+| Insumos | Los dos primeros productos de la orden con su dosis por ha y, si tiene más, cuántos faltan: "Glifosato 2 L/ha · Atrazina 1,5 kg/ha +2". Al dejar el puntero encima se leen todos. |
 
 ## Cómo se hace
 
@@ -42,7 +44,10 @@ Si entras por /lotes, después de ingresar se abre esta pantalla; si entras por 
 
 1. Toca la tarjeta del lote.
 2. Revisa sus datos, cultivos, análisis y órdenes. Para imprimir una orden, toca **Imprimir / PDF**.
-3. Para volver a los resultados toca **Resultados** o el botón atrás del celular; la búsqueda se conserva.
+3. Con **Vista**, junto al título **Órdenes de trabajo**, eliges **Lista** (la vista inicial, una fila por orden con las
+   columnas alineadas) o **Tarjetas** (una tarjeta del mismo tamaño por orden, con los mismos datos). La elección se
+   guarda para tu usuario. En el celular la lista muestra cada orden como un bloque con el nombre de cada dato.
+4. Para volver a los resultados toca **Resultados** o el botón atrás del celular; la búsqueda se conserva.
 
 **Editar el lote**
 
@@ -54,9 +59,11 @@ Si entras por /lotes, después de ingresar se abre esta pantalla; si entras por 
 - Esta pantalla solo consulta: no crea ni modifica datos.
 - Un código exacto aparece primero; después, los lotes ordenados por cliente, campo y código.
 - Se muestran las 20 órdenes más recientes del lote y cuántas tiene en total ("Se muestran 20 de 340 órdenes");
-  **Ver más** suma las 20 siguientes. Se leen hasta 500; si el lote tiene más, la pantalla indica cuántas más antiguas
+  **Cargar más** suma las 20 siguientes. Se leen hasta 500; si el lote tiene más, la pantalla indica cuántas más antiguas
   están en **Órdenes de trabajo**.
 - Si un dato no carga, la sección muestra el error y el resto de la ficha sigue disponible.
+- Un texto que no entra en su columna termina en "…" y se lee entero al dejar el puntero encima; las palabras nunca se
+  cortan letra por letra.
 
 ## Preguntas abiertas
 
@@ -68,6 +75,8 @@ Ninguna por ahora.
   `/backoffice` donde la demostración local está apagada (`deployment.mjs` `rootDestination`).
 - API: `GET /clients`, `GET /fields` y `GET /plots` una vez al abrir; al abrir un lote, `GET /plot-crops?plotId=`,
   `GET /soil-analyses?plotId=`, `GET /work-orders?plotId=<id>&limit=500` (total en `X-Total-Count`) y el detalle
-  `GET /work-orders/{id}` de a 20 órdenes, más los catálogos de firmas, campañas, cultivos, labores y laboratorios.
+  `GET /work-orders/{id}` de a 20 órdenes, más los catálogos de firmas, campañas, cultivos, labores, laboratorios,
+  etapas, contratistas e insumos.
 - Código: `web/app/backoffice/plot-search.jsx` (pantalla) y `plot-search.mjs` (búsqueda sin acentos ni mayúsculas,
-  límite de 50 resultados).
+  límite de 50 resultados); las filas de órdenes salen de `plotOrderRows` en `field-notebook.mjs`. La vista de las
+  órdenes se guarda en la sección `plot-orders` de las preferencias de diseño del usuario.

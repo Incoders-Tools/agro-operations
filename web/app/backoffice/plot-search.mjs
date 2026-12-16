@@ -65,6 +65,9 @@ export function soilHighlights(analysis, max = 4) {
     row.station ? `(${row.station})` : ''].filter(Boolean).join(' '));
 }
 
+/** round-density S19: the List/Cards choice of a plot's order listing is stored under this section key. */
+export const plotOrdersSection = 'plot-orders';
+
 /** The text the work order list is searched with: the plot code, else its name. */
 export const orderSearchTerm = plot => text(plot.code).trim() || text(plot.name).trim();
 

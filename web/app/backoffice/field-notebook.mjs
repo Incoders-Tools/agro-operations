@@ -3,7 +3,7 @@
 // season cells the workbook import kept in the plot's provenance record; plus the `lote` query param of the deep link.
 
 import { formatNumber, samplingMethods } from './analyses.mjs';
-import { soilHighlights } from './plot-search.mjs';
+import { plotAreaLabel, soilHighlights } from './plot-search.mjs';
 import { fold, optionLabel, roles } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 import { displayDate, formatAmount, importedBadge, isImported, laborLabel, lineTotal, orderLabel, productLabel, statuses } from './work-orders.mjs';
@@ -112,6 +112,54 @@ export function orderEntry(order, plotId, refs) {
       };
     }),
   };
+}
+
+/** round-density S2: the Nº of an order listing, "FIRM · Nº 12" ("Nº 12" without a firm). */
+export const orderNumberLabel = (firm, number) => firm?.name ? `${firm.name} · Nº ${number}` : `Nº ${number}`;
+
+/**
+ * round-density S2: an order's products (orderEntry) in one short line, the first `max` with their dose and "+N" for the
+ * rest; `title` lists them all (the tooltip). Without products, "Sin insumos".
+ */
+export function orderInputsSummary(products, max = 2) {
+  const all = (products ?? []).map(product => `${product.name} ${product.dose}`);
+  if (!all.length) return { text: 'Sin insumos', title: '' };
+  const rest = all.length - max;
+  return { text: `${all.slice(0, max).join(' · ')}${rest > 0 ? ` +${rest}` : ''}`, title: all.join(' · ') };
+}
+
+const newestFirst = (a, b) => text(b.issuedOn).localeCompare(text(a.issuedOn)) || b.number - a.number;
+
+/**
+ * round-density S2: the rows of the plot's order listing in Buscar lote, newest first, from the order details (a failed
+ * read is null). Each cell is one short text; `title` names the order for its print link. A missing stage or worked
+ * area is "—".
+ */
+export function plotOrderRows(details, plotId, refs) {
+  return details.filter(Boolean).sort(newestFirst).map(order => {
+    const entry = orderEntry(order, plotId, refs);
+    const inputs = orderInputsSummary(entry.products);
+    return {
+      id: entry.id, number: orderNumberLabel(byId(refs.firms, order.firmId), order.number), title: entry.title, date: entry.date,
+      labor: entry.labor, stage: entry.stage ?? '—', contractor: entry.contractor, worked: entry.worked ?? '—',
+      inputs: inputs.text, inputsTitle: inputs.title, status: entry.status, statusLabel: entry.statusLabel, badge: entry.badge,
+    };
+  });
+}
+
+/** round-density S16: the List/Cards choice of the notebook's plot index is stored under this section key. */
+export const notebookPlotsSection = 'notebook-plots';
+
+/**
+ * round-density S5: one plot of the notebook index: code ("—" without one), name, "field · client" and the area (null
+ * without one), each shown on one line; `title` is the whole row (the tooltip of a cut text).
+ */
+export function notebookPlotRow({ plot, field, client }) {
+  const code = text(plot.code).trim();
+  const place = [field?.name ?? 'Campo sin referencia', client?.name ?? 'Cliente sin referencia'].join(' · ');
+  const hasArea = plot.areaHectares !== null && plot.areaHectares !== undefined && plot.areaHectares !== '';
+  const area = hasArea ? plotAreaLabel(plot.areaHectares) : null;
+  return { id: plot.id, code: code || '—', name: text(plot.name), place, area, title: [code, plot.name, place, area].filter(Boolean).join(' · ') };
 }
 
 function cropEntry(row, refs) {

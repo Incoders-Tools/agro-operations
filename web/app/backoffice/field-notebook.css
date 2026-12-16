@@ -46,18 +46,43 @@
 .bo-nb-search>span{font-size:27px;line-height:1;color:var(--brand-kicker)}
 .bo-nb-search input{display:block;width:100%;min-height:50px;padding:12px 10px;border:0;background:transparent;color:var(--brand-ink);font:inherit;font-size:17px;outline:none}
 .bo-nbapp .bo-nb-search input:focus-visible{outline:none}
-.bo-nb-index .bo-lot-count{margin:4px 0 12px;font-size:13px;color:var(--brand-muted)}
+.bo-nb-count-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:4px 0 12px}
+.bo-nb-index .bo-nb-count-bar .bo-lot-count{margin:0;font-size:13px;color:var(--brand-muted)}
+.bo-nbapp .bo-view-toggle button{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin:0;padding:6px 10px;border:0;border-radius:0;background:transparent;
+  color:var(--brand-text-soft);font:inherit;font-size:13px;cursor:pointer}
+.bo-nbapp .bo-view-toggle button+button{border-left:1px solid var(--brand-line)}
+.bo-nbapp .bo-view-toggle button[aria-pressed=true]{background:var(--brand-tint);color:var(--brand-primary);font-weight:700}
+.bo-nbapp .bo-view-toggle button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:-2px}
+/* round-density S5 (odd/tasks/round-density-notes-dashboard.md): one row per plot with the code, name, field · client,
+   area and arrow in the same columns on every row, each part one line cut with an ellipsis (the button's tooltip reads
+   the whole row). A narrow index puts field · client under the name; from 520 px wide every part sits on one line. */
+.bo-nb-index nav{container:nb-list/inline-size}
 .bo-nb-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--brand-line)}
-.bo-nb-item{display:flex;align-items:center;gap:16px;width:100%;min-height:64px;padding:16px 10px;border:0;border-bottom:1px solid var(--brand-line);
-  border-left:3px solid transparent;background:transparent;color:var(--brand-ink);font:inherit;text-align:left;cursor:pointer}
+.bo-nb-item{--bo-nb-row-columns:4.75rem minmax(0,1fr) auto 1rem;display:grid;grid-template-columns:var(--bo-nb-row-columns);
+  grid-template-areas:"code name area arrow" "code place area arrow";align-items:center;column-gap:12px;width:100%;padding:4px 10px;border:0;
+  border-bottom:1px solid var(--brand-line);border-left:3px solid transparent;background:transparent;color:var(--brand-ink);font:inherit;text-align:left;cursor:pointer}
+.bo-nb-list:not(.bo-nb-cards) .bo-nb-item{min-height:44px}
 .bo-nb-item:hover,.bo-nb-item[aria-current]{background:color-mix(in srgb,var(--brand-primary) 14%,transparent)}
 .bo-nb-item[aria-current]{border-left-color:var(--brand-primary)}
 .bo-nbapp .bo-nb-item:focus-visible,.bo-app .bo-nb-item:focus-visible,.bo-nb .bo-nb-back:focus-visible,.bo-nb .bo-nb-chip:focus-visible{outline:3px solid var(--brand-accent);outline-offset:-3px}
-.bo-nb-item-code{flex:none;max-width:6.5em;font-family:var(--brand-font);font-size:23px;line-height:1.1;color:var(--brand-primary);overflow-wrap:break-word}
-.bo-nb-item-name{flex:1;min-width:0;overflow-wrap:break-word}
-.bo-nb-item-name strong,.bo-nb-item-name small{display:block}
-.bo-nb-item-name small{margin-top:3px;font-size:12px;line-height:1.5;color:var(--brand-text-faint)}
-.bo-nb-item-arrow{flex:none;color:var(--brand-primary)}
+.bo-nb-item>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bo-nb-item-code{grid-area:code;font-family:var(--brand-font);font-size:17px;line-height:1.2;color:var(--brand-primary)}
+.bo-nb-item-name{grid-area:name;font-size:15px;font-weight:700;line-height:1.3}
+.bo-nb-item-place{grid-area:place;font-size:12px;line-height:1.35;color:var(--brand-text-faint)}
+.bo-nb-item-area{grid-area:area;font-size:13px;font-weight:700;color:var(--brand-muted);text-align:right}
+.bo-nb-item-arrow{grid-area:arrow;color:var(--brand-primary)}
+@container nb-list (min-width:520px){
+  .bo-nb-item{--bo-nb-row-columns:5.5rem minmax(0,1fr) minmax(0,1.2fr) 6.5rem 1rem;grid-template-areas:"code name place area arrow"}
+  .bo-nb-item-place{font-size:13px}
+}
+/* round-density S16: the cards view, cards of one size in as many columns as fit. */
+.bo-nb-list.bo-nb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));grid-auto-rows:1fr;gap:10px;border-top:0}
+.bo-nb-cards>li{display:flex;min-width:0}
+.bo-nb-cards .bo-nb-item{--bo-nb-row-columns:minmax(0,1fr) 1rem;grid-template-areas:"code arrow" "name name" "place place" "area area";align-content:start;
+  row-gap:4px;height:100%;min-height:96px;padding:12px;border:1px solid var(--brand-line);border-left:3px solid var(--brand-line);background:var(--brand-paper)}
+.bo-nb-cards .bo-nb-item[aria-current]{border-left-color:var(--brand-primary)}
+.bo-nb-cards .bo-nb-item-code{font-size:21px}
+.bo-nb-cards .bo-nb-item-area{text-align:left}
 
 /* Plot page */
 .bo-nb-detail{min-width:0;padding:24px 16px 40px}
@@ -149,7 +174,6 @@
   .bo-nb-index{min-height:calc(var(--bo-vh,100vh) - var(--bo-topbar-h))}
 }
 @media(min-width:561px) and (max-width:949px){
-  .bo-nb-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:15px}
   .bo-nb-index,.bo-nb-detail{padding:32px 24px 40px}
 }
 /* Wide: the index at the left with its own scroll, the plot page at the right; history and orders side by side. */
@@ -166,6 +190,8 @@
 }
 @media(min-width:1180px){.bo-nb-sections{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:55px;padding-top:52px}}
 @media(min-width:1900px){.bo-nb{grid-template-columns:minmax(340px,440px) minmax(0,1fr)}}
+/* round-density S5: on a wide screen (TV) the index grows until each plot fits on one line. */
+@media(min-width:1600px){.bo-nb{grid-template-columns:minmax(340px,min(34vw,620px)) minmax(0,1fr)}}
 @media(max-width:950px){
   .bo-nbapp{--bo-topbar-h:64px}
   .bo-nb-topbar .bo-help-button{width:44px;padding:0;justify-content:center;border-radius:50%}
