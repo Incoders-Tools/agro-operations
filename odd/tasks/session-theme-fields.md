@@ -19,7 +19,7 @@ Owner round of 2026-12-16 after using staging from a phone. Web only.
   "administracion@empresa.com.ar", "www.ejemplo.com.ar") is fully visible at 1440 px.
 
 ## Tasks
-- T1 (S1-S3) worker.
+- T1 (S1-S3) worker. | done
 - T2: browser check (1440 and 390), push, manual Railway deploy and commit check.
 
 ## Log

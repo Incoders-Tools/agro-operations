@@ -223,6 +223,44 @@ export const orderBatchSize = 20;
 /** The next candidates whose detail to read, after the `loaded` first ones. */
 export const nextOrderBatch = (candidates, loaded, size = orderBatchSize) => candidates.slice(loaded, loaded + size);
 
+/**
+ * The plot's order loader (session-theme-fields S1): `candidates` (undefined until the search answers), the details read
+ * so far, how many candidates were `checked` and how many of those reads `failed`. Every path ends with busy false: a
+ * failed search or batch sets `error`, and a failed detail read still counts as checked.
+ */
+export const plotOrdersIdle = { candidates: undefined, details: [], checked: 0, failed: 0, busy: false, error: '' };
+
+export function plotOrdersReducer(state, action) {
+  switch (action.type) {
+    case 'start': return { ...plotOrdersIdle, busy: true };
+    case 'candidates': return { ...state, candidates: action.candidates, busy: action.candidates.length > 0 };
+    case 'more': return { ...state, busy: true, error: '' };
+    case 'batch': {
+      const read = action.details.filter(Boolean);
+      return { ...state, details: [...state.details, ...read], checked: state.checked + action.details.length,
+        failed: state.failed + action.details.length - read.length, busy: false };
+    }
+    case 'failed': return { ...state, busy: false, error: action.error, checked: state.checked + (action.batch ?? 0) };
+    default: return state;
+  }
+}
+
+/**
+ * What the notebook shows of the loader: `loading` while the orders are still on their way, `settled` once they ended in
+ * data, none or an error, `noData` when nothing could be read (an error, or every detail read failed) and the count of
+ * candidates not checked yet ("Ver más").
+ */
+export function plotOrdersStatus(state) {
+  const arrived = state.candidates !== undefined && (state.checked > 0 || !state.busy);
+  const settled = arrived || Boolean(state.error);
+  return {
+    loading: state.busy && !settled,
+    settled,
+    noData: Boolean(state.error) || (state.checked > 0 && state.failed === state.checked),
+    unchecked: state.candidates ? state.candidates.length - state.checked : 0,
+  };
+}
+
 /** The query param of the deep link /cuaderno?lote=<plotId>. */
 export const plotParam = 'lote';
 

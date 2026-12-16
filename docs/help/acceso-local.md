@@ -123,7 +123,7 @@ ejemplo `before-011-012.dump` (antes de aplicar las migraciones 011 y 012).
 | La nueva es igual a la actual | La nueva contraseña debe ser distinta de la actual. |
 | La contraseña actual no es la correcta | La contraseña actual no es correcta. |
 | Falta cambiar la contraseña temporal | Se abre la pantalla "Cambia tu contraseña temporal". |
-| La sesión venció o se cerró | La sesión terminó. Ingresa de nuevo. |
+| La sesión venció o se cerró | Vuelve la pantalla de ingreso con "Tu sesión venció. Ingresa de nuevo."; al ingresar se abre la misma pantalla. |
 | La API no está corriendo | La API privada no responde. Inicia el servidor local. |
 | El token de seguridad no coincide | No se pudo validar la solicitud. Actualiza la sesión. |
 | Otro programa usa el puerto 3200 o 5081 | No es un error: el lanzador avisa "El puerto ... está ocupado por otra aplicación" y usa el siguiente libre. Los puertos elegidos quedan en `.local/local-ports.json`. |

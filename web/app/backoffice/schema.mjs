@@ -37,11 +37,12 @@ export const recipeStages = [
 
 export const optionLabel = (options, value) => options.find(option => option.value === value)?.label ?? value;
 
-const name = { key: 'name', label: 'Nombre', type: 'text', maxLength: 200 };
+// `width` is the field's cell in the CRUD form grid (fieldWidth): long text wide or the full row, short values narrow (S3).
+const name = { key: 'name', label: 'Nombre', type: 'text', maxLength: 200, width: 'wide' };
 const taxId = { key: 'taxId', label: 'CUIT', type: 'text', optional: true, inputMode: 'numeric', hint: '11 dígitos, con o sin guiones.' };
 const email = { key: 'email', label: 'Email', type: 'email', optional: true };
 const phone = { key: 'phone', label: 'Teléfono', type: 'tel', optional: true };
-const website = { key: 'website', label: 'Sitio web', type: 'text', inputMode: 'url', optional: true, maxLength: 200, hint: 'Ej. www.ejemplo.com.ar' };
+const website = { key: 'website', label: 'Sitio web', type: 'text', inputMode: 'url', optional: true, maxLength: 200, hint: 'Ej. www.ejemplo.com.ar', width: 'wide' };
 const notes = { key: 'notes', label: 'Notas', type: 'textarea', optional: true };
 const yieldKg = { type: 'number', optional: true, min: '0', max: '9999999999.99', step: '0.01' };
 const dose = { type: 'number', optional: true, min: '0.0001', step: '0.0001' };
@@ -51,10 +52,9 @@ export const entities = {
   clients: {
     title: 'Clientes', singular: 'cliente', search: ['name', 'taxId'],
     fields: [
-      name, taxId,
+      name, taxId, email, { ...phone, label: 'Celular' },
+      { key: 'address', label: 'Dirección', type: 'text', optional: true, width: 'full' },
       { key: 'producers', label: 'Productores', type: 'textarea', optional: true, hint: 'Una o más personas productoras del cliente.' },
-      email, { ...phone, label: 'Celular' },
-      { key: 'address', label: 'Dirección', type: 'text', optional: true },
     ],
     detail: row => joined([row.taxId && `CUIT ${row.taxId}`, row.email, row.phone]),
   },
@@ -74,9 +74,9 @@ export const entities = {
     fields: [
       name,
       { key: 'tenure', label: 'Tenencia', type: 'select', optional: true, options: tenures, placeholder: 'Sin indicar' },
-      { key: 'locality', label: 'Localidad', type: 'text', optional: true },
+      { key: 'locality', label: 'Localidad', type: 'text', optional: true, width: 'wide' },
       {
-        key: 'clientId', label: 'Mover a otro cliente', type: 'select', options: 'clients', editOnly: true, move: true,
+        key: 'clientId', label: 'Mover a otro cliente', type: 'select', options: 'clients', editOnly: true, move: true, width: 'wide',
         hint: 'Elige otro cliente solo si el campo cambió de productor. Las órdenes ya emitidas no cambian.',
       },
     ],
@@ -89,7 +89,7 @@ export const entities = {
       name,
       { key: 'areaHectares', label: 'Superficie (ha)', type: 'number', min: '0.0001', max: '99999999.9999', step: '0.0001' },
       {
-        key: 'fieldId', label: 'Mover a otro campo', type: 'select', options: 'fieldsByClient', editOnly: true, move: true,
+        key: 'fieldId', label: 'Mover a otro campo', type: 'select', options: 'fieldsByClient', editOnly: true, move: true, width: 'wide',
         hint: 'Elige otro campo, también de otro cliente, solo si el lote cambió de campo. Las órdenes ya emitidas no cambian.',
       },
     ],
@@ -107,7 +107,7 @@ export const entities = {
       },
       { key: 'cropId', label: 'Cultivo', type: 'select', options: 'crops', placeholder: 'Cultivo' },
       { key: 'role', label: 'Uso', type: 'select', options: roles, initial: 'renta', hint: 'Renta o servicio en esta campaña.' },
-      { key: 'variety', label: 'Variedad o híbrido', type: 'text', optional: true },
+      { key: 'variety', label: 'Variedad o híbrido', type: 'text', optional: true, width: 'wide' },
       { key: 'grainYieldKgHa', label: 'Rendimiento de grano (kg/ha)', ...yieldKg, hint: 'Rendimiento promedio de cosecha.' },
       { key: 'forageBiomassKgHa', label: 'Biomasa de forraje (kg/ha)', ...yieldKg },
     ],
@@ -115,8 +115,9 @@ export const entities = {
   contractors: {
     title: 'Contratistas', singular: 'contratista', search: ['name', 'taxId'],
     fields: [
-      name, taxId, phone, email, website, notes,
+      name, taxId, email, phone, website,
       { key: 'ownEquipment', label: 'Equipo propio', type: 'checkbox', hint: 'Maquinaria del propio cliente (PROPIO en la planilla).' },
+      notes,
     ],
     detail: row => joined([row.ownEquipment && 'Equipo propio', row.taxId && `CUIT ${row.taxId}`, row.phone, row.email]),
   },
@@ -136,10 +137,10 @@ export const entities = {
   inputs: {
     title: 'Insumos', singular: 'insumo', search: ['commercialName', 'activeIngredient'],
     fields: [
-      { key: 'commercialName', label: 'Nombre comercial', type: 'text', maxLength: 200 },
-      { key: 'activeIngredient', label: 'Principio activo', type: 'text', optional: true },
-      { key: 'concentration', label: 'Concentración', type: 'text', optional: true, hint: 'Ej. 48 %' },
+      { key: 'commercialName', label: 'Nombre comercial', type: 'text', maxLength: 200, width: 'wide' },
       { key: 'formulation', label: 'Formulación', type: 'text', optional: true, hint: 'Abreviatura, ej. SC.' },
+      { key: 'activeIngredient', label: 'Principio activo', type: 'text', optional: true, width: 'wide' },
+      { key: 'concentration', label: 'Concentración', type: 'text', optional: true, hint: 'Ej. 48 %' },
       { key: 'mixOrder', label: 'Orden de mezcla', type: 'integer', optional: true, min: '1', max: '20', step: '1', hint: 'De 1 a 20.' },
       { key: 'category', label: 'Categoría', type: 'select', optional: true, options: categories, placeholder: 'Sin indicar' },
       { key: 'unit', label: 'Unidad', type: 'text', hint: 'Ej. l, kg, cc.' },
@@ -160,7 +161,7 @@ export const entities = {
     search: ['name', 'abbreviation', row => optionLabel(laborCategories, row.category), 'description'],
     fields: [
       name, { key: 'abbreviation', label: 'Abreviatura', type: 'text', optional: true, maxLength: 12, hint: 'Ej. PULV-TE' },
-      { key: 'category', label: 'Categoría', type: 'select', optional: true, options: laborCategories, placeholder: 'Sin categoría' },
+      { key: 'category', label: 'Categoría', type: 'select', optional: true, options: laborCategories, placeholder: 'Sin categoría', width: 'wide' },
       { key: 'description', label: 'Descripción', type: 'textarea', optional: true, maxLength: 300, hint: 'Aclaración de la labor, ej. equipo o cultivos.' },
     ],
     detail: row => joined([row.category ? optionLabel(laborCategories, row.category) : 'Sin categoría', row.abbreviation, row.description]),
@@ -174,9 +175,9 @@ export const entities = {
   staff: {
     title: 'Personal', singular: 'persona', feminine: true, search: ['fullName', 'title', 'licenseNumber', 'email'],
     fields: [
-      { key: 'fullName', label: 'Nombre completo', type: 'text', maxLength: 200, hint: 'Como debe salir en la orden de trabajo.' },
-      { key: 'title', label: 'Título', type: 'text', optional: true, maxLength: 100, suggestions: ['Ingeniero agrónomo'] },
+      { key: 'fullName', label: 'Nombre completo', type: 'text', maxLength: 200, hint: 'Como debe salir en la orden de trabajo.', width: 'wide' },
       { key: 'role', label: 'Rol', type: 'select', options: staffRoles, initial: 'ingeniero', hint: 'Solo los ingenieros activos pueden ser responsables de una OT.' },
+      { key: 'title', label: 'Título', type: 'text', optional: true, maxLength: 100, suggestions: ['Ingeniero agrónomo'], width: 'wide' },
       { key: 'licenseNumber', label: 'Matrícula', type: 'text', optional: true, maxLength: 50, hint: 'Sale en la orden de trabajo impresa.' },
       email, { ...phone, hint: 'Sale en la orden impresa como contacto.' },
       { key: 'active', label: 'Activo', type: 'checkbox', initial: true, hint: 'Desmárcalo cuando la persona deja la empresa: no se borra.' },
@@ -189,6 +190,20 @@ export const entities = {
 };
 
 export const rowLabel = (entity, row) => entities[entity].label?.(row) ?? row.name;
+
+/**
+ * A field's cell in the CRUD form grid (S3): its own `width`, else by type: a textarea takes the row ('full'), an email
+ * two columns ('wide'), anything else one column ('narrow': CUIT, phone, numbers, units, dates and fixed selects).
+ */
+export function fieldWidth(field) {
+  if (field.width) return field.width;
+  if (field.type === 'textarea') return 'full';
+  if (field.type === 'email') return 'wide';
+  return 'narrow';
+}
+
+/** The class of a width on the field wrapper (style.css lays them out from 1200 px). */
+export const widthClass = width => `bo-width-${width}`;
 
 function value(field, raw) {
   if (field.type === 'checkbox') return Boolean(raw);

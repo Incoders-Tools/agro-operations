@@ -1,19 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { identityName, identityRole, initialsOf, isPersonalAccount } from './accounts.mjs';
-import { api, errorMessage, send } from './api.mjs';
+import { api, send } from './api.mjs';
 import { Field } from './field.jsx';
 import { usePageHelp } from './help-panel.jsx';
 import { PasswordChangeForm } from './password.jsx';
-import {
-  applyTheme, lastIdentityKey, readTheme, resolveTheme, themeLabel, themeStorageKey, toggleTheme,
-} from './theme.mjs';
+import { applyTheme, lastIdentityKey, readTheme, themeLabel, themeStorageKey, toggleTheme } from './theme.mjs';
+import { createThemePreference, themePreferenceIdle } from './theme-preference.mjs';
 
 // The logged-in user's own settings (S2): the top-right user menu, the quick theme toggle and the "Mi cuenta" section.
 // The identity is a personal account or, in local development, the temporary local administrator (railway-staging S2).
-
-const staleMessage = errorMessage(409, { error: 'Stale revision' });
 
 function readLocal(key) {
   try { return key ? window.localStorage.getItem(key) : null; } catch { return null; }
@@ -23,56 +20,43 @@ function writeLocal(key, value) {
 }
 
 /**
- * The identity's theme: the cached choice applies at once, then the value stored in the API wins (theme.mjs
- * resolveTheme). `choose(theme)` applies and caches it, then saves it with the current revision; a stale revision
- * reloads the stored preference and says so.
+ * The theme of the page (session-theme-fields S2): one store outside React (theme-preference.mjs). A choice marks the
+ * backoffice root and the local cache in the same click; the API save follows in the background. Only the components
+ * that show the theme subscribe, so switching it never re-renders the shell or a section, nor reloads their data.
  */
-export function useThemePreference(identity) {
+const themePreference = createThemePreference({
+  apply: applyTheme, schedule: (run, ms) => setTimeout(run, ms), cancel: id => clearTimeout(id), delay: 400,
+});
+const serverPreference = () => themePreferenceIdle;
+
+/** The theme state ({ theme, revision, status, saving, error, notice }) and `choose(theme)`, for the theme controls. */
+export function useThemePreference() {
+  const state = useSyncExternalStore(themePreference.subscribe, themePreference.get, serverPreference);
+  return { ...state, theme: state.theme ?? 'light', choose: themePreference.choose };
+}
+
+/**
+ * Connects the theme store to the logged-in identity: its cached theme applies at once, then the value stored in the API
+ * wins (theme.mjs resolveTheme). The backoffice root calls it without subscribing, so it does not re-render on a change.
+ */
+export function useThemeConnection(identity) {
   // Nothing loads until a temporary password is changed: the API answers every other request with 403.
   const email = identity && !identity.mustChangePassword ? identity.email : null;
-  const csrfToken = identity?.csrfToken;
-  const storageKey = themeStorageKey(email);
-  const [state, setState] = useState({ theme: null, revision: 0, status: 'idle', saving: false, error: '', notice: '' });
-  const show = useCallback(theme => { applyTheme(theme); writeLocal(storageKey, theme); }, [storageKey]);
-
+  // The latest CSRF token, so a new session token does not reconnect (and drop a pending save).
+  const csrfToken = useRef(identity?.csrfToken);
+  csrfToken.current = identity?.csrfToken;
   useEffect(() => {
+    const storageKey = themeStorageKey(email);
     if (!storageKey) return undefined;
-    let active = true;
     writeLocal(lastIdentityKey, email.trim().toLowerCase());
-    const local = readTheme(readLocal(storageKey));
-    applyTheme(resolveTheme({ local }));
-    setState(current => ({ ...current, theme: resolveTheme({ local }), status: 'loading', error: '', notice: '' }));
-    api('me/preferences').then(stored => {
-      if (!active) return;
-      const theme = resolveTheme({ stored, local });
-      show(theme);
-      setState(current => ({ ...current, theme, revision: stored.revision ?? 0, status: 'ready' }));
-    }).catch(cause => { if (active) setState(current => ({ ...current, status: 'ready', error: cause.message })); });
-    return () => { active = false; };
-  }, [email, storageKey, show]);
-
-  const choose = useCallback(async theme => {
-    const previous = state.theme;
-    show(theme);
-    setState(current => ({ ...current, theme, saving: true, error: '', notice: '' }));
-    try {
-      const saved = await send('me/preferences', 'PUT', { theme, revision: state.revision }, csrfToken);
-      setState(current => ({ ...current, theme: readTheme(saved.theme) ?? theme, revision: saved.revision, saving: false, notice: `Tema ${themeLabel(theme).toLowerCase()} guardado.` }));
-    } catch (cause) {
-      if (cause.message === staleMessage) {
-        const stored = await api('me/preferences').catch(() => null);
-        const current = stored ? resolveTheme({ stored, local: previous }) : previous;
-        show(current);
-        setState(value => ({ ...value, theme: current, revision: stored?.revision ?? value.revision, saving: false,
-          error: 'Tus preferencias cambiaron en otra sesión. Se aplicó lo último guardado; vuelve a elegir el tema si quieres cambiarlo.' }));
-        return;
-      }
-      show(previous);
-      setState(value => ({ ...value, theme: previous, saving: false, error: `No se pudo guardar el tema. ${cause.message}` }));
-    }
-  }, [csrfToken, show, state.revision, state.theme]);
-
-  return { ...state, theme: state.theme ?? 'light', choose };
+    themePreference.connect({
+      local: readTheme(readLocal(storageKey)),
+      cache: theme => writeLocal(storageKey, theme),
+      load: () => api('me/preferences'),
+      save: body => send('me/preferences', 'PUT', body, csrfToken.current),
+    });
+    return () => themePreference.disconnect();
+  }, [email]);
 }
 
 const moon = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
@@ -81,11 +65,12 @@ const sun = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" f
   <circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
   <path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
 
-/** The top bar's direct light/dark switch: pressed while the dark theme is on. */
-export function ThemeToggle({ preference }) {
+/** The top bar's direct light/dark switch: pressed while the dark theme is on. It never waits for the save. */
+export function ThemeToggle() {
+  const preference = useThemePreference();
   const dark = preference.theme === 'dark';
   return <button type="button" id="bo-theme-toggle" className="bo-icon-button" aria-pressed={dark} aria-label="Tema oscuro"
-    title={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'} disabled={preference.saving}
+    title={dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
     onClick={() => preference.choose(toggleTheme(preference.theme))}>{dark ? sun : moon}</button>;
 }
 
@@ -94,7 +79,8 @@ export function ThemeToggle({ preference }) {
  * and the role: the quick theme toggle, "Mi cuenta" and "Cerrar sesión".
  * Escape, a click outside or a choice close it; the focus returns to the button.
  */
-export function UserMenu({ identity, preference, onAccount, onLogout, busy }) {
+export function UserMenu({ identity, onAccount, onLogout, busy }) {
+  const preference = useThemePreference();
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const button = useRef(null);
@@ -119,8 +105,7 @@ export function UserMenu({ identity, preference, onAccount, onLogout, busy }) {
     <div id="bo-user-menu" className="bo-user-menu" hidden={!open}>
       <p className="bo-user-menu-head"><strong>{name}</strong>{name !== identity.email && <small>{identity.email}</small>}<small>{identityRole(identity)}</small></p>
       <ul>
-        <li><button ref={first} type="button" id="bo-menu-theme" disabled={preference.saving}
-          onClick={() => preference.choose(next)}>
+        <li><button ref={first} type="button" id="bo-menu-theme" onClick={() => preference.choose(next)}>
           <span>Tema: {themeLabel(preference.theme)}</span><small>Cambiar a {themeLabel(next).toLowerCase()}</small></button></li>
         <li><button type="button" id="bo-menu-account" onClick={choose(onAccount)}>Mi cuenta</button></li>
         <li><button type="button" id="bo-menu-logout" disabled={busy} onClick={choose(onLogout)}>Cerrar sesión</button></li>
@@ -130,13 +115,14 @@ export function UserMenu({ identity, preference, onAccount, onLogout, busy }) {
 }
 
 /**
- * "Mi cuenta": who is logged in, their preferences (for now the theme, saved at once on change) and, for a personal
- * account, the password change. `onPasswordChanged()` reloads the session after a change.
+ * "Mi cuenta": who is logged in, their preferences (for now the theme, applied at once and saved in the background) and,
+ * for a personal account, the password change. A failed save shows here only, quietly. `onPasswordChanged()` reloads
+ * the session after a change.
  */
-export function AccountSection({ identity, preference, onPasswordChanged }) {
+export function AccountSection({ identity, onPasswordChanged }) {
   usePageHelp();
+  const preference = useThemePreference();
   const [notice, setNotice] = useState('');
-  const busy = preference.status === 'loading' || preference.saving;
   const personal = isPersonalAccount(identity);
   async function changed() {
     setNotice('Tu contraseña se cambió. Úsala la próxima vez que ingreses.');
@@ -155,7 +141,7 @@ export function AccountSection({ identity, preference, onPasswordChanged }) {
         </dl>
       </section>
       <section className="bo-editor bo-preferences" aria-labelledby="bo-account-preferences"><h2 id="bo-account-preferences">Preferencias</h2>
-        <fieldset className="bo-group" aria-describedby="bo-theme-hint" disabled={busy}>
+        <fieldset className="bo-group" aria-describedby="bo-theme-hint">
           <legend>Tema</legend>
           {['light', 'dark'].map(theme => <Field key={theme} id={`bo-theme-${theme}`} label={themeLabel(theme)} check>
             <input id={`bo-theme-${theme}`} type="radio" name="bo-theme" value={theme} checked={preference.theme === theme}
@@ -163,9 +149,8 @@ export function AccountSection({ identity, preference, onPasswordChanged }) {
           <small id="bo-theme-hint" className="bo-hint">Claro es el tema por defecto. La impresión y los PDF siempre usan el tema claro.</small>
         </fieldset>
         {preference.status === 'loading' && <p className="bo-loading" role="status">Cargando tus preferencias…</p>}
-        {preference.saving && <p className="bo-loading" role="status">Guardando…</p>}
-        {preference.notice && <p className="bo-notice" role="status">{preference.notice}</p>}
-        {preference.error && <p className="bo-error" role="alert">{preference.error}</p>}
+        <p className="bo-hint" id="bo-theme-status" role="status">{preference.saving ? 'Guardando…' : preference.notice}</p>
+        {preference.error && <p className="bo-hint bo-theme-error" id="bo-theme-error">{preference.error}</p>}
       </section>
       {personal && <section className="bo-editor bo-password" aria-labelledby="bo-account-password"><h2 id="bo-account-password">Cambiar contraseña</h2>
         <PasswordChangeForm identity={identity} idPrefix="bo-account-password" submitLabel="Cambiar contraseña" onChanged={changed} />

@@ -1,5 +1,7 @@
 // Fetch wrapper and API error mapping for the private backoffice. The API answers in English; the UI shows Spanish.
 
+import { createSessionGate, sessionEndedEvent } from './session.mjs';
+
 const stale = 'Otra persona modificó este registro. Actualiza antes de guardar.';
 const generic = 'Revisa los datos e intenta de nuevo.';
 
@@ -165,6 +167,9 @@ export const sessionEndedMessage = errorMessage(401, null);
 /** Dispatched on window when the API asks for the temporary password to be changed first; the workspace listens. */
 export const passwordChangeEvent = 'terra-ia:password-change-required';
 
+/** Whether a session is open (the workspace starts and stops it); the first 401 of a protected call ends it (session.mjs). */
+export const sessionGate = createSessionGate();
+
 // `login` words a failed login for its mode (errorMessage). The thrown Error carries the HTTP `status` and the API's own
 // `apiError` text, so a caller can react to one answer without matching Spanish words.
 export async function api(path, options = {}, { login } = {}) {
@@ -176,6 +181,7 @@ export async function api(path, options = {}, { login } = {}) {
     error.status = response.status;
     error.apiError = body && typeof body === 'object' ? body.error : undefined;
     if (response.status === 403 && error.apiError === passwordChangeRequired) globalThis.window?.dispatchEvent(new Event(passwordChangeEvent));
+    if (sessionGate.report({ status: response.status, path })) globalThis.window?.dispatchEvent(new Event(sessionEndedEvent));
     throw error;
   }
   return response.status === 204 ? null : response.json();

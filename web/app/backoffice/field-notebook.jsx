@@ -1,11 +1,11 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { ThemeToggle, UserMenu } from './account.jsx';
 import { api } from './api.mjs';
 import {
-  breakParts, currentState, entryTypes, importedRotations, nextOrderBatch, notebookTimeline, orderStatusSummary, plotIdFromSearch, plotStamp,
-  searchWithPlot, unverifiedLabel,
+  breakParts, currentState, entryTypes, importedRotations, nextOrderBatch, notebookTimeline, orderStatusSummary, plotIdFromSearch, plotOrdersIdle,
+  plotOrdersReducer, plotOrdersStatus, plotStamp, searchWithPlot, unverifiedLabel,
 } from './field-notebook.mjs';
 import { HelpButton, HelpPanel } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
@@ -49,42 +49,44 @@ async function readRefs() {
 /**
  * The plot's work orders: the list searched by the plot code (or name), narrowed to the client's firms and the plot's
  * field, then their details read in batches ("Ver más"); only the details that include the plot reach the history.
+ * The transitions live in plotOrdersReducer, so a failed search or batch always ends the loader (session-theme-fields S1).
  */
 function usePlotOrders(entry, firms) {
-  const [state, setState] = useState({ candidates: undefined, details: [], checked: 0, busy: false, error: '' });
+  const [state, dispatch] = useReducer(plotOrdersReducer, plotOrdersIdle);
   const active = useRef(0);
   const plotId = entry.plot.id;
 
+  // A failed detail read counts as checked (null); anything else that fails ends the batch with its error.
   const readBatch = useCallback(async (candidates, checked, run) => {
     const batch = nextOrderBatch(candidates, checked);
-    const details = await Promise.all(batch.map(row => api(`work-orders/${row.id}`).catch(() => null)));
-    if (active.current !== run) return;
-    setState(current => ({ ...current, details: [...current.details, ...details.filter(Boolean)], checked: checked + batch.length, busy: false }));
+    try {
+      const details = await Promise.all(batch.map(row => api(`work-orders/${row.id}`).catch(() => null)));
+      if (active.current === run) dispatch({ type: 'batch', details });
+    } catch (cause) {
+      if (active.current === run) dispatch({ type: 'failed', error: cause.message, batch: batch.length });
+    }
   }, []);
 
   useEffect(() => {
     if (!firms) return undefined;
     const run = ++active.current;
-    setState({ candidates: undefined, details: [], checked: 0, busy: true, error: '' });
+    dispatch({ type: 'start' });
     const firmIds = firms.filter(firm => firm.clientId === entry.client?.id).map(firm => firm.id);
     api(orderQuery({ q: orderSearchTerm(entry.plot) })).then(summaries => {
       if (active.current !== run) return undefined;
       const candidates = orderCandidates(summaries, { firmIds, fieldId: entry.plot.fieldId }, Infinity);
-      setState(current => ({ ...current, candidates }));
-      return readBatch(candidates, 0, run);
-    }).catch(cause => { if (active.current === run) setState(current => ({ ...current, busy: false, error: cause.message })); });
+      dispatch({ type: 'candidates', candidates });
+      return candidates.length ? readBatch(candidates, 0, run) : undefined;
+    }).catch(cause => { if (active.current === run) dispatch({ type: 'failed', error: cause.message }); });
     return () => { active.current += 1; };
   }, [plotId, firms, entry, readBatch]);
 
   const more = () => {
     if (state.busy || !state.candidates) return;
-    const run = active.current;
-    setState(current => ({ ...current, busy: true }));
-    readBatch(state.candidates, state.checked, run).catch(cause => {
-      if (active.current === run) setState(current => ({ ...current, busy: false, error: cause.message }));
-    });
+    dispatch({ type: 'more' });
+    readBatch(state.candidates, state.checked, active.current);
   };
-  return { ...state, more };
+  return { ...state, ...plotOrdersStatus(state), more };
 }
 
 // One card under the order paper: its title and its content, a loader while its data arrives.
@@ -171,15 +173,15 @@ function PlotPage({ entry, refs, imports, onBack, focusOnOpen }) {
   const refsReady = refs.data !== undefined;
   // Without the catalogs the orders cannot be narrowed to the client, so they never load: the cards say so.
   const refsFailed = Boolean(refs.error);
-  const ordersReady = orders.candidates !== undefined && (orders.checked > 0 || !orders.busy);
-  const ordersSettled = ordersReady || Boolean(orders.error) || refsFailed;
-  const noOrders = orders.error || refsFailed;
-  const unchecked = orders.candidates ? orders.candidates.length - orders.checked : 0;
+  const ordersSettled = orders.settled || refsFailed;
+  const noOrders = orders.noData || refsFailed;
+  const unchecked = orders.unchecked;
   const cropReady = (refsReady || refsFailed) && (crops.data !== undefined || Boolean(crops.error)) && (imports.data !== undefined || Boolean(imports.error));
 
   // Each source of the history: whether it is still loading, and its error.
   const sources = [
-    { key: 'order', label: 'Cargando órdenes de trabajo…', loading: refsReady && !ordersReady && !orders.error, error: orders.error },
+    { key: 'order', label: 'Cargando órdenes de trabajo…', loading: refsReady && !orders.settled,
+      error: orders.error || (orders.noData ? `No se pudieron leer ${orders.failed} de las órdenes posibles.` : '') },
     { key: 'crop', label: 'Cargando cultivos…', loading: crops.data === undefined && !crops.error, error: crops.error },
     { key: 'soil', label: 'Cargando análisis de suelo…', loading: soil.data === undefined && !soil.error, error: soil.error },
     { key: 'rotation', label: 'Cargando la planilla importada…', loading: imports.data === undefined && !imports.error, error: imports.error },
@@ -371,9 +373,9 @@ export default function FieldNotebookSection() {
 /**
  * /cuaderno on its own full page (notebook-look S2): the dark top bar of the local notebook, with the way back to the
  * backoffice, the help of this screen, the theme and the user menu; then the index and the plot page. `notices` are
- * the session and theme errors of the backoffice.
+ * the session errors of the backoffice (a failed theme save shows only in Mi cuenta).
  */
-export function FieldNotebookApp({ identity, preference, busy, onAccount, onLogout, notices = [] }) {
+export function FieldNotebookApp({ identity, busy, onAccount, onLogout, notices = [] }) {
   return <div className="bo-nbapp">
     <header className="bo-nb-topbar">
       <a className="bo-nb-brand" href="/cuaderno"><span className="bo-nb-brandmark" aria-hidden="true">✳</span>
@@ -381,8 +383,8 @@ export function FieldNotebookApp({ identity, preference, busy, onAccount, onLogo
       <div className="bo-nb-topbar-actions">
         <a className="bo-nb-exit" id="bo-nb-exit" href="/backoffice" title="Volver al sistema"><Icon name="back" size={18} /><span>Volver al sistema</span></a>
         <HelpButton />
-        <ThemeToggle preference={preference} />
-        <UserMenu identity={identity} preference={preference} busy={busy} onAccount={onAccount} onLogout={onLogout} />
+        <ThemeToggle />
+        <UserMenu identity={identity} busy={busy} onAccount={onAccount} onLogout={onLogout} />
       </div>
     </header>
     <main className="bo-nb-main">

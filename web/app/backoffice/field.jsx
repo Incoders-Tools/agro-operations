@@ -4,6 +4,7 @@ import { cloneElement, isValidElement, useEffect, useLayoutEffect, useRef, useSt
 import { passwordVisibility } from './accounts.mjs';
 import { Combobox } from './combobox.jsx';
 import { errorIdFor, useFieldError } from './form-validation.jsx';
+import { fieldWidth, widthClass } from './schema.mjs';
 
 const ids = (...lists) => [...new Set(lists.flatMap(list => String(list ?? '').split(' ')).filter(Boolean))].join(' ') || undefined;
 
@@ -12,9 +13,10 @@ const ids = (...lists) => [...new Set(lists.flatMap(list => String(list ?? '').s
  * separate grid rows: the grid gap keeps the 3px + 3px focus ring clear of the label (S1). A function child receives the
  * ids that describe the control (hint and message). A native control also gets aria-invalid and the data-label,
  * data-noun and data-messages the form validation words its message with (S12): `noun` is the label as a noun phrase
- * ("la fecha de la orden") and `messages` replaces the text of one rule ({ required: '…' }).
+ * ("la fecha de la orden") and `messages` replaces the text of one rule ({ required: '…' }). `width` ('narrow', 'wide' or
+ * 'full') is its cell in the CRUD form grid (schema.mjs fieldWidth).
  */
-export function Field({ id, label, optional, hint, check, noun, messages, children }) {
+export function Field({ id, label, optional, hint, check, noun, messages, width, children }) {
   const error = useFieldError(id);
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? errorIdFor(id) : undefined;
@@ -24,7 +26,8 @@ export function Field({ id, label, optional, hint, check, noun, messages, childr
     'aria-describedby': ids(raw.props['aria-describedby'], describedBy), 'aria-invalid': error ? true : undefined,
     'data-label': typeof label === 'string' ? label : undefined, 'data-noun': noun, 'data-messages': messages && JSON.stringify(messages),
   }) : raw;
-  return <div className={check ? 'bo-field bo-check' : 'bo-field'}>
+  const className = [check ? 'bo-field bo-check' : 'bo-field', width && widthClass(width)].filter(Boolean).join(' ');
+  return <div className={className}>
     {check && control}
     <label htmlFor={id}>{label}{optional && <span className="bo-optional">(opcional)</span>}</label>
     {!check && control}
@@ -34,8 +37,8 @@ export function Field({ id, label, optional, hint, check, noun, messages, childr
 }
 
 /** A labelled entity combobox (S2) in the shared Field, so the label, hint and message rows never overlap the control. */
-export function ComboField({ id, label, optional, hint, required = !optional, noun, messages, ...props }) {
-  return <Field id={id} label={label} optional={optional} hint={hint}>{describedBy =>
+export function ComboField({ id, label, optional, hint, required = !optional, noun, messages, width, ...props }) {
+  return <Field id={id} label={label} optional={optional} hint={hint} width={width}>{describedBy =>
     <Combobox id={id} describedBy={describedBy} required={required} label={label} noun={noun} messages={messages} {...props} />}</Field>;
 }
 
@@ -104,12 +107,13 @@ export const optionNodes = options => options.map(option => option.options
 export function SchemaControl({ field, id, value, onChange, optionSets = {} }) {
   const common = { id, required: !field.optional && field.type !== 'checkbox' };
   const words = { noun: field.noun, messages: field.messages };
+  const width = fieldWidth(field);
   if (field.type === 'checkbox') {
-    return <Field id={id} label={field.label} hint={field.hint} check {...words}>{hintId =>
+    return <Field id={id} label={field.label} hint={field.hint} check width={width} {...words}>{hintId =>
       <input {...common} type="checkbox" checked={value} aria-describedby={hintId} onChange={event => onChange(event.target.checked)} />}</Field>;
   }
   const listId = field.suggestions ? `${id}-suggestions` : undefined;
-  const control = <Field id={id} label={field.label} optional={field.optional} hint={field.hint} {...words}>{hintId => {
+  const control = <Field id={id} label={field.label} optional={field.optional} hint={field.hint} width={width} {...words}>{hintId => {
     const props = { ...common, 'aria-describedby': hintId, value, onChange: event => onChange(event.target.value) };
     if (field.type === 'select' && typeof field.options === 'string') {
       return <Combobox id={id} value={value} onChange={onChange} options={optionSets[field.options] ?? []} required={common.required}

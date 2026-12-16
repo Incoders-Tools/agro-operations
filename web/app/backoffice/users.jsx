@@ -101,16 +101,16 @@ function AccountForm({ account, staffOptions, csrfToken, onSaved, onReset, onCan
     <ValidatedForm key={round} onSubmit={save}>
       <FormTopBar id="bo-account-form" title={title} dirty={dirty} onDiscard={discard} canDiscard={Boolean(onCancel)} submitLabel={submitLabel} busy={busy} />
       {account
-        ? <dl className="bo-account-email"><dt>Email</dt><dd>{account.email}</dd></dl>
-        : <Field id="bo-account-email" label="Email" hint="Es el usuario para ingresar; no se cambia después.">
+        ? <dl className="bo-account-email bo-width-wide"><dt>Email</dt><dd>{account.email}</dd></dl>
+        : <Field id="bo-account-email" label="Email" width="wide" hint="Es el usuario para ingresar; no se cambia después.">
           <input id="bo-account-email" type="email" autoComplete="off" spellCheck={false} maxLength={254} value={form.email}
             onChange={event => set('email')(event.target.value)} required /></Field>}
-      <Field id="bo-account-name" label="Nombre" hint="Se muestra en el menú de la cuenta.">
+      <Field id="bo-account-name" label="Nombre" width="wide" hint="Se muestra en el menú de la cuenta.">
         <input id="bo-account-name" type="text" autoComplete="off" maxLength={200} value={form.displayName}
           onChange={event => set('displayName')(event.target.value)} required /></Field>
       <Select id="bo-account-role" label="Rol" value={form.role} options={accountRoles} onChange={set('role')}
         hint="Administrador gestiona las cuentas; Ingeniero usa el backoffice sin esta pantalla." />
-      <ComboField id="bo-account-staff" label="Persona del Personal" optional value={form.staffId} onChange={set('staffId')}
+      <ComboField id="bo-account-staff" label="Persona del Personal" optional width="wide" value={form.staffId} onChange={set('staffId')}
         options={staffOptions} none="Sin vincular" placeholder="Nombre" />
       {account && <Field id="bo-account-active" label="Activa" hint="Una cuenta inactiva no puede ingresar." check>{hintId =>
         <input id="bo-account-active" type="checkbox" checked={form.active} aria-describedby={hintId}

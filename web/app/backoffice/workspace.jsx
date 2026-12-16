@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { AccountSection, ThemeToggle, UserMenu, useThemePreference } from './account.jsx';
+import { AccountSection, ThemeToggle, UserMenu, useThemeConnection } from './account.jsx';
 import { canManageAccounts, loginMode, loginPayload } from './accounts.mjs';
-import { api, passwordChangeEvent, sessionEndedMessage } from './api.mjs';
+import { api, passwordChangeEvent, sessionEndedMessage, sessionGate } from './api.mjs';
 import { brandName, brandTagline } from './brand.mjs';
 import { BusinessDocSection } from './business-doc.jsx';
 import { businessDocs } from './business/document.mjs';
@@ -26,6 +26,7 @@ import ProvidersSection from './providers.jsx';
 import QuoteComparisonsSection from './quotes.jsx';
 import SeedAnalysesSection from './seed-analyses.jsx';
 import { entities } from './schema.mjs';
+import { resumePoint, resumeTarget, sessionEndedEvent, sessionExpiredNotice } from './session.mjs';
 import StaffSection from './staff.jsx';
 import UsersSection from './users.jsx';
 
@@ -157,8 +158,8 @@ function MenuDrawer({ open, onClose, children }) {
 }
 
 // `params` carries the target of a cross-section link, such as the client whose quote comparisons to show.
-function renderSection(key, identity, params, navigate, preference, reloadSession) {
-  if (key === accountSection.key) return <AccountSection identity={identity} preference={preference} onPasswordChanged={() => reloadSession({ land: false })} />;
+function renderSection(key, identity, params, navigate, reloadSession) {
+  if (key === accountSection.key) return <AccountSection identity={identity} onPasswordChanged={() => reloadSession({ land: false })} />;
   if (key === 'users' && canManageAccounts(identity)) return <UsersSection identity={identity} />;
   if (businessDocs[key]) return <BusinessDocSection key={key} identity={identity} docKey={key} />;
   if (key === 'work-orders') return <WorkOrdersSection identity={identity} navigate={navigate} />;
@@ -199,7 +200,14 @@ export default function Backoffice({ entry }) {
   const menuButton = useRef(null);
   const closeDrawer = useCallback(() => { setDrawer(false); menuButton.current?.focus(); }, []);
   const activeGroup = groupOf(section);
-  const preference = useThemePreference(identity);
+  // S2 (session-theme-fields): the root connects the theme store but does not subscribe to it, so a theme switch never
+  // re-renders the shell or the open section.
+  useThemeConnection(identity);
+  // S1 (session-theme-fields): the notice of an expired session on the login screen, and where to return after it.
+  const [notice, setNotice] = useState('');
+  const resume = useRef(null);
+  const place = useRef({ section, params });
+  place.current = { section, params };
 
   // The open groups are read after mounting (the server render has no localStorage) and saved on every change.
   useEffect(() => {
@@ -240,6 +248,18 @@ export default function Backoffice({ entry }) {
     window.addEventListener(passwordChangeEvent, required);
     return () => window.removeEventListener(passwordChangeEvent, required);
   }, []);
+  // The API's session gate follows the identity: a 401 of a protected call only ends a session that is open.
+  useEffect(() => { if (identity) sessionGate.start(); else sessionGate.stop(); }, [identity]);
+  // S1: the first 401 of a protected call (api.mjs, once however many fail) ends the session here: every section and its
+  // data go, the login says why, and the address and section that were open come back after signing in again.
+  useEffect(() => {
+    function ended() {
+      resume.current = resumePoint(window.location, place.current.section, place.current.params);
+      setIdentity(null); setDrawer(false); setFlyout(null); setError(''); setPassword(''); setNotice(sessionExpiredNotice);
+    }
+    window.addEventListener(sessionEndedEvent, ended);
+    return () => window.removeEventListener(sessionEndedEvent, ended);
+  }, []);
 
   async function login() {
     setBusy(true); setError('');
@@ -248,8 +268,13 @@ export default function Backoffice({ entry }) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(loginPayload(mode, { email, password })),
       }, { login: mode });
       setPassword('');
-      // S4, S8: every session starts on the entry page's section: Órdenes de trabajo, or Buscar lote from /lotes.
-      setSection(landing); setParams({});
+      // S4, S8: a session starts on the entry page's section (Órdenes de trabajo, or Buscar lote from /lotes); after an
+      // expired one, on the address and section that were open (session-theme-fields S1).
+      const target = resumeTarget(resume.current, landing, key => key !== 'users' || canManageAccounts(session));
+      resume.current = null;
+      const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (target.href && target.href !== here) window.history.replaceState(window.history.state, '', target.href);
+      setSection(target.section); setParams(target.params); setNotice('');
       setIdentity(session);
     } catch (cause) { setPassword(''); setError(cause.message); }
     finally { setBusy(false); }
@@ -270,7 +295,7 @@ export default function Backoffice({ entry }) {
     setBusy(true); setError('');
     try { await api('session/logout', { method: 'POST', headers: { 'X-Agro-CSRF': identity.csrfToken } }); }
     catch (cause) { setError(cause.message); }
-    finally { setIdentity(null); setSection(landing); setParams({}); setBusy(false); }
+    finally { resume.current = null; setNotice(''); setIdentity(null); setSection(landing); setParams({}); setBusy(false); }
   }
 
   if (loading) return <main className="bo-login"><p role="status">Comprobando acceso…</p></main>;
@@ -288,6 +313,7 @@ export default function Backoffice({ entry }) {
           messages={{ required: accounts ? 'Escribe tu contraseña.' : 'Escribe la contraseña local.' }}
           autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required />
         <button type="submit" disabled={busy}>{busy ? 'Ingresando…' : 'Ingresar al backoffice'}</button></ValidatedForm>
+      {notice && <p className="bo-notice" id="bo-session-ended" role="status">{notice}</p>}
       {error && <p className="bo-error" role="alert">{error}</p>}
       <p className="bo-login-help"><HelpButton variant="link" label="Ayuda para ingresar" /></p>
       {!accounts && <small>La demostración de cuaderno de campo no usa estos datos.</small>}
@@ -311,8 +337,8 @@ export default function Backoffice({ entry }) {
 
   // notebook-look S2: /cuaderno shows the notebook on its own full page, with its own top bar; "Mi cuenta" opens the shell.
   if (entry === 'cuaderno' && section === 'field-notebook') return <HelpProvider sectionKey={helpKeyFor(section)}>
-    <FieldNotebookApp identity={identity} preference={preference} busy={busy} onAccount={() => navigate(accountSection.key)} onLogout={logout}
-      notices={[error, preference.error].filter(Boolean)} />
+    <FieldNotebookApp identity={identity} busy={busy} onAccount={() => navigate(accountSection.key)} onLogout={logout}
+      notices={[error].filter(Boolean)} />
   </HelpProvider>;
 
   return <HelpProvider sectionKey={helpKeyFor(section)}><div className={rail ? 'bo-app bo-rail' : 'bo-app'}>
@@ -343,14 +369,13 @@ export default function Backoffice({ entry }) {
         <p className="bo-topbar-context">{activeGroup && <span>{navigationGroups.find(group => group.key === activeGroup).title}</span>}{titleOf(section)}</p>
         <div className="bo-topbar-actions">
           <HelpButton />
-          <ThemeToggle preference={preference} />
-          <UserMenu identity={identity} preference={preference} busy={busy} onAccount={() => navigate(accountSection.key)} onLogout={logout} />
+          <ThemeToggle />
+          <UserMenu identity={identity} busy={busy} onAccount={() => navigate(accountSection.key)} onLogout={logout} />
         </div>
       </header>
       <main className="bo-main">
         {error && <p className="bo-error" role="alert">{error}</p>}
-        {preference.error && section !== accountSection.key && <p className="bo-error" role="alert">{preference.error}</p>}
-        {renderSection(section, identity, params, navigate, preference, reloadSession)}
+        {renderSection(section, identity, params, navigate, reloadSession)}
       </main>
     </div>
     <HelpPanel />

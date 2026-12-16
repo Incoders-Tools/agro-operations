@@ -443,6 +443,9 @@
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:14px 16px;align-items:start}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>*{grid-column:1/-1}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>:is(.bo-field:not(:has(textarea)),.bo-account-email){grid-column:auto}
+  /* session-theme-fields S3: names, email and website take two columns; address, producers and notes the full row. */
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>:is(.bo-field,.bo-account-email).bo-width-wide{grid-column:span 2}
+  :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>:is(.bo-field,.bo-account-email).bo-width-full{grid-column:1/-1}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-actions{display:none}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-check{align-self:center}
   :is(.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor)>form>.bo-field{gap:6px}

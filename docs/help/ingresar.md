@@ -40,6 +40,17 @@ En el menú de tu cuenta, arriba a la derecha, elige **Mi cuenta** y completa "C
 Pide al administrador del sistema que la restablezca. Te dará una contraseña temporal nueva; con ella ingresas y
 eliges una propia, como en el primer ingreso.
 
+**Si tu sesión venció**
+
+La sesión dura unas horas. Cuando vence, el sistema vuelve a la pantalla de ingreso con el aviso "Tu sesión venció.
+Ingresa de nuevo." Al ingresar otra vez se abre la misma pantalla en la que estabas (por ejemplo, el mismo lote del
+cuaderno de campo). Lo que no guardaste en un formulario se pierde.
+
+**Tema claro u oscuro**
+
+El ícono de luna o sol, arriba a la derecha, cambia el tema al instante. Se guarda para tu cuenta en segundo plano; si
+no se pudo guardar, el aviso aparece solo en **Mi cuenta** y el tema elegido sigue en pantalla.
+
 **Salir**
 
 En el menú de tu cuenta, arriba a la derecha, elige **Cerrar sesión**. Hazlo siempre en una computadora compartida.
