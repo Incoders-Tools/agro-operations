@@ -38,7 +38,7 @@ Owner round of 2026-12-16 after the first staging use. Web only.
 ## Tasks
 - T1 (S1-S7) worker: UI changes and help. | done
 - T2 (S8) worker: lot search screen, `/lotes` route, root redirect. | done
-- T3: local browser verification (1440x900, 2560x1440, 390 px), push, staging check.
+- T3: local browser verification (1440x900, 2560x1440, 390 px), push, staging check. | done
 
 ## Log
 - L1 (owner, 2026-12-16, verbatim): "1. En los campos de contrasenia debemos permitir el ojo de visualizar u ocultar el
@@ -60,3 +60,11 @@ Owner round of 2026-12-16 after the first staging use. Web only.
 - L2 (decision): the lot search did not exist as its own screen (plots live under Clientes > campo); `/` was the local
   demo notebook, 404 in staging. Item 2 done on staging by deleting the unused administrator after confirming
   admin@incoders.com.ar is active with its password changed.
+- L3 (T3 evidence, local browser on real data, nothing saved): password toggle switches type and aria-pressed; login
+  lands on OT; OT sheet at 1440x900 with 4 input lines: every placeholder fits, 0 overlaps, choosing an input focuses
+  its dose; Clientes, Insumos and Contratistas create (and Insumos edit) with 0 px page scroll and 0 px form scroll; Mi
+  cuenta email on one line; /lotes at 390 px lands on Buscar lote, "bloque" gives 18 cards of 66 px, the plot sheet shows
+  data, crops, soil and orders sections, browser back returns to the results, "Ver en Clientes" opens client > field >
+  plot; a plot with an OT lists "BLANCO Nº 1511 · Emitida · Imprimir / PDF"; 2560 px zoom 1.25 and 3840 px zoom 1.75
+  without horizontal overflow; no page errors.
+
