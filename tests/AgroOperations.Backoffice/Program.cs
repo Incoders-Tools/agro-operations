@@ -22,7 +22,7 @@ try
     using (var db = new NpgsqlConnection(scoped.ConnectionString))
     {
         db.Open();
-        foreach (var name in new[] { "001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql", "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql", "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql" })
+        foreach (var name in new[] { "001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql", "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql", "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql", "016_imported_orders.sql" })
         {
             var file = Path.Combine(root, "src", "AgroOperations.Api", "Persistence", "Migrations", name);
             using var migration = new NpgsqlCommand(File.ReadAllText(file), db);
@@ -559,7 +559,7 @@ try
         // Filters by firm and status.
         if ((await Ids($"work-orders?firmId={firmId}")).Length != 2 || (await Ids($"work-orders?firmId={Guid.NewGuid()}")).Length != 0 ||
             (await Ids("work-orders?status=emitida")).Length != 2 || (await Ids($"work-orders?firmId={firmId}&status=cancelada")).Length != 0 ||
-            !await IsError(await client.GetAsync("/api/v1/work-orders?status=anulada"), HttpStatusCode.BadRequest, "Status must be one of: emitida, realizada, cancelada"))
+            !await IsError(await client.GetAsync("/api/v1/work-orders?status=anulada"), HttpStatusCode.BadRequest, "Status must be one of: emitida, realizada, cancelada, importada"))
             throw new Exception("Work order filters mismatch");
 
         // Cancel keeps the number and the order stays queryable; closed orders are not editable.
@@ -627,8 +627,64 @@ try
             !(await Ids("work-orders?q=FIRMA%20comercial")).SequenceEqual(everyOrder) || !(await Ids("work-orders?q=%20%20")).SequenceEqual(everyOrder) ||
             (await Ids("work-orders?q=inexistente")).Length != 0 || (await Ids($"work-orders?firmId={Guid.NewGuid()}&q=52")).Length != 0 ||
             !(await Ids("work-orders?status=cancelada&q=firma")).SequenceEqual([laterId]) ||
-            !await IsError(await client.GetAsync("/api/v1/work-orders?status=anulada&q=52"), HttpStatusCode.BadRequest, "Status must be one of: emitida, realizada, cancelada"))
+            !await IsError(await client.GetAsync("/api/v1/work-orders?status=anulada&q=52"), HttpStatusCode.BadRequest, "Status must be one of: emitida, realizada, cancelada, importada"))
             throw new Exception("Work order search mismatch");
+
+        // 016: an imported order (status importada) is read-only; the list filters by plot, pages with limit and offset and sends the
+        // filtered total in X-Total-Count while the body stays an array.
+        using (var anonymous = new HttpClient { BaseAddress = client.BaseAddress })
+            if ((await anonymous.GetAsync($"/api/v1/work-orders?plotId={northPlotId}&limit=1&offset=0")).StatusCode != HttpStatusCode.Unauthorized ||
+                (await anonymous.GetAsync("/api/v1/work-orders?status=importada&limit=500")).StatusCode != HttpStatusCode.Unauthorized)
+                throw new Exception("Anonymous paged work order list accessible");
+        var importedId = Guid.NewGuid();
+        using (var db = new NpgsqlConnection(scoped.ConnectionString))
+        {
+            db.Open();
+            using var imported = new NpgsqlCommand($"""
+                INSERT INTO work_orders(id,firm_id,number,issued_on,labor_type_id,contractor_id,status) VALUES ('{importedId}','{firmId}',7,'2025-10-01','{laborTypeId}','{contractorId}','importada');
+                INSERT INTO work_order_plots(work_order_id,plot_id,area_hectares,worked_area_hectares) VALUES ('{importedId}','{northPlotId}',2,2);
+                """, db);
+            imported.ExecuteNonQuery();
+        }
+        async Task<(Guid[] Ids, string? Total)> Paged(string query)
+        {
+            var response = await client.GetAsync($"/api/v1/work-orders{query}");
+            if (response.StatusCode != HttpStatusCode.OK) throw new Exception($"Work order page {query}: {(int)response.StatusCode}");
+            var rows = (await response.Content.ReadFromJsonAsync<JsonElement[]>())!;
+            return (rows.Select(item => item.GetProperty("id").GetGuid()).ToArray(),
+                response.Headers.TryGetValues("X-Total-Count", out var total) ? total.Single() : null);
+        }
+        var allPaged = await Paged("");
+        var byPlot = await Paged($"?plotId={northPlotId}");
+        var importedOnly = await Paged("?status=importada");
+        var secondPage = await Paged("?limit=1&offset=1");
+        var pastEnd = await Paged("?limit=500&offset=50");
+        var unknownPlot = await Paged($"?plotId={Guid.NewGuid()}");
+        if (!allPaged.Ids.SequenceEqual([.. everyOrder, importedId]) || allPaged.Total != (everyOrder.Length + 1).ToString() ||
+            !byPlot.Ids.SequenceEqual([crossId, importedId]) || byPlot.Total != "2" ||
+            !importedOnly.Ids.SequenceEqual([importedId]) || importedOnly.Total != "1" ||
+            !secondPage.Ids.SequenceEqual([everyOrder[1]]) || secondPage.Total != allPaged.Total ||
+            pastEnd.Ids.Length != 0 || pastEnd.Total != allPaged.Total || unknownPlot.Ids.Length != 0 || unknownPlot.Total != "0" ||
+            !(await Ids($"work-orders?firmId={firmId}&status=importada&plotId={northPlotId}&q=7")).SequenceEqual([importedId]))
+            throw new Exception("Work order plot filter or paging mismatch");
+        if (!await IsError(await client.GetAsync("/api/v1/work-orders?limit=0"), HttpStatusCode.BadRequest, "Limit must be between 1 and 500") ||
+            !await IsError(await client.GetAsync("/api/v1/work-orders?limit=501"), HttpStatusCode.BadRequest, "Limit must be between 1 and 500") ||
+            !await IsError(await client.GetAsync("/api/v1/work-orders?offset=-1"), HttpStatusCode.BadRequest, "Offset must not be negative"))
+            throw new Exception("Invalid work order paging accepted");
+        var importedDetail = await client.GetFromJsonAsync<JsonElement>($"/api/v1/work-orders/{importedId}");
+        var importedDocument = await client.GetFromJsonAsync<JsonElement>($"/api/v1/work-orders/{importedId}/document");
+        if (importedDetail.GetProperty("status").GetString() != "importada" || importedDetail.GetProperty("number").GetInt32() != 7 ||
+            importedDocument.GetProperty("status").GetString() != "importada" || importedDocument.GetProperty("plots").GetArrayLength() != 1)
+            throw new Exception("Imported work order detail or document mismatch");
+        issuedOrders = await OrderState();
+        var importedDetailBefore = await client.GetStringAsync($"/api/v1/work-orders/{importedId}");
+        if (!await IsError(await Send(HttpMethod.Put, $"/api/v1/work-orders/{importedId}", new { editBody.issuedOn, editBody.laborTypeId, editBody.contractorId,
+                editBody.plots, revision = 1 }), HttpStatusCode.Conflict, "Work order is not editable") ||
+            !await IsError(await Send(HttpMethod.Post, $"/api/v1/work-orders/{importedId}/cancel", new { revision = 1, reason = "Motivo" }), HttpStatusCode.Conflict,
+                "Work order is not editable") ||
+            !await IsError(await Send(HttpMethod.Post, $"/api/v1/work-orders/{importedId}/complete", new { revision = 1 }), HttpStatusCode.Conflict, "Work order is not editable") ||
+            await OrderState() != issuedOrders || await client.GetStringAsync($"/api/v1/work-orders/{importedId}") != importedDetailBefore)
+            throw new Exception("Imported work order accepted a write");
 
         // Print document with display values resolved server-side and the workbook file name.
         if ((await client.GetAsync($"/api/v1/work-orders/{Guid.NewGuid()}/document")).StatusCode != HttpStatusCode.NotFound)

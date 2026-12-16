@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using AgroOperations.Api.Domain;
 using AgroOperations.Api.Identity;
 using AgroOperations.Api.Persistence;
@@ -17,10 +18,12 @@ var builder = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = s
 var seedBuilder = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = seedSchema };
 var runSchema = "test_" + Guid.NewGuid().ToString("N");
 var baselineSchema = "test_" + Guid.NewGuid().ToString("N");
+var importSchema = "test_" + Guid.NewGuid().ToString("N");
 var migrations = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/AgroOperations.Api/Persistence/Migrations"));
 using var admin = new NpgsqlConnection(baseConnection);
 admin.Open();
-using (var create = new NpgsqlCommand($"CREATE SCHEMA \"{schema}\"; CREATE SCHEMA \"{seedSchema}\"; CREATE SCHEMA \"{runSchema}\"; CREATE SCHEMA \"{baselineSchema}\"", admin))
+using (var create = new NpgsqlCommand(
+    $"CREATE SCHEMA \"{schema}\"; CREATE SCHEMA \"{seedSchema}\"; CREATE SCHEMA \"{runSchema}\"; CREATE SCHEMA \"{baselineSchema}\"; CREATE SCHEMA \"{importSchema}\"", admin))
     create.ExecuteNonQuery();
 try
 {
@@ -35,8 +38,10 @@ try
         }
     }
     string[] previousMigrations = ["001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql"];
-    Migrate(builder.ConnectionString, [.. previousMigrations, "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql",
-        "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql"]);
+    string[] currentMigrations = [.. previousMigrations, "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql",
+        "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql",
+        "016_imported_orders.sql"];
+    Migrate(builder.ConnectionString, currentMigrations);
     var service = new OperationsService(new PostgresOperationsRepository(builder.ConnectionString));
     static void Check(bool condition, string label)
     {
@@ -781,7 +786,7 @@ try
           workOrders.List(firm.Id, "realizada").Single().Id == firstOrder.Id && workOrders.List(secondFirm.Id, "emitida").Count == 2 &&
           allOrders.Single(item => item.Id == firstOrder.Id) is { PlotCount: 1, Revision: 3, Status: "realizada" }, "work orders filtered by status");
     Check(Rejected<DomainValidationException>(() => workOrders.List(status: "anulada"), "invalid status filter").Message ==
-          "Status must be one of: emitida, realizada, cancelada", "invalid status filter message");
+          "Status must be one of: emitida, realizada, cancelada, importada", "invalid status filter message");
 
     orderBefore = WorkOrderState();
     RejectSql("UPDATE work_orders SET status = 'anulada'", "work order status");
@@ -1880,6 +1885,42 @@ try
     Check(StateBefore015(seedBuilder.ConnectionString) + "|" + AccountStateOf(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString) ==
           rerunBefore, "rerunning 015 changed stored rows or constraints");
 
+    // 016 on a database with rows in every earlier table keeps them and every other constraint; it only widens the work order status and
+    // provenance entity checks. A rerun over its own rows (an importada order with work_order provenance) changes nothing.
+    string ConstraintsBefore016(string connectionString) => Text(connectionString, """
+        SELECT string_agg(conrelid::regclass::text || ':' || conname || ':' || pg_get_constraintdef(oid), ',' ORDER BY conrelid::regclass::text, conname)
+        FROM pg_constraint WHERE connamespace = current_schema()::regnamespace
+          AND conname NOT IN ('work_orders_status_check', 'import_records_entity_type_check')
+        """) ?? "";
+    string RowsBefore016(string connectionString) => SnapshotOf(connectionString) + "|" + AttributeTablesOf(connectionString) + "|" +
+        WorkOrderStateOf(connectionString) + "|" + ProviderStateOf(connectionString) + "|" + AnalysisStateOf(connectionString) + "|" +
+        StaffStateOf(connectionString) + "|" + PreferenceStateOf(connectionString) + "|" + AccountStateOf(connectionString);
+    string CheckDefinition(string connectionString, string name) => Text(connectionString,
+        $"SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND conname = '{name}'") ?? "";
+    var before016 = RowsBefore016(seedBuilder.ConnectionString) + "|" + ConstraintsBefore016(seedBuilder.ConnectionString);
+    Check(!CheckDefinition(seedBuilder.ConnectionString, "work_orders_status_check").Contains("'importada'"), "015 schema has no importada status");
+    Migrate(seedBuilder.ConnectionString, "016_imported_orders.sql");
+    Check(RowsBefore016(seedBuilder.ConnectionString) + "|" + ConstraintsBefore016(seedBuilder.ConnectionString) == before016, "016 changed rows or other constraints");
+    var statusCheck = CheckDefinition(seedBuilder.ConnectionString, "work_orders_status_check");
+    var entityCheck = CheckDefinition(seedBuilder.ConnectionString, "import_records_entity_type_check");
+    Check(new[] { "'emitida'", "'realizada'", "'cancelada'", "'importada'" }.All(statusCheck.Contains) &&
+          new[] { "'client'", "'field'", "'plot'", "'contractor'", "'input'", "'work_order'" }.All(entityCheck.Contains) &&
+          Text(seedBuilder.ConnectionString, "SELECT to_regclass('work_order_plots_plot_id_idx')::text") is not null, $"016 checks: {statusCheck} {entityCheck}");
+    using (var connection = new NpgsqlConnection(seedBuilder.ConnectionString))
+    {
+        connection.Open();
+        using var importedSeed = new NpgsqlCommand("""
+            WITH target AS (SELECT id FROM work_orders ORDER BY id LIMIT 1),
+            changed AS (UPDATE work_orders SET status = 'importada' WHERE id = (SELECT id FROM target) RETURNING id)
+            INSERT INTO import_records(id,entity_type,entity_id,source_reference,raw_payload)
+            SELECT gen_random_uuid(),'work_order',id,'Registros!2-3','{"ORDEN":1}' FROM changed
+            """, connection);
+        Check(importedSeed.ExecuteNonQuery() == 1, "016 stores an importada order with work_order provenance");
+    }
+    rerunBefore = RowsBefore016(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString);
+    Migrate(seedBuilder.ConnectionString, "016_imported_orders.sql");
+    Check(RowsBefore016(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString) == rerunBefore, "rerunning 016 changed stored rows or constraints");
+
     // S4: the migration runner applies every migration once, in name order, records it in schema_migrations and does nothing on
     // a rerun; --baseline records the migrations an old launcher applied without running them; a failing migration rolls back.
     var apiAssembly = Path.Combine(AppContext.BaseDirectory, "AgroOperations.Api.dll");
@@ -1983,12 +2024,268 @@ try
           Accounts(run) == "first@example.test:administrador:f:t,second@example.test:administrador:t:t",
         "bootstrap did not create an administrator when none is active");
 
-    Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, the 014 user preferences, the 015 accounts and the migration runner with its baseline and bootstrap administrator");
+    // 016 rules of the historical order import: normalised names, units, campaigns from dates, labor and stage, crop and variety.
+    Check(WorkbookOrderRules.Key("  la_esperanza   Ñandú ") == "LA ESPERANZA NANDU" && WorkbookOrderRules.Key(null) == "" &&
+          WorkbookOrderRules.Key("Fertilización  al_voleo") == "FERTILIZACION AL VOLEO", "normalised names");
+    foreach (var (raw, unit) in new (string?, string?)[] { ("Lt", "l"), ("Lrt", "l"), ("Lt/ha", "l"), ("lt", "l"), ("Kg", "kg"), ("KG", "kg"), ("kg/ha", "kg"),
+             ("Cm3", "cm3"), ("cc", "cm3"), ("Cc", "cm3"), ("Gr", "g"), ("gr", "g"), ("gr/ha", "g"), ("Pack", "pack"), ("BOLSAS", "bolsa"), ("Cajas", "caja"),
+             ("Unidad", "unidad"), (" Veg ", "Veg"), ("semilla/metro", "semilla/metro"), ("  ", null), (null, null) })
+        Check(WorkbookOrderRules.Unit(raw) == unit, $"unit {raw} -> {WorkbookOrderRules.Unit(raw)}");
+    foreach (var (date, name) in new[] { (new DateOnly(2026, 11, 10), "2026-27"), (new DateOnly(2026, 5, 1), "2026-27"), (new DateOnly(2026, 4, 30), "2025-26"),
+             (new DateOnly(2020, 5, 6), "2020-21"), (new DateOnly(2021, 1, 1), "2020-21"), (new DateOnly(2099, 6, 1), "2099-00") })
+        Check(WorkbookOrderRules.CampaignName(date) == name, $"campaign of {date}");
+    string[] stageNames = ["Barbecho", "Presiembra", "Preemergencia", "Postsiembra", "Postemergencia", "Prefloración", "Postfloración"];
+    foreach (var (task, moment, labor, stageName) in new (string?, string?, string?, string?)[] {
+             ("PULV TERRESTRE BARBECHO", null, "PULVERIZACION TERRESTRE", "Barbecho"),
+             ("PULV TERRESTRE POSTEMERGENCIA", "", "PULVERIZACION TERRESTRE", "Postemergencia"),
+             ("Pulv_Terrestre  Pre-Emergencia", "#REF!", "PULVERIZACION TERRESTRE", "Preemergencia"),
+             ("PULV TERRESTRE BARBECHO", "PRESIEMBRA", "PULVERIZACION TERRESTRE", "Presiembra"),
+             ("PULV TERRESTRE", null, "PULVERIZACION TERRESTRE", null),
+             ("FERTILIZACION AL VOLEO", "PRE-EMERGENCIA", "FERTILIZACION AL VOLEO", "Preemergencia"),
+             ("FERTILIZACION LIQUIDA", "POSTSIEMBRA", "FERTILIZACION LIQUIDA", "Postsiembra"),
+             ("SIEMBRA GRUESA", "SIEMBRA GRUESA", "SIEMBRA GRUESA", null),
+             ("DISCO", "Postfloración", "DISCO", "Postfloración"),
+             ("RASTRA Y ROLO", "PREFLORACION", "RASTRA Y ROLO", "Prefloración"),
+             ("ROLO", "BARBECHO", "ROLO", "Barbecho"),
+             ("PULVERIZACION AEREA", "#REF!", "PULVERIZACION AEREA", null),
+             ("", "PRESIEMBRA", null, null), (null, null, null, null) })
+        Check(WorkbookOrderRules.LaborAndStage(task, moment, stageNames) == (labor, stageName),
+              $"labor and stage of {task}/{moment} -> {WorkbookOrderRules.LaborAndStage(task, moment, stageNames)}");
+    string[] cropNames = ["Soja", "Maíz", "Maíz silo", "Maíz pisingallo", "Trigo"];
+    foreach (var (text, cropName, variety) in new (string?, string?, string?)[] { ("MAIZ NK 855 VIP3", "Maíz", "NK 855 VIP3"),
+             (" Maíz silo  DK_72 ", "Maíz silo", "DK 72"), ("SOJA", "Soja", null), ("SOJAX 1", null, "SOJAX 1"), ("ALGODON X1", null, "ALGODON X1"),
+             ("maiz_pisingallo", "Maíz pisingallo", null), ("  ", null, null), (null, null, null) })
+        Check(WorkbookOrderRules.Crop(text, cropNames) == (cropName, variety), $"crop of {text} -> {WorkbookOrderRules.Crop(text, cropNames)}");
+
+    // 016 import-orders over a seeded schema: JSON lines from the exporter become importada orders with unverified provenance.
+    var importDb = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = importSchema }.ConnectionString;
+    Migrate(importDb, currentMigrations);
+    var importOperations = new OperationsService(new PostgresOperationsRepository(importDb));
+    var importFirms = new CommercialFirmCatalog(new PostgresCommercialFirmRepository(importDb));
+    var importOrders = new WorkOrderService(new PostgresWorkOrderRepository(importDb));
+    var southClient = importOperations.CreateClient(new ClientDraft("Cliente Sur"));
+    var northClient = importOperations.CreateClient(new ClientDraft("Cliente Norte"));
+    var southFirm = importFirms.List(southClient.Id).Single();
+    southFirm = importFirms.Update(southFirm.Id, southFirm.Revision, "Firma Peña", null, 2000);
+    var northFirm = importFirms.List(northClient.Id).Single();
+    var esperanza = importOperations.CreateField(southClient.Id, new FieldDraft("La Esperanza"));
+    var sanJose = importOperations.CreateField(southClient.Id, new FieldDraft("San José"));
+    var lote1 = importOperations.CreatePlot(esperanza.Id, new PlotDraft("Lote 1", 25m));
+    var lote2 = importOperations.CreatePlot(esperanza.Id, new PlotDraft("Lote 2", 10m));
+    var lote3 = importOperations.CreatePlot(esperanza.Id, new PlotDraft("Lote 3", 8m));
+    var bajo = importOperations.CreatePlot(sanJose.Id, new PlotDraft("Bajo", 12m));
+    var northField = importOperations.CreatePlot(importOperations.CreateField(northClient.Id, new FieldDraft("Campo del Norte")).Id, new PlotDraft("Lote 1", 40m));
+    importOperations.CreatePlot(importOperations.CreateField(northClient.Id, new FieldDraft("La Esperanza")).Id, new PlotDraft("Lote 9", 5m));
+    var importContractors = new ContractorCatalog(new PostgresContractorRepository(importDb));
+    var aerial = importContractors.Create(new ContractorDraft("Aplicaciones Río", null, null, null, null, false));
+    var own = importContractors.List().Single(item => item.Name == "Propio");
+    var importInputs = new InputCatalog(new PostgresInputRepository(importDb));
+    var glyphosate = importInputs.Create(new InputDraft("Glifosato Premium", null, null, null, null, null, "l", null, null, null, false));
+    var importCampaigns = new CampaignCatalog(new PostgresCampaignRepository(importDb));
+    var campaign2025 = importCampaigns.Create("2025-26");
+    var importLabors = new LaborTypeCatalog(new PostgresLaborTypeRepository(importDb)).List();
+    var importStages = new StageCatalog(new PostgresStageRepository(importDb)).List();
+    var importCrops = new CropCatalog(new PostgresCropRepository(importDb)).List();
+    Guid LaborId(string name) => importLabors.Single(item => item.Name == name).Id;
+    Guid StageId(string name) => importStages.Single(item => item.Name == name).Id;
+    Guid CropId(string name) => importCrops.Single(item => item.Name == name).Id;
+    var northOrder = importOrders.Create(northFirm.Id, new WorkOrderDraft(new DateOnly(2026, 1, 5), LaborId("Disco"), null, own.Id, null, null, null, null, null,
+        [new WorkOrderPlotDraft(northField.Id, 40m)], []));
+
+    static object Product(string name, object? dose, string? unit) => new { name, dose, unit };
+    static object Row(int row, string field, string plot, decimal area, decimal worked, params object[] products) => new { row, field, plot, area, worked, products };
+    static string Order(string firm, int number, string date, string? task, string? moment, string? contractor, string? crop, params object[] rows) =>
+        JsonSerializer.Serialize(new { firm, number, date, task, moment, contractor, crop, rows, raw = new { ORDEN = number, FIRMA = firm, FECHA = date } });
+    var importLines = new[]
+    {
+        Order("FIRMA PENA", 1709, "2026-11-10", "PULV TERRESTRE BARBECHO", null, "APLICACIONES RIO", "MAIZ NK 855 VIP3",
+            Row(12, "LA_ESPERANZA", "LOTE  1", 25m, 14m, Product("Glifosato premium", 2.0m, "Lt"), Product("Atrazina 90", 1.5m, "Kg"), Product("2,4-D", "#VALUE!", "Lt")),
+            Row(13, "la esperanza", "lote 2", 0m, 0m, Product("GLIFOSATO PREMIUM", 2.5m, "lt"), Product("ATRAZINA 90", 1.5m, "KG"), Product("Coadyuvante X", 0m, "cc")),
+            Row(14, "LA ESPERANZA", "LOTE 9", 5m, 5m, Product("Otro producto", 1m, "l"))),
+        Order("Firma Peña", 1710, "2026-05-01", "PULV TERRESTRE PRE-EMERGENCIA", "POSTEMERGENCIA", "PROPIO", "MAIZ SILO DK_72",
+            Row(20, "SAN JOSE", "BAJO", 12m, 12m, Product("atrazina 90", 1m, "Gr"))),
+        Order("FIRMA PENA", 1711, "2026-04-30", "SIEMBRA GRUESA", "SIEMBRA GRUESA", "propio", "SOJA",
+            Row(21, "LA ESPERANZA", "LOTE 3", 8m, 0m, Product("Semilla Soja DM", 80m, "kg/ha"))),
+        Order("FIRMA PENA", 1712, "2021-03-15", "FERTILIZACION AL VOLEO", "PRE-EMERGENCIA", "PROPIO", "ALGODON X1",
+            Row(22, "LA ESPERANZA", "LOTE 1", 25m, 25m, Product("Glifosato Premium", 1m, "Cc"))),
+        Order("FIRMA PENA", 1713, "2026-11-10", "PULVERIZACION AEREA", "#REF!", "PROPIO", null,
+            Row(23, "LA ESPERANZA", "LOTE 1", 25m, 25m), Row(24, "SAN JOSE", "BAJO", 12m, 6m)),
+        Order("FIRMA INEXISTENTE", 1, "2026-01-10", "DISCO", null, "PROPIO", null, Row(25, "LA ESPERANZA", "LOTE 1", 25m, 25m)),
+        Order("FIRMA PENA", 1720, "2026-01-10", "DISCO", null, "PROPIO", null, Row(30, "LA ESPERANZA", "LOTE 9", 5m, 5m), Row(31, "CAMPO DEL NORTE", "LOTE 1", 40m, 40m)),
+        Order("FIRMA PENA", 1721, "2026-01-10", "COSECHA RARA", null, "PROPIO", null, Row(32, "LA ESPERANZA", "LOTE 1", 25m, 25m)),
+        Order("FIRMA PENA", 1722, "2026-01-10", "", "PRESIEMBRA", "PROPIO", null, Row(33, "LA ESPERANZA", "LOTE 1", 25m, 25m)),
+        Order("FIRMA PENA", 1723, "2026-01-10", "DISCO", null, "NADIE", null, Row(34, "LA ESPERANZA", "LOTE 1", 25m, 25m)),
+        Order("FIRMA PENA", 2000, "2026-01-10", "DISCO", null, "PROPIO", null, Row(35, "LA ESPERANZA", "LOTE 1", 25m, 25m)),
+        Order("CLIENTE NORTE", 1, "2026-01-10", "DISCO", null, "PROPIO", null, Row(36, "CAMPO DEL NORTE", "LOTE 1", 40m, 40m)),
+        "{broken",
+        Order("FIRMA PENA", 0, "2026-01-10", "DISCO", null, "PROPIO", null, Row(37, "LA ESPERANZA", "LOTE 1", 25m, 25m)),
+        "",
+        Order("FIRMA PENA", 1724, "10/11/2026", "DISCO", null, "PROPIO", null, Row(38, "LA ESPERANZA", "LOTE 1", 25m, 25m)),
+    };
+    var importInput = string.Join("\n", importLines) + "\n";
+    (int Code, string Output, string Error) Import(string input, params string[] arguments)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = ImportOrdersCommand.Run(arguments, importDb, new StringReader(input), output, error);
+        return (code, output.ToString(), error.ToString());
+    }
+    string ImportState() => WorkOrderStateOf(importDb) + "|" + (Text(importDb, """
+        SELECT concat_ws('|',
+          (SELECT coalesce(string_agg(to_jsonb(c)::text, ',' ORDER BY c.id), '') FROM campaigns c),
+          (SELECT coalesce(string_agg(to_jsonb(i)::text, ',' ORDER BY i.id), '') FROM inputs i),
+          (SELECT coalesce(string_agg(to_jsonb(r)::text, ',' ORDER BY r.id), '') FROM import_records r))
+        """) ?? "");
+    static string Summary(int read, int imported, int firm, int plot, int labor, int contractor, int collision, int already, int invalid,
+        int unmatchedRows, int dosesDiffer, int campaignsCreated, int inputsCreated, int linesSkipped) => string.Join(Environment.NewLine,
+        $"Orders read: {read}", $"Imported: {imported}", $"Skipped, firm not found: {firm}", $"Skipped, no plot matched: {plot}",
+        $"Skipped, labor unknown: {labor}", $"Skipped, contractor unknown: {contractor}", $"Skipped, number collision: {collision}",
+        $"Skipped, already imported: {already}", $"Skipped, invalid: {invalid}", $"Rows with unmatched plot: {unmatchedRows}",
+        $"Orders with differing doses: {dosesDiffer}", $"Campaigns created: {campaignsCreated}", $"Inputs created: {inputsCreated}",
+        $"Lines skipped: {linesSkipped}") + Environment.NewLine;
+    var firstSummary = Summary(15, 5, 1, 1, 2, 1, 2, 0, 3, 3, 1, 2, 2, 2);
+    var importBefore = ImportState();
+    var dryRun = Import(importInput, "--dry-run");
+    Check(dryRun.Code == 0 && dryRun.Error == "" && dryRun.Output == firstSummary + "Dry run: nothing was written." + Environment.NewLine,
+          $"import dry run output: {dryRun.Code} {dryRun.Output} {dryRun.Error}");
+    Check(ImportState() == importBefore, "import dry run wrote rows");
+    Check(Import(importInput, "--bogus") is { Code: 2, Output: "" } usage && usage.Error.Contains("Usage: import-orders [--dry-run]") && ImportState() == importBefore,
+          "import with an unknown argument");
+    var firstImport = Import(importInput);
+    Check(firstImport.Code == 0 && firstImport.Error == "" &&
+          firstImport.Output == firstSummary + "Imported orders are marked unverified for human review." + Environment.NewLine,
+          $"import output: {firstImport.Code} {firstImport.Output} {firstImport.Error}");
+    var imported = importOrders.List(status: "importada");
+    WorkOrder ImportedOrder(int number) => importOrders.Get(imported.Single(item => item.Number == number).Id)!;
+    var campaign2026 = importCampaigns.List().Single(item => item.Name == "2026-27");
+    var campaign2020 = importCampaigns.List().Single(item => item.Name == "2020-21");
+    var atrazine = importInputs.List().Single(item => item.CommercialName == "Atrazina 90");
+    var soySeed = importInputs.List().Single(item => item.CommercialName == "Semilla Soja DM");
+    Check(imported.Select(item => item.Number).Order().SequenceEqual([1709, 1710, 1711, 1712, 1713]) && imported.All(item => item.FirmId == southFirm.Id) &&
+          importCampaigns.List().Count == 3 && importInputs.List().Count == 3 && atrazine is { Unit: "kg", DoseMin: null, MixOrder: null } && soySeed.Unit == "kg",
+          "imported orders, created campaigns and inputs");
+    var order1709 = ImportedOrder(1709);
+    Check(order1709 is { Status: "importada", Revision: 1, Variety: "NK 855 VIP3", Observations: null, ResponsibleEngineer: null, CancelReason: null,
+          ResponsibleStaffId: null } && order1709.IssuedOn == new DateOnly(2026, 11, 10) && order1709.LaborTypeId == LaborId("Pulverización terrestre") &&
+          order1709.StageId == StageId("Barbecho") && order1709.ContractorId == aerial.Id && order1709.CropId == CropId("Maíz") && order1709.CampaignId == campaign2026.Id,
+          "order 1709 header");
+    Check(order1709.Plots.Count == 2 && order1709.Plots.Single(item => item.PlotId == lote1.Id) is { AreaHectares: 25m, WorkedAreaHectares: 14m } &&
+          order1709.Plots.Single(item => item.PlotId == lote2.Id) is { AreaHectares: 10m, WorkedAreaHectares: 10m }, "order 1709 plots: row areas, else plot area");
+    Check(order1709.Lines.Count == 2 && order1709.Lines[0] is { Position: 1, DosePerHectare: 2m, Unit: "l", Total: 48m } && order1709.Lines[0].InputId == glyphosate.Id &&
+          order1709.Lines[1] is { Position: 2, DosePerHectare: 1.5m, Unit: "kg", Total: 36m } && order1709.Lines[1].InputId == atrazine.Id,
+          "order 1709 lines: distinct products, first dose, total over the worked areas");
+    var order1710 = ImportedOrder(1710);
+    Check(order1710 is { Variety: "DK 72" } && order1710.StageId == StageId("Postemergencia") && order1710.LaborTypeId == LaborId("Pulverización terrestre") &&
+          order1710.ContractorId == own.Id && order1710.CropId == CropId("Maíz silo") && order1710.CampaignId == campaign2026.Id &&
+          order1710.Plots.Single() is { AreaHectares: 12m, WorkedAreaHectares: 12m } && order1710.Plots.Single().PlotId == bajo.Id &&
+          order1710.Lines.Single() is { DosePerHectare: 1m, Unit: "g", Total: 12m } && order1710.Lines.Single().InputId == atrazine.Id,
+          "order 1710: moment stage, longest crop, May boundary, row unit snapshot");
+    var order1711 = ImportedOrder(1711);
+    Check(order1711 is { StageId: null, Variety: null } && order1711.LaborTypeId == LaborId("Siembra gruesa") && order1711.CropId == CropId("Soja") &&
+          order1711.CampaignId == campaign2025.Id && order1711.Plots.Single() is { AreaHectares: 8m, WorkedAreaHectares: 8m } &&
+          order1711.Lines.Single() is { DosePerHectare: 80m, Unit: "kg", Total: 640m } && order1711.Lines.Single().InputId == soySeed.Id, "order 1711");
+    var order1712 = ImportedOrder(1712);
+    Check(order1712 is { CropId: null, Variety: "ALGODON X1" } && order1712.LaborTypeId == LaborId("Fertilización al voleo") &&
+          order1712.StageId == StageId("Preemergencia") && order1712.CampaignId == campaign2020.Id &&
+          order1712.Lines.Single() is { DosePerHectare: 1m, Unit: "cm3", Total: 25m }, "order 1712");
+    var order1713 = ImportedOrder(1713);
+    Check(order1713 is { StageId: null, CropId: null, Variety: null, Lines.Count: 0 } && order1713.LaborTypeId == LaborId("Pulverización aérea") &&
+          order1713.Plots.Count == 2 && order1713.Plots.Single(item => item.PlotId == bajo.Id) is { AreaHectares: 12m, WorkedAreaHectares: 6m }, "order 1713");
+    Check(importFirms.List(southClient.Id).Single().NextWorkOrderNumber == 2000 && importFirms.List(northClient.Id).Single().NextWorkOrderNumber == 2,
+          "the import never changes the next numbers");
+    var importProvenance = new ImportProvenanceService(new PostgresImportRecordRepository(importDb));
+    var orderRecord = importProvenance.Find("work_order", order1709.Id);
+    Check(orderRecord is { Verified: false, SourceReference: "Registros!12-14" } &&
+          JsonDocument.Parse(orderRecord.RawPayloadJson).RootElement.GetProperty("ORDEN").GetInt32() == 1709 &&
+          importProvenance.Find("work_order", order1710.Id) is { SourceReference: "Registros!20-20" } &&
+          importProvenance.List().Count(item => item.EntityType == "work_order") == 5 && importProvenance.Find("work_order", northOrder.Id) is null &&
+          importProvenance.Find("input", atrazine.Id) is { Verified: false, SourceReference: "Registros!12" } &&
+          importProvenance.Find("input", soySeed.Id) is { SourceReference: "Registros!21" } && importProvenance.Find("input", glyphosate.Id) is null,
+          "imported orders and created inputs carry unverified provenance");
+    Check(importOrders.Document(order1709.Id) is { Status: "importada", Number: 1709, StageName: "Barbecho", CropName: "Maíz", CampaignName: "2026-27" } doc1709 &&
+          doc1709.Lines.Select(item => (item.InputName, item.Unit, item.Total)).SequenceEqual([("Glifosato Premium", "l", 48m), ("Atrazina 90", "kg", 36m)]),
+          "document of an imported order");
+
+    // Rerunning imports nothing twice.
+    var importedState = ImportState();
+    var rerunImport = Import(importInput);
+    Check(rerunImport.Code == 0 && rerunImport.Output == Summary(15, 0, 1, 1, 2, 1, 2, 5, 3, 2, 0, 0, 0, 0) +
+          "Imported orders are marked unverified for human review." + Environment.NewLine && ImportState() == importedState,
+          $"import rerun: {rerunImport.Output} {rerunImport.Error}");
+
+    // An imported order is read-only: edit, cancel and complete answer "Work order is not editable" and change nothing.
+    var editImported = new WorkOrderDraft(new DateOnly(2026, 11, 11), LaborId("Disco"), null, own.Id, null, null, null, null, null, [new WorkOrderPlotDraft(lote1.Id, 1m)], []);
+    Check(Rejected<DomainStateException>(() => importOrders.Update(order1709.Id, 1, editImported), "edit imported").Message == "Work order is not editable" &&
+          Rejected<DomainStateException>(() => importOrders.Cancel(order1709.Id, 1, "Motivo"), "cancel imported").Message == "Work order is not editable" &&
+          Rejected<DomainStateException>(() => importOrders.Complete(order1709.Id, 1), "complete imported").Message == "Work order is not editable" &&
+          ImportState() == importedState, "imported orders are not editable, cancelable or completable");
+
+    // The list filters by plot and pages: newest first, default 100, at most 500, with the filtered total.
+    Guid[] Listed(Guid? firmId = null, string? status = null, string? q = null, Guid? plotId = null) =>
+        importOrders.List(firmId, status, q, plotId).Select(item => item.Id).ToArray();
+    Check(Listed(plotId: lote1.Id).SequenceEqual([order1713.Id, order1709.Id, order1712.Id]) && Listed(plotId: bajo.Id).SequenceEqual([order1713.Id, order1710.Id]) &&
+          Listed(plotId: northField.Id).SequenceEqual([northOrder.Id]) && Listed(plotId: Guid.NewGuid()).Length == 0 &&
+          Listed(northFirm.Id, plotId: lote1.Id).Length == 0 && Listed(status: "importada", plotId: bajo.Id).SequenceEqual([order1713.Id, order1710.Id]) &&
+          Listed(status: "emitida").SequenceEqual([northOrder.Id]), "list filtered by plot and status");
+    var page = importOrders.Page(plotId: lote1.Id, limit: 2, offset: 1);
+    Check(page.Total == 3 && page.Items.Select(item => item.Id).SequenceEqual([order1709.Id, order1712.Id]), "page of a plot's orders");
+    Check(importOrders.Page(offset: 10) is { Total: 6, Items.Count: 0 } && importOrders.Page(limit: 1) is { Total: 6, Items: [var newest] } && newest.Id == order1713.Id,
+          "page beyond the end and first page");
+    foreach (var limit in new[] { 0, -1, 501 })
+        Check(Rejected<DomainValidationException>(() => importOrders.Page(limit: limit), $"limit {limit}").Message == "Limit must be between 1 and 500", $"limit {limit} message");
+    Check(Rejected<DomainValidationException>(() => importOrders.Page(offset: -1), "negative offset").Message == "Offset must not be negative", "negative offset message");
+    using (var connection = new NpgsqlConnection(importDb))
+    {
+        connection.Open();
+        using var many = new NpgsqlCommand($"""
+            INSERT INTO work_orders(id,firm_id,number,issued_on,labor_type_id,contractor_id,status)
+            SELECT gen_random_uuid(),'{northFirm.Id}',100 + n,'2019-01-01','{LaborId("Disco")}','{own.Id}','importada' FROM generate_series(1, 120) AS n
+            """, connection);
+        Check(many.ExecuteNonQuery() == 120, "many imported orders stored");
+    }
+    Check(importOrders.List().Count == 100 && importOrders.Page().Total == 126 && importOrders.Page(limit: 500).Items.Count == 126 &&
+          importOrders.Page(status: "importada", limit: 500, offset: 100) is { Total: 125, Items.Count: 25 } &&
+          importOrders.List().Take(6).Select(item => item.Id).SequenceEqual([order1713.Id, order1709.Id, order1710.Id, order1711.Id, northOrder.Id, order1712.Id]),
+          "default page of 100 and the filtered total");
+
+    // The command as deployed: `dotnet AgroOperations.Api.dll import-orders [--dry-run]` reads stdin and AGRO_DATABASE and prints only counts.
+    (int Code, string Output) RunImport(string? connectionString, string input, params string[] arguments)
+    {
+        var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add(apiAssembly);
+        start.ArgumentList.Add("import-orders");
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        start.Environment.Remove("AGRO_DATABASE");
+        if (connectionString is not null) start.Environment["AGRO_DATABASE"] = connectionString;
+        using var process = Process.Start(start) ?? throw new Exception("Unable to start the import command");
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        process.StandardInput.Write(input);
+        process.StandardInput.Close();
+        if (!process.WaitForExit(120_000)) { process.Kill(entireProcessTree: true); throw new Exception("Import command did not finish"); }
+        return (process.ExitCode, output.Result + error.Result);
+    }
+    var commandInput = Order("FIRMA PENA", 1714, "2026-11-12", "DISCO", null, "PROPIO", "SOJA DM 46", Row(40, "LA ESPERANZA", "LOTE 2", 10m, 10m,
+        Product("Producto nuevo", 3m, "Lt"))) + "\n";
+    var processBefore = ImportState();
+    var processDryRun = RunImport(importDb, commandInput, "--dry-run");
+    Check(processDryRun.Code == 0 && processDryRun.Output == Summary(1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0) + "Dry run: nothing was written." + Environment.NewLine &&
+          ImportState() == processBefore, $"import-orders process dry run: {processDryRun.Code} {processDryRun.Output}");
+    Check(RunImport(null, commandInput).Code == 2 && RunImport(importDb, commandInput, "--dry-run", "--dry-run").Code == 2 &&
+          RunImport(new NpgsqlConnectionStringBuilder(importDb) { Password = "invalid-test-password" }.ConnectionString, commandInput).Code == 1 &&
+          ImportState() == processBefore, "import-orders without a database, with bad arguments or rejected credentials");
+    var processImport = RunImport(importDb, commandInput);
+    Check(processImport.Code == 0 && processImport.Output.StartsWith(Summary(1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0)) &&
+          !new[] { "FIRMA", "Peña", "ESPERANZA", "Producto nuevo" }.Any(processImport.Output.Contains) &&
+          importOrders.List(status: "importada", plotId: lote2.Id).Select(item => item.Number).SequenceEqual([1714, 1709]), $"import-orders process: {processImport.Output}");
+
+    Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, the 014 user preferences, the 015 accounts, the 016 imported orders with list paging and the import-orders command, and the migration runner with its baseline and bootstrap administrator");
     return 0;
 }
 finally
 {
     using var drop = new NpgsqlCommand(
-        $"DROP SCHEMA \"{schema}\" CASCADE; DROP SCHEMA \"{seedSchema}\" CASCADE; DROP SCHEMA \"{runSchema}\" CASCADE; DROP SCHEMA \"{baselineSchema}\" CASCADE", admin);
+        $"DROP SCHEMA \"{schema}\" CASCADE; DROP SCHEMA \"{seedSchema}\" CASCADE; DROP SCHEMA \"{runSchema}\" CASCADE; DROP SCHEMA \"{baselineSchema}\" CASCADE; " +
+        $"DROP SCHEMA \"{importSchema}\" CASCADE", admin);
     drop.ExecuteNonQuery();
 }

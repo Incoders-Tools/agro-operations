@@ -14,6 +14,12 @@ using Microsoft.AspNetCore.RateLimiting;
 
 // Pre-deploy step: `dotnet AgroOperations.Api.dll migrate [--baseline <file>]` migrates and exits without serving.
 if (args is ["migrate", .. var migrateArguments]) return MigrateCommand.Run(migrateArguments, Console.Out, Console.Error);
+// `dotnet AgroOperations.Api.dll import-orders [--dry-run]` reads the workbook's historical orders as UTF-8 JSON lines on stdin and exits.
+if (args is ["import-orders", .. var importArguments])
+{
+    using var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+    return ImportOrdersCommand.Run(importArguments, stdin, Console.Out, Console.Error);
+}
 
 var builder = WebApplication.CreateBuilder(args);
 // Railway assigns the port in PORT; an explicit --urls (tests, local launcher) wins, and the image defaults to 8080.

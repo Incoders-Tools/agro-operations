@@ -131,12 +131,13 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
         return Read(db, id);
     }
 
-    public IReadOnlyList<WorkOrderSummary> List(Guid? firmId, string? status, int? number, string? text)
+    public WorkOrderPage List(Guid? firmId, string? status, int? number, string? text, Guid? plotId, int limit, int offset)
     {
         using var db = Open();
         var filters = new List<string>();
         if (firmId is not null) filters.Add("w.firm_id=@firm");
         if (status is not null) filters.Add("w.status=@status");
+        if (plotId is not null) filters.Add("EXISTS(SELECT 1 FROM work_order_plots wp WHERE wp.work_order_id=w.id AND wp.plot_id=@plot)");
         // strpos rather than LIKE, so % and _ in the search are plain characters.
         if (text is not null) filters.Add($"""
             ({(number is null ? "" : "w.number=@number OR ")}
@@ -145,24 +146,42 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
                WHERE wp.work_order_id=w.id AND (strpos(lower(f.name),lower(@text))>0 OR strpos(lower(p.name),lower(@text))>0
                  OR strpos(lower(coalesce(p.code,'')),lower(@text))>0)))
             """);
+        var where = filters.Count == 0 ? "" : "WHERE " + string.Join(" AND ", filters);
+        void Bind(NpgsqlCommand cmd)
+        {
+            if (firmId is { } firm) cmd.Parameters.AddWithValue("firm", firm);
+            if (status is not null) cmd.Parameters.AddWithValue("status", status);
+            if (text is not null) cmd.Parameters.AddWithValue("text", text);
+            if (number is { } value) cmd.Parameters.AddWithValue("number", value);
+            if (plotId is { } plot) cmd.Parameters.AddWithValue("plot", plot);
+        }
+        // One snapshot for the page and its total, so a concurrent create cannot make them disagree.
+        using var tx = db.BeginTransaction(System.Data.IsolationLevel.RepeatableRead);
+        int total;
+        using (var count = new NpgsqlCommand($"SELECT count(*)::integer FROM work_orders w {where}", db, tx))
+        {
+            Bind(count);
+            total = (int)count.ExecuteScalar()!;
+        }
         using var cmd = new NpgsqlCommand($"""
             SELECT w.id,w.firm_id,w.number,w.issued_on,w.labor_type_id,w.stage_id,w.contractor_id,
               ARRAY(SELECT f.id FROM fields f WHERE f.id IN (
                 SELECT p.field_id FROM work_order_plots wp JOIN plots p ON p.id=wp.plot_id WHERE wp.work_order_id=w.id) ORDER BY f.name,f.id),
               w.status,(SELECT count(*) FROM work_order_plots p WHERE p.work_order_id=w.id)::integer,w.revision,w.responsible_staff_id
-            FROM work_orders w {(filters.Count == 0 ? "" : "WHERE " + string.Join(" AND ", filters))}
+            FROM work_orders w {where}
             ORDER BY w.issued_on DESC,w.number DESC,w.id
-            """, db);
-        if (firmId is { } firm) cmd.Parameters.AddWithValue("firm", firm);
-        if (status is not null) cmd.Parameters.AddWithValue("status", status);
-        if (text is not null) cmd.Parameters.AddWithValue("text", text);
-        if (number is { } value) cmd.Parameters.AddWithValue("number", value);
-        using var row = cmd.ExecuteReader();
+            LIMIT @limit OFFSET @offset
+            """, db, tx);
+        Bind(cmd);
+        cmd.Parameters.AddWithValue("limit", limit);
+        cmd.Parameters.AddWithValue("offset", offset);
         var orders = new List<WorkOrderSummary>();
-        while (row.Read())
-            orders.Add(new(row.GetGuid(0), row.GetGuid(1), row.GetInt32(2), row.GetFieldValue<DateOnly>(3), row.GetGuid(4), Id(row, 5),
-                row.GetGuid(6), row.GetFieldValue<Guid[]>(7), row.GetString(8), row.GetInt32(9), row.GetInt64(10), Id(row, 11)));
-        return orders;
+        using (var row = cmd.ExecuteReader())
+            while (row.Read())
+                orders.Add(new(row.GetGuid(0), row.GetGuid(1), row.GetInt32(2), row.GetFieldValue<DateOnly>(3), row.GetGuid(4), Id(row, 5),
+                    row.GetGuid(6), row.GetFieldValue<Guid[]>(7), row.GetString(8), row.GetInt32(9), row.GetInt64(10), Id(row, 11)));
+        tx.Commit();
+        return new(orders, total);
     }
 
     public WorkOrderDocument? Document(Guid id)

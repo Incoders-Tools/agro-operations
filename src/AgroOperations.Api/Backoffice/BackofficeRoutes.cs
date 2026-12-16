@@ -64,8 +64,14 @@ public static class BackofficeRoutes
         protectedRoutes.MapGet("/recipes", () => Results.Json(recipes.List()));
         protectedRoutes.MapGet("/recipe-lines", () => Results.Json(recipes.ListLines()));
         protectedRoutes.MapGet("/import-records", () => Results.Json(provenance.List()));
-        // Work orders: optional firm, status and search (q) filters; an unknown status is rejected rather than matching nothing.
-        protectedRoutes.MapGet("/work-orders", (Guid? firmId, string? status, string? q) => Change(() => workOrders.List(firmId, status, q)));
+        // Work orders: optional firm, status, search (q) and plot filters; an unknown status is rejected rather than matching nothing.
+        // The body is one page (limit, default 100 and at most 500, after offset), newest first; X-Total-Count is the filtered total.
+        protectedRoutes.MapGet("/work-orders", (HttpContext context, Guid? firmId, string? status, string? q, Guid? plotId, int? limit, int? offset) => Run(() =>
+        {
+            var page = workOrders.Page(firmId, status, q, plotId, limit, offset);
+            context.Response.Headers["X-Total-Count"] = page.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return Results.Json(page.Items);
+        }));
         protectedRoutes.MapGet("/work-orders/{id:guid}", (Guid id) => Item(workOrders.Get(id)));
         // The print view of one order: display names resolved here and the default PDF file name.
         protectedRoutes.MapGet("/work-orders/{id:guid}/document", (Guid id) => Item(workOrders.Document(id)));

@@ -13,6 +13,8 @@ public sealed record WorkOrder(Guid Id, Guid FirmId, int Number, DateOnly Issued
 /// <summary>FieldIds are the distinct fields of the order's plots, ordered by field name.</summary>
 public sealed record WorkOrderSummary(Guid Id, Guid FirmId, int Number, DateOnly IssuedOn, Guid LaborTypeId, Guid? StageId, Guid ContractorId,
     IReadOnlyList<Guid> FieldIds, string Status, int PlotCount, long Revision, Guid? ResponsibleStaffId = null);
+/// <summary>One page of the filtered summaries; Total counts every summary the filters match.</summary>
+public sealed record WorkOrderPage(IReadOnlyList<WorkOrderSummary> Items, int Total);
 
 public sealed record WorkOrderPlotDraft(Guid PlotId, decimal WorkedAreaHectares);
 public sealed record WorkOrderLineDraft(Guid InputId, decimal DosePerHectare);
@@ -80,19 +82,29 @@ public interface IWorkOrderRepository
     /// <summary>Moves an emitida order to status; a missing order is not found, a closed one not editable.</summary>
     WorkOrder Close(Guid id, long revision, string status, string? cancelReason);
     WorkOrder? Get(Guid id);
-    /// <summary>number matches the order number; text is contained, without regard to case, in a firm, field or plot name or plot code.</summary>
-    IReadOnlyList<WorkOrderSummary> List(Guid? firmId, string? status, int? number, string? text);
+    /// <summary>
+    /// number matches the order number; text is contained, without regard to case, in a firm, field or plot name or plot code; plotId
+    /// is one of the order's plots. Returns at most limit summaries after skipping offset, newest first.
+    /// </summary>
+    WorkOrderPage List(Guid? firmId, string? status, int? number, string? text, Guid? plotId, int limit, int offset);
     WorkOrderDocument? Document(Guid id);
 }
 
 /// <summary>
 /// A work order (OT) as the workbook `Orden` sheet: a labor on one or more plots of one or more fields of the firm's client,
 /// with its input lines.
-/// Numbers are consecutive per commercial firm and never reused; only an emitida order can change.
+/// Numbers are consecutive per commercial firm and never reused; only an emitida order can change. An importada order comes from
+/// the workbook's history with its original number and is read-only.
 /// </summary>
 public sealed class WorkOrderService(IWorkOrderRepository repository)
 {
-    private static readonly string[] Statuses = ["emitida", "realizada", "cancelada"];
+    private static readonly string[] Statuses = ["emitida", "realizada", "cancelada", "importada"];
+    public const int DefaultPageSize = 100;
+    public const int MaxPageSize = 500;
+
+    /// <summary>Dose per hectare x worked area, rounded half away from zero to 4 decimals, as PostgreSQL rounds numeric values.</summary>
+    public static decimal LineTotal(decimal dosePerHectare, decimal workedArea) =>
+        decimal.Round(dosePerHectare * workedArea, 4, MidpointRounding.AwayFromZero);
 
     private static bool FitsArea(decimal value) => value > 0 && decimal.Round(value, 4) == value && value <= 99999999.9999m;
 
@@ -107,8 +119,7 @@ public sealed class WorkOrderService(IWorkOrderRepository repository)
         var lines = draft.Lines ?? [];
         if (!lines.All(line => FitsArea(line.DosePerHectare))) throw new DomainValidationException("Dose must be positive and fit numeric(12,4)");
         var workedArea = plots.Sum(plot => plot.WorkedAreaHectares);
-        // Rounded half away from zero, as PostgreSQL rounds numeric values.
-        var totals = lines.Select(line => decimal.Round(line.DosePerHectare * workedArea, 4, MidpointRounding.AwayFromZero)).ToArray();
+        var totals = lines.Select(line => LineTotal(line.DosePerHectare, workedArea)).ToArray();
         if (!totals.All(total => total > 0 && total <= 9999999999.9999m))
             throw new DomainValidationException("Line total must be positive and fit numeric(14,4)");
         return (draft with
@@ -138,17 +149,24 @@ public sealed class WorkOrderService(IWorkOrderRepository repository)
 
     public WorkOrderDocument? Document(Guid id) => repository.Document(id);
 
+    /// <summary>The first page of <see cref="Page"/>: without a limit, the newest 100.</summary>
+    public IReadOnlyList<WorkOrderSummary> List(Guid? firmId = null, string? status = null, string? q = null, Guid? plotId = null,
+        int? limit = null, int? offset = null) => Page(firmId, status, q, plotId, limit, offset).Items;
+
     /// <summary>
-    /// Without a firm, status or search, every work order. A search matches the order number when it is an integer,
-    /// or text in the firm, field or plot names or plot codes.
+    /// Without a firm, status, search or plot, every work order, newest first, in pages of limit (default 100, at most 500) after
+    /// skipping offset. A search matches the order number when it is an integer, or text in the firm, field or plot names or plot
+    /// codes; a plot matches the orders that include it.
     /// </summary>
-    public IReadOnlyList<WorkOrderSummary> List(Guid? firmId = null, string? status = null, string? q = null)
+    public WorkOrderPage Page(Guid? firmId = null, string? status = null, string? q = null, Guid? plotId = null, int? limit = null, int? offset = null)
     {
         var filter = CatalogText.Optional(status)?.ToLowerInvariant();
         if (filter is not null && Array.IndexOf(Statuses, filter) < 0)
             throw new DomainValidationException($"Status must be one of: {string.Join(", ", Statuses)}");
+        if (limit is < 1 or > MaxPageSize) throw new DomainValidationException($"Limit must be between 1 and {MaxPageSize}");
+        if (offset is < 0) throw new DomainValidationException("Offset must not be negative");
         var text = CatalogText.Optional(q);
         int? number = int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
-        return repository.List(firmId, filter, number, text);
+        return repository.List(firmId, filter, number, text, plotId, limit ?? DefaultPageSize, offset ?? 0);
     }
 }
