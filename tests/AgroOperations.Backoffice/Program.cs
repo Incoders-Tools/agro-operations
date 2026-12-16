@@ -22,7 +22,7 @@ try
     using (var db = new NpgsqlConnection(scoped.ConnectionString))
     {
         db.Open();
-        foreach (var name in new[] { "001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql", "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql", "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql", "016_imported_orders.sql" })
+        foreach (var name in new[] { "001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql", "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql", "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql", "016_imported_orders.sql", "017_layout_and_notes.sql" })
         {
             var file = Path.Combine(root, "src", "AgroOperations.Api", "Persistence", "Migrations", name);
             using var migration = new NpgsqlCommand(File.ReadAllText(file), db);
@@ -162,6 +162,8 @@ try
         if (!await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { taxId = "123" }), HttpStatusCode.BadRequest) ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { email = "a@b@c" }), HttpStatusCode.BadRequest, "Invalid email") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { email = "cliente@example" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { phone = "12345" }), HttpStatusCode.BadRequest, "Invalid phone") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/clients", clientBody with { phone = "0341 4000000 int 2" }), HttpStatusCode.BadRequest, "Invalid phone") ||
             await Count("clients") != 1)
             throw new Exception("Rejected client attributes changed stored records");
         var richClient = await Send(HttpMethod.Post, "/api/v1/clients", clientBody);
@@ -390,6 +392,7 @@ try
             !await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = "Contratista", email = "a@b@c" }), HttpStatusCode.BadRequest, "Invalid email") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = "Contratista", email = "a@b" }), HttpStatusCode.BadRequest, "Invalid email") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = " PROPIO " }), HttpStatusCode.Conflict, "Duplicate name") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/contractors", new { name = "Contratista", phone = "abc123456" }), HttpStatusCode.BadRequest, "Invalid phone") ||
             await Count("contractors") != 1)
             throw new Exception("Rejected contractor changed stored records");
         var contractor = await Send(HttpMethod.Post, "/api/v1/contractors",
@@ -673,6 +676,46 @@ try
             !await IsError(await client.GetAsync("/api/v1/work-orders?limit=501"), HttpStatusCode.BadRequest, "Limit must be between 1 and 500") ||
             !await IsError(await client.GetAsync("/api/v1/work-orders?offset=-1"), HttpStatusCode.BadRequest, "Offset must not be negative"))
             throw new Exception("Invalid work order paging accepted");
+        // S17: server-side sort by a whitelisted column, by value, over the whole filtered list; paging keeps the order.
+        async Task<JsonElement[]> SortedPages(string query)
+        {
+            var rows = new List<JsonElement>();
+            for (var offset = 0; ; offset += 2)
+            {
+                var response = await client.GetAsync($"/api/v1/work-orders?{query}&limit=2&offset={offset}");
+                if (response.StatusCode != HttpStatusCode.OK || !response.Headers.TryGetValues("X-Total-Count", out var total))
+                    throw new Exception($"Sorted page {query}: {(int)response.StatusCode}");
+                var chunk = (await response.Content.ReadFromJsonAsync<JsonElement[]>())!;
+                rows.AddRange(chunk);
+                if (chunk.Length < 2) return int.Parse(total.Single()) == rows.Count ? [.. rows] : throw new Exception($"Sorted total {query}");
+            }
+        }
+        static bool Ordered<T>(IEnumerable<T> values, int sign) where T : IComparable<T> =>
+            values.Zip(values.Skip(1)).All(pair => Math.Sign(pair.First.CompareTo(pair.Second)) != sign);
+        var byNumberAsc = await SortedPages("sort=number&dir=asc");
+        var byNumberDesc = await SortedPages("sort=number&dir=desc");
+        var byDateAsc = await SortedPages("sort=date&dir=asc");
+        var byDateDesc = await SortedPages("sort=date&dir=desc");
+        var firmByNumber = await SortedPages($"firmId={firmId}&sort=number&dir=desc");
+        int Number(JsonElement row) => row.GetProperty("number").GetInt32();
+        string Date(JsonElement row) => row.GetProperty("issuedOn").GetString()!;
+        Guid OrderId(JsonElement row) => row.GetProperty("id").GetGuid();
+        if (!Ordered(byNumberAsc.Select(Number), 1) || !Ordered(byNumberDesc.Select(Number), -1) ||
+            !byNumberAsc.Select(Number).Contains(7) || !byNumberAsc.Select(Number).Contains(50) ||
+            !Ordered(byDateAsc.Select(Date), 1) || !Ordered(byDateDesc.Select(Date), -1) ||
+            !byNumberAsc.Select(OrderId).Order().SequenceEqual(allPaged.Ids.Order()) || !byDateDesc.Select(OrderId).Order().SequenceEqual(allPaged.Ids.Order()) ||
+            !Ordered(firmByNumber.Select(Number), -1) || firmByNumber.Any(row => row.GetProperty("firmId").GetGuid() != firmId) ||
+            !(await Ids("work-orders?sort=status&dir=asc&status=cancelada")).SequenceEqual([laterId]))
+            throw new Exception($"Work order sort mismatch: {string.Join(",", byNumberAsc.Select(Number))} | {string.Join(",", byNumberDesc.Select(Number))} | " +
+                $"{string.Join(",", byDateAsc.Select(Date))} | {string.Join(",", byDateDesc.Select(Date))} | {string.Join(",", firmByNumber.Select(Number))}");
+        foreach (var sort in new[] { "number", "date", "firm", "client", "labor", "stage", "contractor", "field", "plot", "area", "status" })
+            foreach (var dir in new[] { "asc", "desc" })
+                if (!(await SortedPages($"sort={sort}&dir={dir}")).Select(OrderId).Order().SequenceEqual(allPaged.Ids.Order()))
+                    throw new Exception($"Work order sort {sort} {dir} lost rows");
+        if (!await IsError(await client.GetAsync("/api/v1/work-orders?sort=price"), HttpStatusCode.BadRequest, "Invalid sort") ||
+            !await IsError(await client.GetAsync("/api/v1/work-orders?sort=number&dir=up"), HttpStatusCode.BadRequest, "Invalid sort") ||
+            !await IsError(await client.GetAsync("/api/v1/work-orders?dir=sideways"), HttpStatusCode.BadRequest, "Invalid sort"))
+            throw new Exception("Invalid work order sort accepted");
         var importedDetail = await client.GetFromJsonAsync<JsonElement>($"/api/v1/work-orders/{importedId}");
         var importedDocument = await client.GetFromJsonAsync<JsonElement>($"/api/v1/work-orders/{importedId}/document");
         if (importedDetail.GetProperty("status").GetString() != "importada" || importedDetail.GetProperty("number").GetInt32() != 7 ||
@@ -808,6 +851,7 @@ try
             !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { website = "a b" }), HttpStatusCode.BadRequest, "Website must be a single address without spaces") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { email = "a@b@c" }), HttpStatusCode.BadRequest, "Invalid email") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { email = "ventas@empresa." }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { phone = "0000.000000" }), HttpStatusCode.BadRequest, "Invalid phone") ||
             !await IsError(await client.GetAsync("/api/v1/providers?kind=laboratorio"), HttpStatusCode.BadRequest, kindError) ||
             await ProviderState() != emptyProviders)
             throw new Exception("Rejected providers changed stored records");
@@ -832,6 +876,19 @@ try
         if (changedLab.StatusCode != HttpStatusCode.OK || (await Body(changedLab)) is var changedLabRow && (changedLabRow.GetProperty("kind").GetString() != "laboratorio_semillas" ||
             changedLabRow.GetProperty("website").GetString() != "www.lab.example.test" || changedLabRow.GetProperty("revision").GetInt64() != 2))
             throw new Exception("Provider update failed");
+        // S4c: a tax id whose digits equal another provider's is a conflict on create and update; the provider itself is excluded.
+        providersBefore = await ProviderState();
+        if (!await IsError(await Send(HttpMethod.Post, "/api/v1/providers", providerBody with { name = "Otro proveedor", taxId = "30 12345678 9" }), HttpStatusCode.Conflict,
+                "Provider tax id already exists") ||
+            !await IsError(await Send(HttpMethod.Put, $"/api/v1/providers/{labId}", new { name = "Laboratorio de prueba", kind = "laboratorio_semillas", taxId = "30123456789",
+                revision = 2 }), HttpStatusCode.Conflict, "Provider tax id already exists") ||
+            await ProviderState() != providersBefore)
+            throw new Exception("Duplicate provider tax id accepted or changed stored records");
+        var selfTaxId = await Send(HttpMethod.Put, $"/api/v1/providers/{providerId}", new { providerBody.name, providerBody.kind, taxId = "30-12345678-9",
+            providerBody.website, providerBody.phone, providerBody.email, notes = "Notas", revision = 1 });
+        if (selfTaxId.StatusCode != HttpStatusCode.OK || (await Body(selfTaxId)) is var selfTaxRow && (selfTaxRow.GetProperty("taxId").GetString() != "30123456789" ||
+            selfTaxRow.GetProperty("revision").GetInt64() != 2))
+            throw new Exception("A provider update keeping its own tax id was rejected");
         if (!(await Ids("providers")).SequenceEqual([labId, providerId]) || !(await Ids("providers?kind=insumos")).SequenceEqual([providerId]) ||
             !(await Ids("providers?kind=laboratorio_semillas")).SequenceEqual([labId]) || (await Ids("providers?kind=otro")).Length != 0)
             throw new Exception("Providers filter by kind mismatch");
@@ -843,6 +900,7 @@ try
             !await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { providerId = Guid.NewGuid() }), HttpStatusCode.NotFound, "Record not found") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { email = "a@b@c" }), HttpStatusCode.BadRequest, "Invalid email") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { email = "rep @example.test" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody with { phone = "1234" }), HttpStatusCode.BadRequest, "Invalid phone") ||
             await ProviderState() != providersBefore)
             throw new Exception("Rejected contacts changed stored records");
         var contactResponse = await Send(HttpMethod.Post, "/api/v1/provider-contacts", contactBody);
@@ -1175,6 +1233,7 @@ try
             !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { role = null }), HttpStatusCode.BadRequest, staffRoleError) ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { email = "sin-arroba" }), HttpStatusCode.BadRequest, "Invalid email") ||
             !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { email = "a@.com" }), HttpStatusCode.BadRequest, "Invalid email") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/staff", staffBody with { phone = "phone 000000" }), HttpStatusCode.BadRequest, "Invalid phone") ||
             await client.GetStringAsync("/api/v1/staff") != noStaff)
             throw new Exception("Rejected staff creates changed stored records");
         var engineerResponse = await Send(HttpMethod.Post, "/api/v1/staff", staffBody);
@@ -1186,6 +1245,10 @@ try
             engineerRow.GetProperty("phone").GetString() != "0000 000000" || !engineerRow.GetProperty("active").GetBoolean() || !Absent(engineerRow, "notes") ||
             engineerRow.GetProperty("revision").GetInt64() != 1)
             throw new Exception($"Staff create: {(int)engineerResponse.StatusCode} {engineerRow}");
+        var engineerStored = await client.GetStringAsync($"/api/v1/staff/{engineerId}");
+        if (!await IsError(await Send(HttpMethod.Put, $"/api/v1/staff/{engineerId}", staffBody with { phone = "00-00" }), HttpStatusCode.BadRequest, "Invalid phone") ||
+            await client.GetStringAsync($"/api/v1/staff/{engineerId}") != engineerStored)
+            throw new Exception("Rejected staff phone changed the stored record");
         // An omitted active flag is true.
         var clerkRow = await Body(await Send(HttpMethod.Post, "/api/v1/staff", new { fullName = "Administrativo Ejemplo", role = "administrativo" }));
         var clerkId = clerkRow.GetProperty("id").GetGuid();
@@ -1255,7 +1318,7 @@ try
                 throw new Exception("Anonymous preferences accessible");
         async Task<string> Preferences() => await client.GetStringAsync("/api/v1/me/preferences");
         var defaultPreferences = await Preferences();
-        if (defaultPreferences != "{\"theme\":\"light\",\"revision\":0}" ||
+        if (defaultPreferences != "{\"theme\":\"light\",\"revision\":0,\"layout\":{}}" ||
             (await client.PutAsJsonAsync("/api/v1/me/preferences", new { theme = "dark", revision = 0L })).StatusCode != HttpStatusCode.Forbidden ||
             !await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences", new { theme = "blue", revision = 0L }), HttpStatusCode.BadRequest, "Theme must be light or dark") ||
             !await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences", new { theme = (string?)null, revision = 0L }), HttpStatusCode.BadRequest,
@@ -1263,18 +1326,71 @@ try
             await Preferences() != defaultPreferences)
             throw new Exception("Rejected preferences changed the stored theme");
         var darkPreferences = await Send(HttpMethod.Put, "/api/v1/me/preferences", new { theme = "dark", revision = 0L });
-        if (darkPreferences.StatusCode != HttpStatusCode.OK || await darkPreferences.Content.ReadAsStringAsync() != "{\"theme\":\"dark\",\"revision\":1}" ||
-            await Preferences() != "{\"theme\":\"dark\",\"revision\":1}")
+        if (darkPreferences.StatusCode != HttpStatusCode.OK || await darkPreferences.Content.ReadAsStringAsync() != "{\"theme\":\"dark\",\"revision\":1,\"layout\":{}}" ||
+            await Preferences() != "{\"theme\":\"dark\",\"revision\":1,\"layout\":{}}")
             throw new Exception("Preferences create failed");
         if (!await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences", new { theme = "light", revision = 0L }), HttpStatusCode.Conflict, "Stale revision") ||
             !await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences", new { theme = "light", revision = 5L }), HttpStatusCode.Conflict, "Stale revision") ||
             (await client.PutAsJsonAsync("/api/v1/me/preferences", new { theme = "light", revision = 1L })).StatusCode != HttpStatusCode.Forbidden ||
-            await Preferences() != "{\"theme\":\"dark\",\"revision\":1}")
+            await Preferences() != "{\"theme\":\"dark\",\"revision\":1,\"layout\":{}}")
             throw new Exception("Stale or unprotected preferences write changed the stored theme");
         var lightPreferences = await Send(HttpMethod.Put, "/api/v1/me/preferences", new { theme = "light", revision = 1L });
-        if (lightPreferences.StatusCode != HttpStatusCode.OK || await lightPreferences.Content.ReadAsStringAsync() != "{\"theme\":\"light\",\"revision\":2}" ||
-            await Preferences() != "{\"theme\":\"light\",\"revision\":2}")
+        if (lightPreferences.StatusCode != HttpStatusCode.OK || await lightPreferences.Content.ReadAsStringAsync() != "{\"theme\":\"light\",\"revision\":2,\"layout\":{}}" ||
+            await Preferences() != "{\"theme\":\"light\",\"revision\":2,\"layout\":{}}")
             throw new Exception("Preferences update failed");
+
+        // S14/S16: layout choices per section, merged last-write-wins; the theme and its revision stay untouched.
+        using (var anonymous = new HttpClient { BaseAddress = client.BaseAddress })
+            if ((await anonymous.PutAsJsonAsync("/api/v1/me/preferences/layout", new { section = "clients", panel = "hidden" })).StatusCode != HttpStatusCode.Unauthorized)
+                throw new Exception("Anonymous layout write accessible");
+        var lightState = await Preferences();
+        if ((await client.PutAsJsonAsync("/api/v1/me/preferences/layout", new { section = "clients", panel = "hidden" })).StatusCode != HttpStatusCode.Forbidden ||
+            !await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences/layout", new { section = "Clients", panel = "hidden" }), HttpStatusCode.BadRequest, "Invalid layout") ||
+            !await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences/layout", new { section = "clients", panel = "open" }), HttpStatusCode.BadRequest, "Invalid layout") ||
+            !await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences/layout", new { section = "clients", view = "grid" }), HttpStatusCode.BadRequest, "Invalid layout") ||
+            !await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences/layout", new { section = "clients" }), HttpStatusCode.BadRequest, "Invalid layout") ||
+            !await IsError(await Send(HttpMethod.Put, "/api/v1/me/preferences/layout", new { panel = "hidden" }), HttpStatusCode.BadRequest, "Invalid layout") ||
+            await Preferences() != lightState)
+            throw new Exception("Rejected or unprotected layout write changed the preferences");
+        var hiddenLayout = await Send(HttpMethod.Put, "/api/v1/me/preferences/layout", new { section = "clients", panel = "hidden", view = (string?)null });
+        var hiddenLayoutBody = await hiddenLayout.Content.ReadAsStringAsync();
+        var cardsLayout = await Send(HttpMethod.Put, "/api/v1/me/preferences/layout", new { section = "work-orders", view = "cards" });
+        const string mergedLayout = "{\"theme\":\"light\",\"revision\":2,\"layout\":{\"panels\":{\"clients\":\"hidden\"},\"views\":{\"work-orders\":\"cards\"}}}";
+        if (hiddenLayout.StatusCode != HttpStatusCode.OK || hiddenLayoutBody != "{\"theme\":\"light\",\"revision\":2,\"layout\":{\"panels\":{\"clients\":\"hidden\"}}}" ||
+            cardsLayout.StatusCode != HttpStatusCode.OK || await cardsLayout.Content.ReadAsStringAsync() != mergedLayout || await Preferences() != mergedLayout)
+            throw new Exception($"Layout writes did not merge: {hiddenLayoutBody} {await Preferences()}");
+        var themeAfterLayout = await Send(HttpMethod.Put, "/api/v1/me/preferences", new { theme = "dark", revision = 2L });
+        if (themeAfterLayout.StatusCode != HttpStatusCode.OK || await Preferences() != mergedLayout.Replace("light", "dark").Replace("\"revision\":2", "\"revision\":3"))
+            throw new Exception("A theme write lost the layout");
+
+        // S20: engineer note answers, any signed-in user, oldest first per question.
+        using (var anonymous = new HttpClient { BaseAddress = client.BaseAddress })
+            if ((await anonymous.GetAsync("/api/v1/engineer-notes?question=contractor-labors")).StatusCode != HttpStatusCode.Unauthorized ||
+                (await anonymous.PostAsJsonAsync("/api/v1/engineer-notes", new { questionKey = "contractor-labors", body = "Respuesta" })).StatusCode != HttpStatusCode.Unauthorized)
+                throw new Exception("Anonymous engineer notes accessible");
+        async Task<string> Notes(string question) => await client.GetStringAsync($"/api/v1/engineer-notes?question={question}");
+        if (await Notes("contractor-labors") != "[]" ||
+            (await client.PostAsJsonAsync("/api/v1/engineer-notes", new { questionKey = "contractor-labors", body = "Respuesta" })).StatusCode != HttpStatusCode.Forbidden ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/engineer-notes", new { questionKey = "Contractor labors", body = "Respuesta" }), HttpStatusCode.BadRequest, "Invalid note") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/engineer-notes", new { questionKey = "contractor-labors", body = "  " }), HttpStatusCode.BadRequest, "Invalid note") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/engineer-notes", new { questionKey = "contractor-labors", body = new string('x', 2001) }), HttpStatusCode.BadRequest,
+                "Invalid note") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/engineer-notes", new { questionKey = "contractor-labors" }), HttpStatusCode.BadRequest, "Invalid note") ||
+            !await IsError(await client.GetAsync("/api/v1/engineer-notes?question=a_b"), HttpStatusCode.BadRequest, "Invalid note") ||
+            !await IsError(await client.GetAsync("/api/v1/engineer-notes"), HttpStatusCode.BadRequest, "Invalid note") ||
+            await Notes("contractor-labors") != "[]")
+            throw new Exception("Rejected or unprotected note stored an answer");
+        var firstNote = await Send(HttpMethod.Post, "/api/v1/engineer-notes", new { questionKey = "contractor-labors", body = "  Una sola labor.  " });
+        var secondNote = await Send(HttpMethod.Post, "/api/v1/engineer-notes", new { questionKey = "contractor-labors", body = "Depende del contratista." });
+        var firstNoteRow = await Body(firstNote);
+        var listedNotes = await client.GetFromJsonAsync<JsonElement[]>("/api/v1/engineer-notes?question=contractor-labors");
+        if (firstNote.StatusCode != HttpStatusCode.Created || secondNote.StatusCode != HttpStatusCode.Created ||
+            firstNoteRow.GetProperty("questionKey").GetString() != "contractor-labors" || firstNoteRow.GetProperty("body").GetString() != "Una sola labor." ||
+            firstNoteRow.GetProperty("authorName").GetString() != "owner" || firstNoteRow.GetProperty("authorInitials").GetString() != "O" ||
+            firstNoteRow.GetProperty("createdAt").ValueKind != JsonValueKind.String || firstNoteRow.TryGetProperty("authorEmail", out _) ||
+            listedNotes is not [var listedFirst, var listedSecond] || listedFirst.GetProperty("id").GetGuid() != firstNoteRow.GetProperty("id").GetGuid() ||
+            listedSecond.GetProperty("body").GetString() != "Depende del contratista." || await Notes("recipes-fixed") != "[]")
+            throw new Exception($"Engineer notes create or list: {firstNoteRow}");
 
         using (var anonymous = new HttpClient { BaseAddress = client.BaseAddress })
             if ((await anonymous.GetAsync("/api/v1/import-records")).StatusCode != HttpStatusCode.Unauthorized)

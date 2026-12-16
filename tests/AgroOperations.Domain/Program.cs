@@ -20,12 +20,13 @@ var runSchema = "test_" + Guid.NewGuid().ToString("N");
 var baselineSchema = "test_" + Guid.NewGuid().ToString("N");
 var importSchema = "test_" + Guid.NewGuid().ToString("N");
 var emailSchema = "test_" + Guid.NewGuid().ToString("N");
+var roundSchema = "test_" + Guid.NewGuid().ToString("N");
 var migrations = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/AgroOperations.Api/Persistence/Migrations"));
 using var admin = new NpgsqlConnection(baseConnection);
 admin.Open();
 using (var create = new NpgsqlCommand(
     $"CREATE SCHEMA \"{schema}\"; CREATE SCHEMA \"{seedSchema}\"; CREATE SCHEMA \"{runSchema}\"; CREATE SCHEMA \"{baselineSchema}\"; CREATE SCHEMA \"{importSchema}\"; " +
-    $"CREATE SCHEMA \"{emailSchema}\"", admin))
+    $"CREATE SCHEMA \"{emailSchema}\"; CREATE SCHEMA \"{roundSchema}\"", admin))
     create.ExecuteNonQuery();
 try
 {
@@ -42,7 +43,7 @@ try
     string[] previousMigrations = ["001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql"];
     string[] currentMigrations = [.. previousMigrations, "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql",
         "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql",
-        "016_imported_orders.sql"];
+        "016_imported_orders.sql", "017_layout_and_notes.sql"];
     Migrate(builder.ConnectionString, currentMigrations);
     var service = new OperationsService(new PostgresOperationsRepository(builder.ConnectionString));
     static void Check(bool condition, string label)
@@ -1376,8 +1377,8 @@ try
           "stale staff update").Message == "Stale revision", "stale staff message");
     Reject<DomainNotFoundException>(() => staff.Update(Guid.NewGuid(), 1, new StaffDraft("Otro nombre", null, "otro", null, null, null)), "missing staff update");
     Check(StaffState() == staffState, "rejected staff updates changed stored rows");
-    var clerkChanged = staff.Update(clerk.Id, clerk.Revision, new StaffDraft(" Administrativa Ejemplo ", "Administración", "administrativo", null, "adm@example.test", "1111"));
-    Check(clerkChanged is { FullName: "Administrativa Ejemplo", Title: "Administración", Email: "adm@example.test", Phone: "1111", Active: true, Revision: 2 } &&
+    var clerkChanged = staff.Update(clerk.Id, clerk.Revision, new StaffDraft(" Administrativa Ejemplo ", "Administración", "administrativo", null, "adm@example.test", "0000 1111"));
+    Check(clerkChanged is { FullName: "Administrativa Ejemplo", Title: "Administración", Email: "adm@example.test", Phone: "0000 1111", Active: true, Revision: 2 } &&
           staff.Get(clerk.Id) == clerkChanged, "staff update replaces every value");
     RejectSql("UPDATE staff SET role = 'jefe'", "staff role check");
     RejectSql("UPDATE staff SET full_name = ' '", "staff full name check");
@@ -1833,12 +1834,13 @@ try
     var before014 = StateBefore014(seedBuilder.ConnectionString);
     Migrate(seedBuilder.ConnectionString, "014_user_preferences.sql");
     Check(StateBefore014(seedBuilder.ConnectionString) == before014, "014 changed rows or constraints of earlier tables");
-    var seedPreferences = new UserPreferenceService(new PostgresUserPreferenceRepository(seedBuilder.ConnectionString));
-    seedPreferences.Save("Owner@Example.test", 0, "dark");
+    // The repository reads the 017 layout column, so before 017 the row is written and read with SQL.
+    string SeedPreference() => Text(seedBuilder.ConnectionString, "SELECT string_agg(identity_email || ':' || theme || ':' || revision, ',') FROM user_preferences") ?? "";
+    Text(seedBuilder.ConnectionString, "INSERT INTO user_preferences(identity_email,theme) VALUES ('owner@example.test','dark') RETURNING theme");
     rerunBefore = StateBefore014(seedBuilder.ConnectionString) + "|" + PreferenceStateOf(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString);
     Migrate(seedBuilder.ConnectionString, "014_user_preferences.sql");
     Check(StateBefore014(seedBuilder.ConnectionString) + "|" + PreferenceStateOf(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString) == rerunBefore &&
-          seedPreferences.Get("owner@example.test") == new UserPreferences("dark", 1), "rerunning 014 changed stored rows or constraints");
+          SeedPreference() == "owner@example.test:dark:1", "rerunning 014 changed stored rows or constraints");
 
     // 015 on a database with rows in every earlier table keeps them and their constraints; a rerun over its own rows changes nothing.
     string ConstraintsBefore015(string connectionString)
@@ -1922,6 +1924,37 @@ try
     rerunBefore = RowsBefore016(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString);
     Migrate(seedBuilder.ConnectionString, "016_imported_orders.sql");
     Check(RowsBefore016(seedBuilder.ConnectionString) + "|" + ConstraintsOf(seedBuilder.ConnectionString) == rerunBefore, "rerunning 016 changed stored rows or constraints");
+
+    // 017 on a database with rows in every earlier table keeps them and their constraints; existing preferences read an empty layout.
+    // A rerun over its own rows (a stored layout and a note answer) changes nothing.
+    string PreferencesWithoutLayout(string connectionString) => Text(connectionString,
+        "SELECT string_agg((to_jsonb(p) - 'layout')::text, ',' ORDER BY p.identity_email) FROM user_preferences p") ?? "";
+    string ConstraintsBefore017(string connectionString) => Text(connectionString, """
+        SELECT string_agg(conrelid::regclass::text || ':' || conname || ':' || pg_get_constraintdef(oid), ',' ORDER BY conrelid::regclass::text, conname)
+        FROM pg_constraint WHERE connamespace = current_schema()::regnamespace
+          AND conrelid::regclass::text <> 'engineer_note_answer' AND conname <> 'user_preferences_layout_check'
+        """) ?? "";
+    string RowsBefore017(string connectionString) => SnapshotOf(connectionString) + "|" + AttributeTablesOf(connectionString) + "|" +
+        WorkOrderStateOf(connectionString) + "|" + ProviderStateOf(connectionString) + "|" + AnalysisStateOf(connectionString) + "|" +
+        StaffStateOf(connectionString) + "|" + PreferencesWithoutLayout(connectionString) + "|" + AccountStateOf(connectionString) + "|" +
+        ConstraintsBefore017(connectionString);
+    var before017 = RowsBefore017(seedBuilder.ConnectionString);
+    Check(Text(seedBuilder.ConnectionString, "SELECT to_regclass('engineer_note_answer')::text") is null, "016 schema has no note answers");
+    Migrate(seedBuilder.ConnectionString, "017_layout_and_notes.sql");
+    Check(RowsBefore017(seedBuilder.ConnectionString) == before017, "017 changed rows or constraints of earlier tables");
+    var seedPreferences = new UserPreferenceService(new PostgresUserPreferenceRepository(seedBuilder.ConnectionString));
+    Check(Text(seedBuilder.ConnectionString, "SELECT string_agg(layout::text, ',') FROM user_preferences") == "{}" &&
+          seedPreferences.Get("owner@example.test") == new UserPreferences("dark", 1), "existing preferences read an empty layout after 017");
+    seedPreferences.SaveLayout("owner@example.test", "clients", "hidden", "cards");
+    new EngineerNoteService(new PostgresEngineerNoteRepository(seedBuilder.ConnectionString)).Create("owner@example.test", "contractor-labors", "Respuesta ficticia");
+    string NotesOf(string connectionString) => Text(connectionString,
+        "SELECT string_agg(to_jsonb(n)::text, ',' ORDER BY n.id) FROM engineer_note_answer n") ?? "";
+    rerunBefore = RowsBefore017(seedBuilder.ConnectionString) + "|" + PreferenceStateOf(seedBuilder.ConnectionString) + "|" + NotesOf(seedBuilder.ConnectionString) + "|" +
+        ConstraintsOf(seedBuilder.ConnectionString);
+    Check(NotesOf(seedBuilder.ConnectionString) != "" && rerunBefore.Contains("hidden"), "017 stores a layout and a note answer");
+    Migrate(seedBuilder.ConnectionString, "017_layout_and_notes.sql");
+    Check(RowsBefore017(seedBuilder.ConnectionString) + "|" + PreferenceStateOf(seedBuilder.ConnectionString) + "|" + NotesOf(seedBuilder.ConnectionString) + "|" +
+          ConstraintsOf(seedBuilder.ConnectionString) == rerunBefore, "rerunning 017 changed stored rows or constraints");
 
     // S4: the migration runner applies every migration once, in name order, records it in schema_migrations and does nothing on
     // a rerun; --baseline records the migrations an old launcher applied without running them; a failing migration rolls back.
@@ -2320,6 +2353,236 @@ try
         Check(create("a.b+c@sub.dominio.com") == "a.b+c@sub.dominio.com", $"{entity} keeps a valid email with a dotted local part");
     }
 
+    // round-density-notes-dashboard S14/S16: per-user layout choices (panel shown or hidden, list or cards view) per section, merged
+    // last-write-wins without touching the theme or its revision; at most 100 sections per map; "Invalid layout" otherwise.
+    var roundDb = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = roundSchema }.ConnectionString;
+    Migrate(roundDb, currentMigrations);
+    var roundPreferences = new UserPreferenceService(new PostgresUserPreferenceRepository(roundDb));
+    string LayoutState() => Text(roundDb,
+        "SELECT string_agg(identity_email || ':' || theme || ':' || revision || ':' || layout::text, ',' ORDER BY identity_email) FROM user_preferences") ?? "";
+    string LayoutJson(UserPreferences stored) => JsonSerializer.Serialize(stored.Layout);
+    const string layoutError = "Invalid layout";
+    Check(roundPreferences.Get("owner@example.test") is { Theme: "light", Revision: 0 } emptyLayout && LayoutJson(emptyLayout) == "{}" &&
+          emptyLayout == new UserPreferences("light", 0), "missing preferences read an empty layout");
+    var invalidLayouts = new (string? Section, string? Panel, string? View)[] { (null, "hidden", null), ("", "hidden", null), ("Clients", "hidden", null),
+        ("clients ", "hidden", null), ("a_b", "hidden", null), ("clientes/1", "hidden", null), (new string('a', 65), "hidden", null), ("clients", "open", null),
+        ("clients", "HIDDEN", null), ("clients", null, "grid"), ("clients", "", null), ("clients", null, null) };
+    foreach (var (section, panel, view) in invalidLayouts)
+        Check(Rejected<DomainValidationException>(() => roundPreferences.SaveLayout("owner@example.test", section, panel, view), $"layout {section}/{panel}/{view}")
+              .Message == layoutError, $"layout message for {section}/{panel}/{view}");
+    Check(LayoutState() == "", "rejected layouts created a row");
+    var hiddenPanel = roundPreferences.SaveLayout(" Owner@Example.TEST ", "clients", "hidden", null);
+    Check(hiddenPanel is { Theme: "light", Revision: 1 } && LayoutJson(hiddenPanel) == "{\"panels\":{\"clients\":\"hidden\"}}" &&
+          roundPreferences.Get("owner@example.test") == hiddenPanel, "a layout write creates the row with the default theme");
+    var cardsView = roundPreferences.SaveLayout("owner@example.test", "clients", null, "cards");
+    var otherSection = roundPreferences.SaveLayout("owner@example.test", "work-orders", "shown", "list");
+    Check(LayoutJson(cardsView) == "{\"panels\":{\"clients\":\"hidden\"},\"views\":{\"clients\":\"cards\"}}" &&
+          LayoutJson(otherSection) == "{\"panels\":{\"clients\":\"hidden\",\"work-orders\":\"shown\"},\"views\":{\"clients\":\"cards\",\"work-orders\":\"list\"}}" &&
+          otherSection is { Theme: "light", Revision: 1 }, "layout writes merge only the given keys");
+    var lastWrite = roundPreferences.SaveLayout("owner@example.test", "clients", "shown", null);
+    Check(LayoutJson(lastWrite) == "{\"panels\":{\"clients\":\"shown\",\"work-orders\":\"shown\"},\"views\":{\"clients\":\"cards\",\"work-orders\":\"list\"}}",
+          "the last layout write wins");
+    var darkTheme = roundPreferences.Save("owner@example.test", 1, "dark");
+    var afterTheme = roundPreferences.SaveLayout("owner@example.test", "providers", null, "cards");
+    Check(darkTheme is { Theme: "dark", Revision: 2 } && LayoutJson(darkTheme) == LayoutJson(lastWrite) && afterTheme is { Theme: "dark", Revision: 2 } &&
+          LayoutJson(afterTheme).Contains("\"providers\":\"cards\""), "theme and layout writes keep each other");
+    var ownerState = LayoutState();
+    foreach (var (section, panel, view) in invalidLayouts)
+        Reject<DomainValidationException>(() => roundPreferences.SaveLayout("owner@example.test", section, panel, view), $"layout update {section}/{panel}/{view}");
+    Check(LayoutState() == ownerState, "rejected layout writes changed the stored row");
+    var otherLayout = roundPreferences.SaveLayout("Otra@Example.test", "clients", "hidden", null);
+    Check(LayoutJson(otherLayout) == "{\"panels\":{\"clients\":\"hidden\"}}" && otherLayout is { Theme: "light", Revision: 1 } &&
+          LayoutJson(roundPreferences.Get("owner@example.test")) == LayoutJson(afterTheme), "layouts are per identity");
+    Check(Rejected<DomainConflictException>(() => roundPreferences.Save("otra@example.test", 0, "dark"), "theme create over a layout row").Message == "Stale revision" &&
+          roundPreferences.Save("otra@example.test", 1, "dark") is { Theme: "dark", Revision: 2 } updatedOther && LayoutJson(updatedOther) == LayoutJson(otherLayout),
+          "a layout row takes theme writes from revision 1");
+    Check(Rejected<DomainValidationException>(() => roundPreferences.SaveLayout(" ", "clients", "hidden", null), "blank layout identity").Message ==
+          "Identity email is required", "blank layout identity message");
+    for (var index = 0; index < 100; index++) roundPreferences.SaveLayout("bulk@example.test", $"s{index}", "hidden", null);
+    var fullState = LayoutState();
+    Check(Rejected<DomainValidationException>(() => roundPreferences.SaveLayout("bulk@example.test", "s100", "hidden", null), "101st panel").Message == layoutError &&
+          Rejected<DomainValidationException>(() => roundPreferences.SaveLayout("bulk@example.test", "s100", "shown", "cards"), "101st panel with a view").Message == layoutError &&
+          LayoutState() == fullState, "the 101st panel section is rejected without changes");
+    var withinBound = roundPreferences.SaveLayout("bulk@example.test", "s5", "shown", null);
+    var firstView = roundPreferences.SaveLayout("bulk@example.test", "s100", null, "cards");
+    Check(LayoutJson(withinBound).Contains("\"s5\":\"shown\"") && LayoutJson(firstView).Contains("\"views\":{\"s100\":\"cards\"}"),
+          "an existing section changes at the bound and the other map has its own bound");
+    using (var connection = new NpgsqlConnection(roundDb))
+    {
+        connection.Open();
+        foreach (var layout in new[] { "[]", "\"x\"", "1", "null" })
+        {
+            using var invalid = new NpgsqlCommand($"UPDATE user_preferences SET layout = '{layout}'::jsonb", connection);
+            try { invalid.ExecuteNonQuery(); throw new Exception($"Stored a non-object layout {layout}"); }
+            catch (PostgresException error) when (error.SqlState is PostgresErrorCodes.CheckViolation or PostgresErrorCodes.NotNullViolation) { }
+        }
+    }
+
+    // S20: engineer note answers, append-only, listed oldest first per question, authored by the session identity.
+    var notes = new EngineerNoteService(new PostgresEngineerNoteRepository(roundDb));
+    string NoteState() => Text(roundDb, "SELECT string_agg(to_jsonb(n)::text, ',' ORDER BY n.id) FROM engineer_note_answer n") ?? "";
+    const string noteError = "Invalid note";
+    Check(notes.List("contractor-labors").Count == 0, "a question without answers");
+    foreach (var key in new[] { null, "", " ", "Contractor-labors", "a b", "a_b", "ñandu", new string('a', 65) })
+    {
+        Check(Rejected<DomainValidationException>(() => notes.List(key), $"note list key {key}").Message == noteError, $"note list message for {key}");
+        Check(Rejected<DomainValidationException>(() => notes.Create("owner@example.test", key, "Respuesta"), $"note key {key}").Message == noteError,
+              $"note key message for {key}");
+    }
+    foreach (var body in new[] { null, "", "   ", new string('x', 2001), " " + new string('x', 2001) })
+        Check(Rejected<DomainValidationException>(() => notes.Create("owner@example.test", "contractor-labors", body), $"note body {body?.Length}").Message == noteError,
+              $"note body message for {body?.Length}");
+    Check(Rejected<DomainValidationException>(() => notes.Create(" ", "contractor-labors", "Respuesta"), "blank note identity").Message == "Identity email is required" &&
+          NoteState() == "", "rejected notes stored rows");
+    new StaffCatalog(new PostgresStaffRepository(roundDb)).Create(new StaffDraft("Ingeniera Notas Ejemplo", null, "ingeniero", null, "ingeniera.notas@example.test", null));
+    new AccountService(roundDb).Create(new AccountDraft("Cuenta.Notas@Example.test", "Cuenta Notas", "ingeniero", null));
+    var firstAnswer = notes.Create(" Owner@Example.test ", "contractor-labors", "  Una sola labor por contratista.  ");
+    var secondAnswer = notes.Create("INGENIERA.NOTAS@example.test", "contractor-labors", new string('y', 2000));
+    var thirdAnswer = notes.Create("cuenta.notas@example.test", "contractor-labors", "Varias labores.");
+    var otherQuestion = notes.Create("owner@example.test", "recipes-fixed", "Cambia cada campaña.");
+    Check(firstAnswer is { QuestionKey: "contractor-labors", Body: "Una sola labor por contratista.", AuthorName: "owner", AuthorInitials: "O" } &&
+          secondAnswer is { AuthorName: "Ingeniera Notas Ejemplo", AuthorInitials: "IE" } && secondAnswer.Body.Length == 2000 &&
+          thirdAnswer is { AuthorName: "Cuenta Notas", AuthorInitials: "CN" } && otherQuestion.QuestionKey == "recipes-fixed" &&
+          firstAnswer.Id != Guid.Empty && firstAnswer.CreatedAt <= secondAnswer.CreatedAt && secondAnswer.CreatedAt <= thirdAnswer.CreatedAt,
+          "answers keep the trimmed body and the author's account, staff or email name");
+    Check(notes.List("contractor-labors").SequenceEqual([firstAnswer, secondAnswer, thirdAnswer]) && notes.List("recipes-fixed").SequenceEqual([otherQuestion]) &&
+          notes.List("other-question").Count == 0, "answers listed oldest first per question");
+    Check(Text(roundDb, "SELECT string_agg(author_email, ',' ORDER BY created_at, id) FROM engineer_note_answer WHERE question_key = 'contractor-labors'") ==
+          "owner@example.test,ingeniera.notas@example.test,cuenta.notas@example.test", "answers store the lower-case author email");
+    RejectSql("INSERT INTO engineer_note_answer(id,question_key,body,author_email,author_name) VALUES (gen_random_uuid(),'k',' ','a@example.test','A')", "blank note body");
+    RejectSql($"INSERT INTO engineer_note_answer(id,question_key,body,author_email,author_name) VALUES (gen_random_uuid(),'k','{new string('x', 2001)}','a@example.test','A')",
+        "long note body");
+    RejectSql($"INSERT INTO engineer_note_answer(id,question_key,body,author_email,author_name) VALUES (gen_random_uuid(),'{new string('k', 65)}','b','a@example.test','A')",
+        "long note key");
+    RejectSql("INSERT INTO engineer_note_answer(id,question_key,body,author_email,author_name) VALUES (gen_random_uuid(),' ','b','a@example.test','A')", "blank note key");
+    RejectSql("INSERT INTO engineer_note_answer(id,question_key,body,author_email,author_name) VALUES (gen_random_uuid(),'k','b','A@example.test','A')", "upper-case author");
+    RejectSql("UPDATE user_preferences SET layout = '[]'", "preference layout object check");
+
+    // S4d: one phone rule for every phone field: digits, spaces, +, -, ( and ) with at least 6 digits; blank stays absent.
+    var phoneOperations = new OperationsService(new PostgresOperationsRepository(roundDb));
+    var phoneContractors = new ContractorCatalog(new PostgresContractorRepository(roundDb));
+    var phoneProviders = new ProviderService(new PostgresProviderRepository(roundDb));
+    var phoneStaff = new StaffCatalog(new PostgresStaffRepository(roundDb));
+    var phoneProvider = phoneProviders.Create(new ProviderDraft("Proveedor teléfono", "insumos", null, null, null, null, null));
+    var phoneNumber = 0;
+    var phoneWrites = new (string Entity, Func<string?, string?> Create, Func<string?, string?> Update)[]
+    {
+        ("client", phone => phoneOperations.CreateClient(new ClientDraft($"Cliente tel {++phoneNumber}", Phone: phone)).Phone,
+            phone => { var row = phoneOperations.CreateClient(new ClientDraft($"Cliente tel {++phoneNumber}")); return phoneOperations.UpdateClient(row.Id, row.Revision, new ClientDraft(row.Name, Phone: phone)).Phone; }),
+        ("contractor", phone => phoneContractors.Create(new ContractorDraft($"Contratista tel {++phoneNumber}", null, phone, null, null, false)).Phone,
+            phone => { var row = phoneContractors.Create(new ContractorDraft($"Contratista tel {++phoneNumber}", null, null, null, null, false)); return phoneContractors.Update(row.Id, row.Revision, new ContractorDraft(row.Name, null, phone, null, null, false)).Phone; }),
+        ("provider", phone => phoneProviders.Create(new ProviderDraft($"Proveedor tel {++phoneNumber}", "insumos", null, null, phone, null, null)).Phone,
+            phone => { var row = phoneProviders.Create(new ProviderDraft($"Proveedor tel {++phoneNumber}", "insumos", null, null, null, null, null)); return phoneProviders.Update(row.Id, row.Revision, new ProviderDraft(row.Name, "insumos", null, null, phone, null, null)).Phone; }),
+        ("contact", phone => phoneProviders.CreateContact(phoneProvider.Id, new ProviderContactDraft($"Contacto tel {++phoneNumber}", "ventas", phone, null, null)).Phone,
+            phone => { var row = phoneProviders.CreateContact(phoneProvider.Id, new ProviderContactDraft($"Contacto tel {++phoneNumber}", "ventas", null, null, null)); return phoneProviders.UpdateContact(row.Id, row.Revision, new ProviderContactDraft(row.Name, "ventas", phone, null, null)).Phone; }),
+        ("staff", phone => phoneStaff.Create(new StaffDraft($"Persona tel {++phoneNumber}", null, "otro", null, null, phone)).Phone,
+            phone => { var row = phoneStaff.Create(new StaffDraft($"Persona tel {++phoneNumber}", null, "otro", null, null, null)); return phoneStaff.Update(row.Id, row.Revision, new StaffDraft(row.FullName, null, "otro", null, null, phone)).Phone; }),
+    };
+    string PhoneState() => Text(roundDb, "SELECT concat_ws('|', (SELECT string_agg(coalesce(phone, '-'), ',' ORDER BY id) FROM clients), " +
+        "(SELECT string_agg(coalesce(phone, '-'), ',' ORDER BY id) FROM contractors), (SELECT string_agg(coalesce(phone, '-'), ',' ORDER BY id) FROM providers), " +
+        "(SELECT string_agg(coalesce(phone, '-'), ',' ORDER BY id) FROM provider_contacts), (SELECT string_agg(coalesce(phone, '-'), ',' ORDER BY id) FROM staff))") ?? "";
+    foreach (var (entity, create, update) in phoneWrites)
+    {
+        foreach (var phone in new[] { "12345", "abc123456", "0341.4000000", "+54 11 4000-0000 int 2", "0000 000000#", "(+)-- --", "tel 000000" })
+        {
+            var phoneBefore = PhoneState();
+            Check(Rejected<DomainValidationException>(() => create(phone), $"{entity} accepted {phone}").Message == "Invalid phone" && PhoneState() == phoneBefore,
+                  $"{entity} phone message for {phone}");
+            Check(Rejected<DomainValidationException>(() => update(phone), $"{entity} update accepted {phone}").Message == "Invalid phone", $"{entity} update phone message for {phone}");
+        }
+        Check(create(" +54 (341) 400-0000 ") == "+54 (341) 400-0000" && create("000000") == "000000" && create("  ") is null && create(null) is null &&
+              update("0000 000000") == "0000 000000" && update(" ") is null, $"{entity} accepts phone characters with at least 6 digits and blank");
+    }
+    using (var connection = new NpgsqlConnection(roundDb))
+    {
+        connection.Open();
+        using var legacy = new NpgsqlCommand("INSERT INTO clients(id,name,phone) VALUES (gen_random_uuid(),'Cliente teléfono antiguo','tel. 4000 / int 2')", connection);
+        legacy.ExecuteNonQuery();
+    }
+    Check(phoneOperations.ListClients().Single(item => item.Name == "Cliente teléfono antiguo").Phone == "tel. 4000 / int 2", "stored phones are not rewritten");
+
+    // S4c: a provider tax id is unique by its digits among providers, on create and update; blank stays allowed and the provider itself is excluded.
+    var taxProviders = new ProviderService(new PostgresProviderRepository(roundDb));
+    const string taxIdError = "Provider tax id already exists";
+    var taxA = taxProviders.Create(new ProviderDraft("Proveedor CUIT A", "insumos", "30-11111111-1", null, null, null, null));
+    var taxB = taxProviders.Create(new ProviderDraft("Proveedor CUIT B", "insumos", "30-22222222-2", null, null, null, null));
+    var noTaxA = taxProviders.Create(new ProviderDraft("Proveedor sin CUIT A", "insumos", null, null, null, null, null));
+    var noTaxB = taxProviders.Create(new ProviderDraft("Proveedor sin CUIT B", "insumos", " ", null, null, null, null));
+    Check(noTaxA.TaxId is null && noTaxB.TaxId is null, "providers without a tax id");
+    var taxState = ProviderStateOf(roundDb);
+    foreach (var taxId in new[] { "30111111111", "30-11111111-1", " 30 11111111 1 " })
+        Check(Rejected<DomainDuplicateException>(() => taxProviders.Create(new ProviderDraft("Proveedor CUIT C", "insumos", taxId, null, null, null, null)),
+              $"duplicate tax id {taxId}").Message == taxIdError, $"duplicate tax id message for {taxId}");
+    Check(Rejected<DomainDuplicateException>(() => taxProviders.Update(taxB.Id, taxB.Revision, new ProviderDraft(taxB.Name, "insumos", "30111111111", null, null, null, null)),
+              "duplicate tax id update").Message == taxIdError &&
+          Rejected<DomainDuplicateException>(() => taxProviders.Update(noTaxA.Id, noTaxA.Revision, new ProviderDraft(noTaxA.Name, "insumos", "30-22222222-2", null, null, null, null)),
+              "duplicate tax id on a provider without one").Message == taxIdError &&
+          Rejected<DomainConflictException>(() => taxProviders.Update(taxB.Id, taxB.Revision + 1, new ProviderDraft(taxB.Name, "insumos", "30111111111", null, null, null, null)),
+              "stale update with a duplicate tax id").Message == "Stale revision" &&
+          Rejected<DomainNotFoundException>(() => taxProviders.Update(Guid.NewGuid(), 1, new ProviderDraft("Ausente", "insumos", "30111111111", null, null, null, null)),
+              "missing provider with a duplicate tax id").Message == "Record not found" &&
+          Rejected<DomainDuplicateException>(() => taxProviders.Create(new ProviderDraft("proveedor cuit a", "insumos", "30111111111", null, null, null, null)),
+              "duplicate name and tax id").Message == "Duplicate name" &&
+          ProviderStateOf(roundDb) == taxState, "rejected tax ids changed stored rows");
+    var selfUpdate = taxProviders.Update(taxA.Id, taxA.Revision, new ProviderDraft(taxA.Name, "insumos", "30 11111111 1", null, null, null, "Notas"));
+    var clearedTax = taxProviders.Update(taxB.Id, taxB.Revision, new ProviderDraft(taxB.Name, "insumos", null, null, null, null, null));
+    var movedTax = taxProviders.Update(noTaxA.Id, noTaxA.Revision, new ProviderDraft(noTaxA.Name, "insumos", "30-22222222-2", null, null, null, null));
+    Check(selfUpdate is { TaxId: "30111111111", Notes: "Notas", Revision: 2 } && clearedTax is { TaxId: null, Revision: 2 } && movedTax is { TaxId: "30222222222", Revision: 2 },
+          "a provider keeps its own tax id, clears it, or takes a freed one");
+    using (var connection = new NpgsqlConnection(roundDb))
+    {
+        connection.Open();
+        using var legacy = new NpgsqlCommand("INSERT INTO providers(id,name,kind,tax_id) VALUES (gen_random_uuid(),'Proveedor duplicado antiguo','insumos','30111111111')", connection);
+        legacy.ExecuteNonQuery();
+    }
+    Check(taxProviders.List().Count(item => item.TaxId == "30111111111") == 2, "existing duplicates stay untouched");
+
+    // S17: the work order list sorts by a whitelisted column, asc or desc, by value, with a stable tie-break; paging keeps the order.
+    var sortOperations = new OperationsService(new PostgresOperationsRepository(roundDb));
+    var sortClient = sortOperations.CreateClient(new ClientDraft("Cliente orden"));
+    var sortField = sortOperations.CreateField(sortClient.Id, new FieldDraft("Campo orden"));
+    var sortPlot = sortOperations.CreatePlot(sortField.Id, new PlotDraft("Lote orden", 500m));
+    var sortFirms = new CommercialFirmCatalog(new PostgresCommercialFirmRepository(roundDb));
+    var sortFirm = sortFirms.List(sortClient.Id).Single();
+    var sortLabor = new LaborTypeCatalog(new PostgresLaborTypeRepository(roundDb)).List().First();
+    var sortContractors = new ContractorCatalog(new PostgresContractorRepository(roundDb));
+    Guid SortContractor(string name) => sortContractors.Create(new ContractorDraft(name, null, null, null, null, false)).Id;
+    var (alfa, beta, gamma, delta) = (SortContractor("alfa orden"), SortContractor("Beta orden"), SortContractor("Gamma orden"), SortContractor("delta orden"));
+    var sortOrders = new WorkOrderService(new PostgresWorkOrderRepository(roundDb));
+    WorkOrder SortOrder(string date, Guid contractorId, decimal area) => sortOrders.Create(sortFirm.Id, new WorkOrderDraft(DateOnly.Parse(date),
+        sortLabor.Id, null, contractorId, null, null, null, null, null, [new WorkOrderPlotDraft(sortPlot.Id, area)], []));
+    var o1 = SortOrder("2026-03-01", beta, 10m);
+    var o2 = SortOrder("2026-01-15", alfa, 2.5m);
+    var o3 = SortOrder("2026-03-01", gamma, 100m);
+    sortFirms.Update(sortFirm.Id, sortFirm.Revision, sortFirm.Name, null, 10);
+    var o4 = SortOrder("2025-12-31", beta, 7m);
+    var o5 = SortOrder("2026-02-10", delta, 2.5m);
+    Check(new[] { o1, o2, o3, o4, o5 }.Select(item => item.Number).SequenceEqual([1, 2, 3, 10, 11]), "sort fixture numbers");
+    Guid[] Sorted(string? sort, string? dir, string? status = null) => sortOrders.Page(sortFirm.Id, status, null, null, 500, 0, sort, dir).Items.Select(item => item.Id).ToArray();
+    Guid[] Ids(params WorkOrder[] orders) => [.. orders.Select(item => item.Id)];
+    Check(Sorted(null, null).SequenceEqual(Ids(o3, o1, o5, o2, o4)), "default order stays newest first");
+    Check(Sorted("number", "asc").SequenceEqual(Ids(o1, o2, o3, o4, o5)) && Sorted("number", "desc").SequenceEqual(Ids(o5, o4, o3, o2, o1)) &&
+          Sorted("NUMBER", null).SequenceEqual(Ids(o1, o2, o3, o4, o5)), "numbers sort by value");
+    Check(Sorted("date", "asc").SequenceEqual(Ids(o4, o2, o5, o1, o3)) && Sorted("date", "desc").SequenceEqual(Ids(o3, o1, o5, o2, o4)) &&
+          Sorted(null, "asc").SequenceEqual(Ids(o4, o2, o5, o1, o3)), "dates sort by value with the number as tie-break");
+    Check(Sorted("area", "asc").SequenceEqual(Ids(o5, o2, o4, o1, o3)) && Sorted("area", "desc").SequenceEqual(Ids(o3, o1, o4, o5, o2)), "areas sort by value");
+    Check(Sorted("contractor", "asc").SequenceEqual(Ids(o2, o1, o4, o5, o3)) && Sorted("contractor", "desc").SequenceEqual(Ids(o3, o5, o1, o4, o2)),
+          "names sort without regard to case, newest first among equals");
+    var cancelledSort = sortOrders.Cancel(o3.Id, o3.Revision, "Motivo ficticio");
+    Check(Sorted("number", "desc", "emitida").SequenceEqual(Ids(o5, o4, o2, o1)) && Sorted("status", "asc")[0] == cancelledSort.Id &&
+          Sorted("status", "desc")[^1] == cancelledSort.Id, "sorting combines with the filters");
+    foreach (var sort in new[] { "number", "date", "firm", "client", "labor", "stage", "contractor", "field", "plot", "area", "status" })
+        foreach (var dir in new[] { "asc", "desc" })
+        {
+            var all = Sorted(sort, dir);
+            var paged = Enumerable.Range(0, 3).SelectMany(index => sortOrders.Page(sortFirm.Id, null, null, null, 2, index * 2, sort, dir) is var chunk &&
+                chunk.Total == 5 ? chunk.Items.Select(item => item.Id) : throw new Exception($"total of {sort} {dir}")).ToArray();
+            Check(all.Length == 5 && all.Order().SequenceEqual(Ids(o1, o2, o3, o4, o5).Order()) && paged.SequenceEqual(all) && Sorted(sort, dir).SequenceEqual(all),
+                  $"sort {sort} {dir} pages in a stable order");
+        }
+    foreach (var (sort, dir) in new (string?, string?)[] { ("price", null), ("id", "asc"), ("number;", "asc"), ("number", "up"), (null, "descending"), ("date", "asc desc") })
+        Check(Rejected<DomainValidationException>(() => sortOrders.Page(sort: sort, dir: dir), $"sort {sort} {dir}").Message == "Invalid sort", $"invalid sort message {sort} {dir}");
+
     Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, the 014 user preferences, the 015 accounts, the 016 imported orders with list paging and the import-orders command, the migration runner with its baseline and bootstrap administrator, and one email rule for catalogs and accounts");
     return 0;
 }
@@ -2327,6 +2590,6 @@ finally
 {
     using var drop = new NpgsqlCommand(
         $"DROP SCHEMA \"{schema}\" CASCADE; DROP SCHEMA \"{seedSchema}\" CASCADE; DROP SCHEMA \"{runSchema}\" CASCADE; DROP SCHEMA \"{baselineSchema}\" CASCADE; " +
-        $"DROP SCHEMA \"{importSchema}\" CASCADE; DROP SCHEMA \"{emailSchema}\" CASCADE", admin);
+        $"DROP SCHEMA \"{importSchema}\" CASCADE; DROP SCHEMA \"{emailSchema}\" CASCADE; DROP SCHEMA \"{roundSchema}\" CASCADE", admin);
     drop.ExecuteNonQuery();
 }

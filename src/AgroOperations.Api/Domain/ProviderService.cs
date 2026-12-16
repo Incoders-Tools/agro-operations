@@ -51,10 +51,10 @@ public sealed class ProviderService(IProviderRepository repository)
 
     private static ProviderDraft Validated(ProviderDraft draft) => new(
         CatalogText.Required(draft.Name, "Name"), OneOf(draft.Kind, Kinds, "Kind"), CatalogText.TaxId(draft.TaxId), CatalogText.Website(draft.Website),
-        CatalogText.Optional(draft.Phone), CatalogText.Email(draft.Email), CatalogText.Optional(draft.Notes));
+        CatalogText.Phone(draft.Phone), CatalogText.Email(draft.Email), CatalogText.Optional(draft.Notes));
 
     private static ProviderContactDraft Validated(ProviderContactDraft draft) => new(
-        CatalogText.Required(draft.Name, "Name"), OneOf(draft.Role, Roles, "Role"), CatalogText.Optional(draft.Phone),
+        CatalogText.Required(draft.Name, "Name"), OneOf(draft.Role, Roles, "Role"), CatalogText.Phone(draft.Phone),
         CatalogText.Email(draft.Email), CatalogText.Optional(draft.Notes));
 
     private static ProviderPriceDraft Validated(ProviderPriceDraft draft)

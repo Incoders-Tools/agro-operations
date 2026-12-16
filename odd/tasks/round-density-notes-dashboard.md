@@ -110,7 +110,7 @@ list and form side by side without page scroll at 1440x900, help docs updated wh
   harvest yield of grain and forage. Charts are hand-made SVG (no new dependency), readable in light and dark theme.
 
 ## Tasks
-- T1 (S4c, S4d, S14 storage, S16 storage, S17 API, S20 storage): API, migration 017. worker
+- T1 (S4c, S4d, S14 storage, S16 storage, S17 API, S20 storage): API, migration 017. worker | done
 - T2 (S1, S3, S4a, S4b, S4e, S6-S13): form and list fixes. worker
 - T3 (S14, S16, S17 web, S18, S20 menu): per-user panel and view toggles, sortable OT list, menu moves. worker
 - T4 (S2, S5, S19): plot detail and notebook density. worker

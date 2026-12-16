@@ -31,7 +31,7 @@ public sealed class OperationsService(IOperationsRepository repository)
 
     private static ClientDraft Validated(ClientDraft draft) => new(
         Name(draft.Name), CatalogText.TaxId(draft.TaxId), CatalogText.Optional(draft.Producers),
-        CatalogText.Email(draft.Email), CatalogText.Optional(draft.Phone), CatalogText.Optional(draft.Address));
+        CatalogText.Email(draft.Email), CatalogText.Phone(draft.Phone), CatalogText.Optional(draft.Address));
 
     private static FieldDraft Validated(FieldDraft draft)
     {

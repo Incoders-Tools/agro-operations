@@ -131,7 +131,25 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
         return Read(db, id);
     }
 
-    public WorkOrderPage List(Guid? firmId, string? status, int? number, string? text, Guid? plotId, int limit, int offset)
+    // Each sort key of WorkOrderService.SortKeys as a value of the row w; names compare in lower case, field and plot by the first
+    // of the order's in name order. Never built from request text: the service checks the key against the whitelist.
+    private static readonly Dictionary<string, string> SortColumns = new()
+    {
+        ["number"] = "w.number",
+        ["date"] = "w.issued_on",
+        ["firm"] = "(SELECT lower(f.name) FROM commercial_firms f WHERE f.id=w.firm_id)",
+        ["client"] = "(SELECT lower(c.name) FROM commercial_firms f JOIN clients c ON c.id=f.client_id WHERE f.id=w.firm_id)",
+        ["labor"] = "(SELECT lower(l.name) FROM labor_types l WHERE l.id=w.labor_type_id)",
+        ["stage"] = "(SELECT s.sort_order FROM stages s WHERE s.id=w.stage_id)",
+        ["contractor"] = "(SELECT lower(c.name) FROM contractors c WHERE c.id=w.contractor_id)",
+        ["field"] = "(SELECT min(lower(f.name)) FROM work_order_plots wp JOIN plots p ON p.id=wp.plot_id JOIN fields f ON f.id=p.field_id WHERE wp.work_order_id=w.id)",
+        ["plot"] = "(SELECT min(lower(p.name)) FROM work_order_plots wp JOIN plots p ON p.id=wp.plot_id WHERE wp.work_order_id=w.id)",
+        ["area"] = "(SELECT coalesce(sum(wp.worked_area_hectares),0) FROM work_order_plots wp WHERE wp.work_order_id=w.id)",
+        ["status"] = "w.status",
+    };
+
+    public WorkOrderPage List(Guid? firmId, string? status, int? number, string? text, Guid? plotId, int limit, int offset, string? sort = null,
+        bool descending = false)
     {
         using var db = Open();
         var filters = new List<string>();
@@ -169,7 +187,7 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
                 SELECT p.field_id FROM work_order_plots wp JOIN plots p ON p.id=wp.plot_id WHERE wp.work_order_id=w.id) ORDER BY f.name,f.id),
               w.status,(SELECT count(*) FROM work_order_plots p WHERE p.work_order_id=w.id)::integer,w.revision,w.responsible_staff_id
             FROM work_orders w {where}
-            ORDER BY w.issued_on DESC,w.number DESC,w.id
+            ORDER BY {Order(sort, descending)}
             LIMIT @limit OFFSET @offset
             """, db, tx);
         Bind(cmd);
@@ -182,6 +200,16 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
                     row.GetGuid(6), row.GetFieldValue<Guid[]>(7), row.GetString(8), row.GetInt32(9), row.GetInt64(10), Id(row, 11)));
         tx.Commit();
         return new(orders, total);
+    }
+
+    // Newest first breaks ties of every other key, and the id makes the order total, so pages never repeat or skip a row. A date sort
+    // breaks its ties by number in the same direction. Absent values (no stage) sort last ascending and first descending.
+    private static string Order(string? sort, bool descending)
+    {
+        const string newest = "w.issued_on DESC,w.number DESC,w.id";
+        if (sort is null) return newest;
+        var direction = descending ? "DESC" : "ASC";
+        return sort == "date" ? $"w.issued_on {direction},w.number {direction},w.id" : $"{SortColumns[sort]} {direction},{newest}";
     }
 
     public WorkOrderDocument? Document(Guid id)

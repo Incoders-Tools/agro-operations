@@ -35,6 +35,15 @@ internal static class CatalogText
         return EmailPattern.IsMatch(email) ? email : throw new DomainValidationException("Invalid email");
     }
 
+    // One phone rule for every form (clients, contractors, providers, contacts and staff): digits, spaces, "+", "-", "(" and ")"
+    // with at least 6 digits. The web form types only these characters. Stored values written before the rule are not rewritten.
+    public static string? Phone(string? value)
+    {
+        if (Optional(value) is not { } phone) return null;
+        return phone.All(c => char.IsAsciiDigit(c) || c is ' ' or '+' or '-' or '(' or ')') && phone.Count(char.IsAsciiDigit) >= 6
+            ? phone : throw new DomainValidationException("Invalid phone");
+    }
+
     public static string? Website(string? value)
     {
         var website = Optional(value);

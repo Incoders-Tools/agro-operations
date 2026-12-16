@@ -248,10 +248,23 @@ internal static class AccountsModeTests
 
         // Preferences are keyed per account email.
         if ((await Call(HttpMethod.Put, "/me/preferences", engineerSession, new { theme = "dark", revision = 0L })).StatusCode != HttpStatusCode.OK ||
-            await (await Call(HttpMethod.Get, "/me/preferences", engineerSession)).Content.ReadAsStringAsync() != "{\"theme\":\"dark\",\"revision\":1}" ||
-            await (await Call(HttpMethod.Get, "/me/preferences", adminSession)).Content.ReadAsStringAsync() != "{\"theme\":\"light\",\"revision\":0}" ||
+            await (await Call(HttpMethod.Get, "/me/preferences", engineerSession)).Content.ReadAsStringAsync() != "{\"theme\":\"dark\",\"revision\":1,\"layout\":{}}" ||
+            await (await Call(HttpMethod.Get, "/me/preferences", adminSession)).Content.ReadAsStringAsync() != "{\"theme\":\"light\",\"revision\":0,\"layout\":{}}" ||
             Scalar("SELECT string_agg(identity_email, ',') FROM user_preferences") != "engineer@example.test")
             throw new Exception("Preferences are not per account");
+        // Layout choices are per account too; a note answer carries the account's display name.
+        if ((await Call(HttpMethod.Put, "/me/preferences/layout", engineerSession, new { section = "clients", panel = "hidden" }, csrf: false)).StatusCode != HttpStatusCode.Forbidden ||
+            (await Call(HttpMethod.Put, "/me/preferences/layout", engineerSession, new { section = "clients", panel = "hidden" })).StatusCode != HttpStatusCode.OK ||
+            await (await Call(HttpMethod.Get, "/me/preferences", engineerSession)).Content.ReadAsStringAsync() !=
+                "{\"theme\":\"dark\",\"revision\":1,\"layout\":{\"panels\":{\"clients\":\"hidden\"}}}" ||
+            await (await Call(HttpMethod.Get, "/me/preferences", adminSession)).Content.ReadAsStringAsync() != "{\"theme\":\"light\",\"revision\":0,\"layout\":{}}")
+            throw new Exception("Layout choices are not per account");
+        var engineerNote = await Call(HttpMethod.Post, "/engineer-notes", engineerSession, new { questionKey = "contractor-labors", body = "Una labor por contratista." });
+        var engineerNoteRow = await Body(engineerNote);
+        if (engineerNote.StatusCode != HttpStatusCode.Created || engineerNoteRow.GetProperty("authorName").GetString() != "Ingeniera Cuenta" ||
+            engineerNoteRow.GetProperty("authorInitials").GetString() != "IC" ||
+            (await Body(await Call(HttpMethod.Get, "/engineer-notes?question=contractor-labors", adminSession))).GetArrayLength() != 1)
+            throw new Exception($"Engineer note of an account: {(int)engineerNote.StatusCode} {engineerNoteRow}");
 
         // Reset: stale and missing are rejected; a reset revokes the engineer's sessions and forces a new change.
         var engineerRevision = (await Body(await Call(HttpMethod.Get, "/accounts", adminSession))).EnumerateArray()

@@ -60,42 +60,81 @@ public sealed class PostgresProviderRepository(string connectionString) : IProvi
         throw new DomainNotFoundException();
     }
 
+    // Serializes provider writes that carry a tax id, so two concurrent writes cannot both take the same digits.
+    private const long TaxIdLockKey = 0x50726F7654617849; // "ProvTaxI"
+
+    /// <summary>
+    /// A tax id is unique among providers by its digits, without a constraint so duplicates stored before the rule stay readable.
+    /// Runs after the write inside its transaction; a duplicate leaves the transaction uncommitted, so nothing is stored.
+    /// </summary>
+    private static void RequireUniqueTaxId(NpgsqlConnection db, NpgsqlTransaction tx, Guid id, string? taxId)
+    {
+        if (taxId is null) return;
+        using var duplicate = new NpgsqlCommand("""
+            SELECT EXISTS(SELECT 1 FROM providers WHERE id<>@id AND regexp_replace(coalesce(tax_id,''),'[^0-9]','','g')=@taxId)
+            """, db, tx);
+        duplicate.Parameters.AddWithValue("id", id);
+        duplicate.Parameters.AddWithValue("taxId", taxId);
+        if ((bool)duplicate.ExecuteScalar()!) throw new DomainDuplicateException("Provider tax id already exists");
+    }
+
+    private static NpgsqlTransaction BeginProviderWrite(NpgsqlConnection db, ProviderDraft provider)
+    {
+        var tx = db.BeginTransaction();
+        if (provider.TaxId is null) return tx;
+        using var lockTaxIds = new NpgsqlCommand($"SELECT pg_advisory_xact_lock({TaxIdLockKey})", db, tx);
+        lockTaxIds.ExecuteNonQuery();
+        return tx;
+    }
+
     public Provider Create(ProviderDraft provider)
     {
         using var db = Open();
+        using var tx = BeginProviderWrite(db, provider);
+        var id = Guid.NewGuid();
         using var cmd = new NpgsqlCommand($"""
             INSERT INTO providers(id,name,kind,tax_id,website,phone,email,notes) VALUES (@id,@name,@kind,@taxId,@website,@phone,@email,@notes)
             RETURNING {ProviderColumns}
-            """, db);
-        cmd.Parameters.AddWithValue("id", Guid.NewGuid());
+            """, db, tx);
+        cmd.Parameters.AddWithValue("id", id);
         Bind(cmd, provider);
+        Provider created;
         try
         {
             using var row = cmd.ExecuteReader();
             row.Read();
-            return MapProvider(row);
+            created = MapProvider(row);
         }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             throw new DomainDuplicateException();
         }
+        RequireUniqueTaxId(db, tx, id, provider.TaxId);
+        tx.Commit();
+        return created;
     }
 
+    /// <summary>A missing provider is not found and a stale revision a conflict before the tax id is compared.</summary>
     public Provider Update(Guid id, long revision, ProviderDraft provider)
     {
         using var db = Open();
+        using var tx = BeginProviderWrite(db, provider);
         using var cmd = new NpgsqlCommand($"""
             UPDATE providers SET name=@name,kind=@kind,tax_id=@taxId,website=@website,phone=@phone,email=@email,notes=@notes,revision=revision+1
             WHERE id=@id AND revision=@revision RETURNING {ProviderColumns}
-            """, db);
+            """, db, tx);
         cmd.Parameters.AddWithValue("id", id);
         cmd.Parameters.AddWithValue("revision", revision);
         Bind(cmd, provider);
-        try { return Revised(db, cmd, "providers", id, MapProvider); }
+        Provider updated;
+        try { updated = Revised(db, cmd, "providers", id, MapProvider); }
         catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             throw new DomainDuplicateException();
         }
+        RequireUniqueTaxId(db, tx, id, provider.TaxId);
+        tx.Commit();
+        return updated;
     }
 
     public IReadOnlyList<Provider> List(string? kind)

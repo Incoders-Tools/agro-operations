@@ -84,9 +84,11 @@ public interface IWorkOrderRepository
     WorkOrder? Get(Guid id);
     /// <summary>
     /// number matches the order number; text is contained, without regard to case, in a firm, field or plot name or plot code; plotId
-    /// is one of the order's plots. Returns at most limit summaries after skipping offset, newest first.
+    /// is one of the order's plots. Returns at most limit summaries after skipping offset, ordered by sort (one of
+    /// <see cref="WorkOrderService.SortKeys"/>, descending when asked) then newest first and by id; without sort, newest first.
     /// </summary>
-    WorkOrderPage List(Guid? firmId, string? status, int? number, string? text, Guid? plotId, int limit, int offset);
+    WorkOrderPage List(Guid? firmId, string? status, int? number, string? text, Guid? plotId, int limit, int offset, string? sort = null,
+        bool descending = false);
     WorkOrderDocument? Document(Guid id);
 }
 
@@ -101,6 +103,8 @@ public sealed class WorkOrderService(IWorkOrderRepository repository)
     private static readonly string[] Statuses = ["emitida", "realizada", "cancelada", "importada"];
     public const int DefaultPageSize = 100;
     public const int MaxPageSize = 500;
+    /// <summary>The columns of the web OT list the list can sort by.</summary>
+    public static readonly string[] SortKeys = ["number", "date", "firm", "client", "labor", "stage", "contractor", "field", "plot", "area", "status"];
 
     /// <summary>Dose per hectare x worked area, rounded half away from zero to 4 decimals, as PostgreSQL rounds numeric values.</summary>
     public static decimal LineTotal(decimal dosePerHectare, decimal workedArea) =>
@@ -156,10 +160,17 @@ public sealed class WorkOrderService(IWorkOrderRepository repository)
     /// <summary>
     /// Without a firm, status, search or plot, every work order, newest first, in pages of limit (default 100, at most 500) after
     /// skipping offset. A search matches the order number when it is an integer, or text in the firm, field or plot names or plot
-    /// codes; a plot matches the orders that include it.
+    /// codes; a plot matches the orders that include it. sort orders by one of <see cref="SortKeys"/> and dir is asc (the default
+    /// with a sort) or desc; dir alone sorts by date. Numbers, dates and areas sort by value, names without regard to case.
     /// </summary>
-    public WorkOrderPage Page(Guid? firmId = null, string? status = null, string? q = null, Guid? plotId = null, int? limit = null, int? offset = null)
+    public WorkOrderPage Page(Guid? firmId = null, string? status = null, string? q = null, Guid? plotId = null, int? limit = null, int? offset = null,
+        string? sort = null, string? dir = null)
     {
+        var sortKey = CatalogText.Optional(sort)?.ToLowerInvariant();
+        var direction = CatalogText.Optional(dir)?.ToLowerInvariant();
+        if ((sortKey is not null && Array.IndexOf(SortKeys, sortKey) < 0) || direction is not (null or "asc" or "desc"))
+            throw new DomainValidationException("Invalid sort");
+        if (direction is not null) sortKey ??= "date";
         var filter = CatalogText.Optional(status)?.ToLowerInvariant();
         if (filter is not null && Array.IndexOf(Statuses, filter) < 0)
             throw new DomainValidationException($"Status must be one of: {string.Join(", ", Statuses)}");
@@ -167,6 +178,6 @@ public sealed class WorkOrderService(IWorkOrderRepository repository)
         if (offset is < 0) throw new DomainValidationException("Offset must not be negative");
         var text = CatalogText.Optional(q);
         int? number = int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
-        return repository.List(firmId, filter, number, text, plotId, limit ?? DefaultPageSize, offset ?? 0);
+        return repository.List(firmId, filter, number, text, plotId, limit ?? DefaultPageSize, offset ?? 0, sortKey, direction == "desc");
     }
 }

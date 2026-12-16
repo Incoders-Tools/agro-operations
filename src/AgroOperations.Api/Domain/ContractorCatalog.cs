@@ -16,7 +16,7 @@ public interface IContractorRepository
 public sealed class ContractorCatalog(IContractorRepository repository)
 {
     private static ContractorDraft Validated(ContractorDraft draft) => new(
-        CatalogText.Required(draft.Name, "Name"), CatalogText.TaxId(draft.TaxId), CatalogText.Optional(draft.Phone),
+        CatalogText.Required(draft.Name, "Name"), CatalogText.TaxId(draft.TaxId), CatalogText.Phone(draft.Phone),
         CatalogText.Email(draft.Email), CatalogText.Optional(draft.Notes), draft.OwnEquipment, CatalogText.Website(draft.Website));
 
     public Contractor Create(ContractorDraft contractor) => repository.Create(Validated(contractor));

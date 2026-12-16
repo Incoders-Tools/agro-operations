@@ -47,6 +47,7 @@ public static class BackofficeRoutes
         var seedAnalyses = new SeedAnalysisService(new PostgresSeedAnalysisRepository(connectionString));
         var staff = new StaffCatalog(new PostgresStaffRepository(connectionString));
         var preferences = new UserPreferenceService(new PostgresUserPreferenceRepository(connectionString));
+        var notes = new EngineerNoteService(new PostgresEngineerNoteRepository(connectionString));
         var protectedRoutes = local.MapGroup("").RequireAuthorization().AddEndpointFilter(RequireCsrf);
         protectedRoutes.MapGet("/clients", () => Results.Json(operations.ListClients()));
         // Optional parent filters navigate client -> fields -> plots; without one, every row.
@@ -66,9 +67,12 @@ public static class BackofficeRoutes
         protectedRoutes.MapGet("/import-records", () => Results.Json(provenance.List()));
         // Work orders: optional firm, status, search (q) and plot filters; an unknown status is rejected rather than matching nothing.
         // The body is one page (limit, default 100 and at most 500, after offset), newest first; X-Total-Count is the filtered total.
-        protectedRoutes.MapGet("/work-orders", (HttpContext context, Guid? firmId, string? status, string? q, Guid? plotId, int? limit, int? offset) => Run(() =>
+        // sort (number, date, firm, client, labor, stage, contractor, field, plot, area or status) and dir (asc or desc) order the whole
+        // filtered list before paging; anything else is "Invalid sort".
+        protectedRoutes.MapGet("/work-orders", (HttpContext context, Guid? firmId, string? status, string? q, Guid? plotId, int? limit, int? offset,
+            string? sort, string? dir) => Run(() =>
         {
-            var page = workOrders.Page(firmId, status, q, plotId, limit, offset);
+            var page = workOrders.Page(firmId, status, q, plotId, limit, offset, sort, dir);
             context.Response.Headers["X-Total-Count"] = page.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return Results.Json(page.Items);
         }));
@@ -126,11 +130,20 @@ public static class BackofficeRoutes
         protectedRoutes.MapGet("/staff/{id:guid}", (Guid id) => Item(staff.Get(id)));
         protectedRoutes.MapPost("/staff", (StaffInput input) => Create(() => staff.Create(input.Draft())));
         protectedRoutes.MapPut("/staff/{id:guid}", (Guid id, RevisionStaffInput input) => Change(() => staff.Update(id, input.Revision, input.Draft())));
-        // Preferences of the logged-in identity, keyed by the session's email: without stored ones, light at revision 0 (nothing is written).
+        // Preferences of the logged-in identity, keyed by the session's email: without stored ones, light at revision 0 with an
+        // empty layout (nothing is written).
         // Revision 0 creates them; any other revision updates them.
         protectedRoutes.MapGet("/me/preferences", (ClaimsPrincipal principal) => Change(() => preferences.Get(principal.FindFirstValue(ClaimTypes.NameIdentifier))));
         protectedRoutes.MapPut("/me/preferences", (ClaimsPrincipal principal, PreferencesInput input) =>
             Change(() => preferences.Save(principal.FindFirstValue(ClaimTypes.NameIdentifier), input.Revision, input.Theme)));
+        // Layout choices of one section, last write wins and outside the theme revision: a null panel or view keeps the stored one.
+        // Returns the full preferences, creating them with the defaults when missing.
+        protectedRoutes.MapPut("/me/preferences/layout", (ClaimsPrincipal principal, LayoutInput input) =>
+            Change(() => preferences.SaveLayout(principal.FindFirstValue(ClaimTypes.NameIdentifier), input.Section, input.Panel, input.View)));
+        // Engineer notes: answers to a question key, oldest first; any signed-in identity reads and adds them as itself.
+        protectedRoutes.MapGet("/engineer-notes", (string? question) => Change(() => notes.List(question)));
+        protectedRoutes.MapPost("/engineer-notes", (ClaimsPrincipal principal, EngineerNoteInput input) =>
+            Create(() => notes.Create(principal.FindFirstValue(ClaimTypes.NameIdentifier), input.QuestionKey, input.Body)));
         protectedRoutes.MapGet("/clients/{id:guid}", (Guid id) => Item(operations.GetClient(id)));
         protectedRoutes.MapGet("/fields/{id:guid}", (Guid id) => Item(operations.GetField(id)));
         protectedRoutes.MapGet("/plots/{id:guid}", (Guid id) => Item(operations.GetPlot(id)));
@@ -248,6 +261,8 @@ public static class BackofficeRoutes
         public StaffDraft Draft() => new(FullName, Title, Role, LicenseNumber, Email, Phone, Active ?? true, Notes);
     }
     public sealed record PreferencesInput(string? Theme, long Revision);
+    public sealed record LayoutInput(string? Section, string? Panel, string? View);
+    public sealed record EngineerNoteInput(string? QuestionKey, string? Body);
     public sealed record CancelWorkOrderInput(long Revision, string? Reason);
     public sealed record RevisionOnlyInput(long Revision);
     public sealed record PlotCropInput(Guid PlotId, Guid CampaignId, Guid CropId, short Position, string Role, string? Variety,

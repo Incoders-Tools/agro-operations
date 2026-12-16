@@ -33,7 +33,7 @@ public sealed class StaffCatalog(IStaffRepository repository)
 
     private static StaffDraft Validated(StaffDraft draft) => new(
         CatalogText.Limited(CatalogText.Required(draft.FullName, "Full name"), 200, "Full name"), CatalogText.Limited(draft.Title, 100, "Title"),
-        Role(draft.Role), CatalogText.Limited(draft.LicenseNumber, 50, "License number"), CatalogText.Email(draft.Email), CatalogText.Optional(draft.Phone),
+        Role(draft.Role), CatalogText.Limited(draft.LicenseNumber, 50, "License number"), CatalogText.Email(draft.Email), CatalogText.Phone(draft.Phone),
         draft.Active, CatalogText.Optional(draft.Notes));
 
     public Staff Create(StaffDraft staff) => repository.Create(Validated(staff));
