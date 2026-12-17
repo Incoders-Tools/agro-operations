@@ -9,7 +9,9 @@ import { themeRootId } from './theme.mjs';
 // aria-busy: nothing behind it takes a click, the focus or a key. The overlay is a sibling of the app inside the themed
 // root (shell.jsx), so it keeps the theme and is never inert itself. The focus held when the load started comes back.
 
-const idle = () => ({ active: false, label: '' });
+// One frozen object: useSyncExternalStore needs a stable server snapshot or React warns about an infinite loop.
+const idleSnapshot = Object.freeze({ active: false, label: '' });
+const idle = () => idleSnapshot;
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export function BlockingOverlay() {
