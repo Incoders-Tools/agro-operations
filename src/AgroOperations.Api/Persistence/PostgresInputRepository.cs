@@ -6,13 +6,13 @@ namespace AgroOperations.Api.Persistence;
 public sealed class PostgresInputRepository(string connectionString) : IInputRepository
 {
     private const string Columns =
-        "id,commercial_name,active_ingredient,concentration,formulation,mix_order,category,unit,dose_min,dose_max,reference_cost,hollow_cone,revision";
+        "id,commercial_name,active_ingredient,concentration,formulation,mix_order,category,unit,dose_min,dose_max,reference_cost,hollow_cone,revision,active";
 
     private static string? Text(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
     private static decimal? Number(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetDecimal(i);
     private static InputProduct Map(NpgsqlDataReader r) =>
         new(r.GetGuid(0), r.GetString(1), Text(r, 2), Text(r, 3), Text(r, 4), r.IsDBNull(5) ? null : r.GetInt16(5), Text(r, 6),
-            r.GetString(7), Number(r, 8), Number(r, 9), Number(r, 10), r.GetBoolean(11), r.GetInt64(12));
+            r.GetString(7), Number(r, 8), Number(r, 9), Number(r, 10), r.GetBoolean(11), r.GetInt64(12), r.GetBoolean(13));
 
     private static void Bind(NpgsqlCommand cmd, InputDraft input)
     {
@@ -90,4 +90,9 @@ public sealed class PostgresInputRepository(string connectionString) : IInputRep
         while (row.Read()) inputs.Add(Map(row));
         return inputs;
     }
+
+    public InputProduct SetActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "inputs", Columns, id, revision, active, Map);
+    // Order lines, prices and quote lines reference the input by key; an imported input also keeps its provenance.
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "inputs", id, revision, "input");
 }

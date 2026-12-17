@@ -1,9 +1,11 @@
 namespace AgroOperations.Api.Domain;
 
-public sealed record Provider(Guid Id, string Name, string Kind, string? TaxId, string? Website, string? Phone, string? Email, string? Notes, long Revision);
+public sealed record Provider(Guid Id, string Name, string Kind, string? TaxId, string? Website, string? Phone, string? Email, string? Notes, long Revision,
+    bool Active = true);
 public sealed record ProviderDraft(string Name, string? Kind, string? TaxId, string? Website, string? Phone, string? Email, string? Notes);
 
-public sealed record ProviderContact(Guid Id, Guid ProviderId, string Name, string Role, string? Phone, string? Email, string? Notes, long Revision);
+public sealed record ProviderContact(Guid Id, Guid ProviderId, string Name, string Role, string? Phone, string? Email, string? Notes, long Revision,
+    bool Active = true);
 /// <summary>A contact keeps its provider: the draft has none.</summary>
 public sealed record ProviderContactDraft(string Name, string? Role, string? Phone, string? Email, string? Notes);
 
@@ -31,6 +33,10 @@ public interface IProviderRepository
     ProviderPrice CreatePrice(ProviderPriceDraft price);
     ProviderPrice UpdatePrice(Guid id, long revision, ProviderPriceDraft price);
     IReadOnlyList<ProviderPrice> ListPrices(Guid? providerId, Guid? inputId);
+    Provider SetActive(Guid id, long revision, bool active);
+    void Delete(Guid id, long revision);
+    ProviderContact SetContactActive(Guid id, long revision, bool active);
+    void DeleteContact(Guid id, long revision);
 }
 
 /// <summary>
@@ -91,4 +97,10 @@ public sealed class ProviderService(IProviderRepository repository)
     public ProviderPrice UpdatePrice(Guid id, long revision, ProviderPriceDraft price) => repository.UpdatePrice(id, revision, Validated(price));
     /// <summary>Newest valid date first; both filters are optional and combine.</summary>
     public IReadOnlyList<ProviderPrice> ListPrices(Guid? providerId = null, Guid? inputId = null) => repository.ListPrices(providerId, inputId);
+
+    public Provider SetActive(Guid id, long revision, bool active) => repository.SetActive(id, revision, active);
+    /// <summary>Only while no contact, client link, price, quote or analysis references the provider.</summary>
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
+    public ProviderContact SetContactActive(Guid id, long revision, bool active) => repository.SetContactActive(id, revision, active);
+    public void DeleteContact(Guid id, long revision) => repository.DeleteContact(id, revision);
 }

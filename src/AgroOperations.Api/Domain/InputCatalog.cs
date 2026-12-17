@@ -1,7 +1,7 @@
 namespace AgroOperations.Api.Domain;
 
 public sealed record InputProduct(Guid Id, string CommercialName, string? ActiveIngredient, string? Concentration, string? Formulation,
-    short? MixOrder, string? Category, string Unit, decimal? DoseMin, decimal? DoseMax, decimal? ReferenceCost, bool HollowCone, long Revision);
+    short? MixOrder, string? Category, string Unit, decimal? DoseMin, decimal? DoseMax, decimal? ReferenceCost, bool HollowCone, long Revision, bool Active = true);
 public sealed record InputDraft(string CommercialName, string? ActiveIngredient, string? Concentration, string? Formulation,
     short? MixOrder, string? Category, string Unit, decimal? DoseMin, decimal? DoseMax, decimal? ReferenceCost, bool HollowCone);
 
@@ -10,6 +10,8 @@ public interface IInputRepository
     InputProduct Create(InputDraft input);
     InputProduct Update(Guid id, long revision, InputDraft input);
     IReadOnlyList<InputProduct> List();
+    InputProduct SetActive(Guid id, long revision, bool active);
+    void Delete(Guid id, long revision);
 }
 
 /// <summary>
@@ -44,4 +46,7 @@ public sealed class InputCatalog(IInputRepository repository)
     public InputProduct Create(InputDraft input) => repository.Create(Validated(input));
     public InputProduct Update(Guid id, long revision, InputDraft input) => repository.Update(id, revision, Validated(input));
     public IReadOnlyList<InputProduct> List() => repository.List();
+    public InputProduct SetActive(Guid id, long revision, bool active) => repository.SetActive(id, revision, active);
+    /// <summary>Only while no order line, price or quote line uses it and no import traces it.</summary>
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
 }

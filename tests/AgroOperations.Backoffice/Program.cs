@@ -22,7 +22,7 @@ try
     using (var db = new NpgsqlConnection(scoped.ConnectionString))
     {
         db.Open();
-        foreach (var name in new[] { "001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql", "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql", "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql", "016_imported_orders.sql", "017_layout_and_notes.sql" })
+        foreach (var name in new[] { "001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql", "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql", "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql", "016_imported_orders.sql", "017_layout_and_notes.sql", "018_deactivate.sql" })
         {
             var file = Path.Combine(root, "src", "AgroOperations.Api", "Persistence", "Migrations", name);
             using var migration = new NpgsqlCommand(File.ReadAllText(file), db);
@@ -1422,7 +1422,191 @@ try
         finally { if (!refused.HasExited) { refused.Kill(entireProcessTree: true); await refused.WaitForExitAsync(); } }
         if ((await client.GetFromJsonAsync<JsonElement[]>("/api/v1/clients")) is not { Length: 2 })
             throw new Exception("Rejected DB startup changed client listing");
-        Console.WriteLine("PASS: private HTTP CRUD, rejection invariants and revision guards in isolated PostgreSQL");
+        // round-polish S8: PUT /<route>/{id}/active { active, revision } returns the record and every list carries the flag; DELETE
+        // /<route>/{id}?revision=<n> is 204, 404 when missing, 409 "Stale revision" or "In use"; both need the session and the CSRF token.
+        async Task<JsonElement> Created(string route, object body)
+        {
+            var response = await Send(HttpMethod.Post, $"/api/v1/{route}", body);
+            if (response.StatusCode != HttpStatusCode.Created) throw new Exception($"{route} create: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+            return await Body(response);
+        }
+        static Guid IdOf(JsonElement row) => row.GetProperty("id").GetGuid();
+        static long RevisionOf(JsonElement row) => row.GetProperty("revision").GetInt64();
+        var cycleClient = await Created("clients", new { name = "Cliente ciclo" });
+        var cycleFirm = (await client.GetFromJsonAsync<JsonElement[]>($"/api/v1/commercial-firms?clientId={IdOf(cycleClient)}"))!.Single();
+        var cycleField = await Created("fields", new { clientId = IdOf(cycleClient), name = "Campo ciclo" });
+        var cyclePlot = await Created("plots", new { fieldId = IdOf(cycleField), name = "Lote ciclo", areaHectares = 3m });
+        var cycleCampaign = await Created("campaigns", new { name = "Campaña ciclo" });
+        var cycleCrop = await Created("crops", new { name = "Cultivo ciclo" });
+        var cycleLabor = await Created("labor-types", new { name = "Labor ciclo" });
+        var cycleStage = await Created("stages", new { name = "Etapa ciclo", sortOrder = 97 });
+        var cycleContractor = await Created("contractors", new { name = "Contratista ciclo", ownEquipment = false });
+        var cycleInput = await Created("inputs", new { commercialName = "Insumo ciclo", unit = "l", hollowCone = false });
+        var cycleProvider = await Created("providers", new { name = "Proveedor ciclo", kind = "insumos" });
+        var cycleContact = await Created("provider-contacts", new { providerId = IdOf(cycleProvider), name = "Contacto ciclo", role = "ventas" });
+        var cycleRecipe = await Created("recipes", new { plotId = IdOf(cyclePlot), campaignId = IdOf(cycleCampaign), laborTypeId = IdOf(cycleLabor),
+            stage = "presiembra", targetUse = "Uso", responsibleEngineer = "Responsable" });
+        var cycleStaff = await Created("staff", new { fullName = "Persona ciclo", role = "otro" });
+        var cycleRows = new Dictionary<string, JsonElement>
+        {
+            ["clients"] = cycleClient, ["commercial-firms"] = cycleFirm, ["fields"] = cycleField, ["plots"] = cyclePlot, ["campaigns"] = cycleCampaign,
+            ["crops"] = cycleCrop, ["labor-types"] = cycleLabor, ["stages"] = cycleStage, ["contractors"] = cycleContractor, ["inputs"] = cycleInput,
+            ["providers"] = cycleProvider, ["provider-contacts"] = cycleContact, ["recipes"] = cycleRecipe, ["staff"] = cycleStaff,
+        };
+        using (var anonymous = new HttpClient { BaseAddress = client.BaseAddress })
+            if ((await anonymous.PutAsJsonAsync($"/api/v1/clients/{IdOf(cycleClient)}/active", new { active = false, revision = 1 })).StatusCode != HttpStatusCode.Unauthorized ||
+                (await anonymous.DeleteAsync($"/api/v1/clients/{IdOf(cycleClient)}?revision=1")).StatusCode != HttpStatusCode.Unauthorized)
+                throw new Exception("Anonymous deactivation or delete accessible");
+        if ((await client.PutAsJsonAsync($"/api/v1/clients/{IdOf(cycleClient)}/active", new { active = false, revision = 1 })).StatusCode != HttpStatusCode.Forbidden ||
+            (await client.DeleteAsync($"/api/v1/clients/{IdOf(cycleClient)}?revision=1")).StatusCode != HttpStatusCode.Forbidden ||
+            (await client.GetFromJsonAsync<JsonElement>($"/api/v1/clients/{IdOf(cycleClient)}")).GetProperty("revision").GetInt64() != 1)
+            throw new Exception("Deactivation or delete accepted without CSRF");
+        async Task<JsonElement> SetActive(string route, bool active)
+        {
+            var row = cycleRows[route];
+            var response = await Send(HttpMethod.Put, $"/api/v1/{route}/{IdOf(row)}/active", new { active, revision = RevisionOf(row) });
+            var changed = await Body(response);
+            if (response.StatusCode != HttpStatusCode.OK || changed.GetProperty("active").GetBoolean() != active || IdOf(changed) != IdOf(row) ||
+                RevisionOf(changed) != RevisionOf(row) + 1)
+                throw new Exception($"{route} active {active}: {(int)response.StatusCode} {changed}");
+            return cycleRows[route] = changed;
+        }
+        async Task<JsonElement> Listed(string route, Guid id) =>
+            (await client.GetFromJsonAsync<JsonElement[]>($"/api/v1/{route}"))!.Single(item => IdOf(item) == id);
+        foreach (var route in cycleRows.Keys.ToArray())
+        {
+            var row = cycleRows[route];
+            if (!row.GetProperty("active").GetBoolean() || !(await Listed(route, IdOf(row))).GetProperty("active").GetBoolean())
+                throw new Exception($"{route} is not created active");
+            var off = await SetActive(route, false);
+            if ((await Listed(route, IdOf(off))).GetProperty("active").GetBoolean()) throw new Exception($"{route} list lost the inactive record or its flag");
+            if (!await IsError(await Send(HttpMethod.Put, $"/api/v1/{route}/{IdOf(off)}/active", new { active = true, revision = RevisionOf(row) }), HttpStatusCode.Conflict, "Stale revision") ||
+                !await IsError(await Send(HttpMethod.Put, $"/api/v1/{route}/{Guid.NewGuid()}/active", new { active = true, revision = 1 }), HttpStatusCode.NotFound, "Record not found") ||
+                !await IsError(await Send(HttpMethod.Put, $"/api/v1/{route}/{IdOf(off)}/active", new { revision = RevisionOf(off) }), HttpStatusCode.BadRequest, "Active is required") ||
+                (await Listed(route, IdOf(off))).GetProperty("revision").GetInt64() != RevisionOf(off))
+                throw new Exception($"{route} rejected activation changed the record");
+            await SetActive(route, true);
+        }
+        foreach (var (route, rowId) in new[] { ("clients", IdOf(cycleClient)), ("fields", IdOf(cycleField)), ("plots", IdOf(cyclePlot)), ("staff", IdOf(cycleStaff)) })
+            if (!(await client.GetFromJsonAsync<JsonElement>($"/api/v1/{route}/{rowId}")).GetProperty("active").GetBoolean())
+                throw new Exception($"{route} single read lost the flag");
+
+        // A new reference to an inactive record is 400 "Inactive reference" and stores nothing; an unchanged one is kept on update.
+        var cycleOrderBody = new { firmId = IdOf(cycleFirm), issuedOn = "2026-12-01", laborTypeId = IdOf(cycleLabor), contractorId = IdOf(cycleContractor),
+            plots = new[] { new { plotId = IdOf(cyclePlot), workedAreaHectares = 2m } }, lines = new[] { new { inputId = IdOf(cycleInput), dosePerHectare = 1m } } };
+        await SetActive("clients", false);
+        if (!await IsError(await Send(HttpMethod.Post, "/api/v1/fields", new { clientId = IdOf(cycleClient), name = "Campo nuevo" }), HttpStatusCode.BadRequest, "Inactive reference") ||
+            !await IsError(await Send(HttpMethod.Post, "/api/v1/commercial-firms", new { clientId = IdOf(cycleClient), name = "Firma nueva" }), HttpStatusCode.BadRequest, "Inactive reference") ||
+            await Count($"fields?clientId={IdOf(cycleClient)}") != 1 || await Count($"commercial-firms?clientId={IdOf(cycleClient)}") != 1)
+            throw new Exception("A new reference to an inactive client was accepted");
+        await SetActive("clients", true);
+        await SetActive("contractors", false);
+        if (!await IsError(await Send(HttpMethod.Post, "/api/v1/work-orders", cycleOrderBody), HttpStatusCode.BadRequest, "Inactive reference") ||
+            (await client.GetFromJsonAsync<JsonElement[]>($"/api/v1/commercial-firms?clientId={IdOf(cycleClient)}"))!.Single().GetProperty("nextWorkOrderNumber").GetInt32() != 1)
+            throw new Exception("An order with an inactive contractor was accepted");
+        await SetActive("contractors", true);
+        var cycleOrder = await Created("work-orders", cycleOrderBody);
+        await SetActive("contractors", false);
+        await SetActive("plots", false);
+        var keptOrder = await Send(HttpMethod.Put, $"/api/v1/work-orders/{IdOf(cycleOrder)}", new { cycleOrderBody.issuedOn, cycleOrderBody.laborTypeId,
+            cycleOrderBody.contractorId, cycleOrderBody.plots, cycleOrderBody.lines, observations = "Sin cambios", revision = RevisionOf(cycleOrder) });
+        if (keptOrder.StatusCode != HttpStatusCode.OK || (await Body(keptOrder)).GetProperty("observations").GetString() != "Sin cambios")
+            throw new Exception($"An order lost its unchanged inactive references: {(int)keptOrder.StatusCode}");
+        await SetActive("contractors", true);
+        await SetActive("plots", true);
+
+        // Deletion of every deletable record: stale, missing, without a revision, then 204 and gone.
+        async Task<JsonElement> FirmlessClient()
+        {
+            var created = await Created("clients", new { name = "Cliente borrar" });
+            var firm = (await client.GetFromJsonAsync<JsonElement[]>($"/api/v1/commercial-firms?clientId={IdOf(created)}"))!.Single();
+            if ((await Send(HttpMethod.Delete, $"/api/v1/commercial-firms/{IdOf(firm)}?revision={RevisionOf(firm)}", new { })).StatusCode != HttpStatusCode.NoContent)
+                throw new Exception("Default firm delete");
+            return created;
+        }
+        var cycleComparison = await Created("quote-comparisons", new { clientId = IdOf(cycleClient), title = "Comparación ciclo", requestedOn = "2026-12-01" });
+        var deletables = new (string Route, Func<Task<JsonElement>> Create)[]
+        {
+            ("clients", FirmlessClient),
+            ("commercial-firms", () => Created("commercial-firms", new { clientId = IdOf(cycleClient), name = "Firma borrar" })),
+            ("fields", () => Created("fields", new { clientId = IdOf(cycleClient), name = "Campo borrar" })),
+            ("plots", () => Created("plots", new { fieldId = IdOf(cycleField), name = "Lote borrar", areaHectares = 1m })),
+            ("campaigns", () => Created("campaigns", new { name = "Campaña borrar" })),
+            ("crops", () => Created("crops", new { name = "Cultivo borrar" })),
+            ("labor-types", () => Created("labor-types", new { name = "Labor borrar" })),
+            ("stages", () => Created("stages", new { name = "Etapa borrar", sortOrder = 96 })),
+            ("contractors", () => Created("contractors", new { name = "Contratista borrar", ownEquipment = false })),
+            ("inputs", () => Created("inputs", new { commercialName = "Insumo borrar", unit = "l", hollowCone = false })),
+            ("providers", () => Created("providers", new { name = "Proveedor borrar", kind = "laboratorio_suelos" })),
+            ("provider-contacts", () => Created("provider-contacts", new { providerId = IdOf(cycleProvider), name = "Contacto borrar", role = "ventas" })),
+            ("staff", () => Created("staff", new { fullName = "Persona borrar", role = "otro" })),
+            ("recipes", () => Created("recipes", new { plotId = IdOf(cyclePlot), campaignId = IdOf(cycleCampaign), laborTypeId = IdOf(cycleLabor),
+                stage = "presiembra", targetUse = "Uso borrar", responsibleEngineer = "Responsable" })),
+            ("recipe-lines", () => Created("recipe-lines", new { recipeId = IdOf(cycleRecipe), productName = "Producto borrar", doseValue = 1m, doseUnit = "l/ha" })),
+            ("plot-campaign-areas", () => Created("plot-campaign-areas", new { plotId = IdOf(cyclePlot), campaignId = IdOf(cycleCampaign), areaHectares = 2m })),
+            ("plot-crops", () => Created("plot-crops", new { plotId = IdOf(cyclePlot), campaignId = IdOf(cycleCampaign), cropId = IdOf(cycleCrop), position = 1, role = "renta" })),
+            ("soil-analyses", () => Created("soil-analyses", new { plotId = IdOf(cyclePlot), campaignId = IdOf(cycleCampaign), sampledOn = "2026-12-01",
+                samplingMethod = "promedio", results = new[] { new { parameter = "pH", value = 6m } } })),
+            ("seed-analyses", () => Created("seed-analyses", new { clientId = IdOf(cycleClient), cropId = IdOf(cycleCrop), analyzedOn = "2026-12-01" })),
+            ("quotes", () => Created($"quote-comparisons/{IdOf(cycleComparison)}/quotes", new { providerId = IdOf(cycleProvider), receivedOn = "2026-12-02",
+                currency = "ARS", lines = new[] { new { productText = "Producto", quantity = 1m, unit = "kg", unitPrice = 1m } } })),
+            ("quote-comparisons", () => Created("quote-comparisons", new { clientId = IdOf(cycleClient), title = "Comparación borrar", requestedOn = "2026-12-01" })),
+        };
+        foreach (var (route, create) in deletables)
+        {
+            var row = await create();
+            var (rowId, revision) = (IdOf(row), RevisionOf(row));
+            if (!await IsError(await Send(HttpMethod.Delete, $"/api/v1/{route}/{rowId}?revision={revision + 1}", new { }), HttpStatusCode.Conflict, "Stale revision") ||
+                !await IsError(await Send(HttpMethod.Delete, $"/api/v1/{route}/{id}", new { }), HttpStatusCode.BadRequest, "Revision is required") ||
+                !await IsError(await Send(HttpMethod.Delete, $"/api/v1/{route}/{Guid.NewGuid()}?revision={revision}", new { }), HttpStatusCode.NotFound, "Record not found"))
+                throw new Exception($"{route} rejected delete");
+            var deleted = await Send(HttpMethod.Delete, $"/api/v1/{route}/{rowId}?revision={revision}", new { });
+            if (deleted.StatusCode != HttpStatusCode.NoContent ||
+                !await IsError(await Send(HttpMethod.Delete, $"/api/v1/{route}/{rowId}?revision={revision}", new { }), HttpStatusCode.NotFound, "Record not found"))
+                throw new Exception($"{route} delete: {(int)deleted.StatusCode}");
+        }
+        // Anything referenced is in use and stays; work orders have no delete.
+        foreach (var (route, row) in new[] { ("clients", cycleRows["clients"]), ("fields", cycleRows["fields"]), ("plots", cycleRows["plots"]),
+                     ("contractors", cycleRows["contractors"]), ("inputs", cycleRows["inputs"]), ("commercial-firms", cycleRows["commercial-firms"]),
+                     ("providers", cycleRows["providers"]), ("labor-types", cycleRows["labor-types"]), ("campaigns", cycleRows["campaigns"]) })
+            if (!await IsError(await Send(HttpMethod.Delete, $"/api/v1/{route}/{IdOf(row)}?revision={RevisionOf(row)}", new { }), HttpStatusCode.Conflict, "In use") ||
+                (await Listed(route, IdOf(row))).GetProperty("revision").GetInt64() != RevisionOf(row))
+                throw new Exception($"{route} in use was deleted");
+        if ((await Send(HttpMethod.Delete, $"/api/v1/work-orders/{IdOf(cycleOrder)}?revision=2", new { })).StatusCode != HttpStatusCode.MethodNotAllowed ||
+            (await client.GetAsync($"/api/v1/work-orders/{IdOf(cycleOrder)}")).StatusCode != HttpStatusCode.OK)
+            throw new Exception("A work order can be deleted");
+
+        // round-polish S12: provenance pages newest first with X-Total-Count, a text search and the entity filters.
+        var tracedPlot = Guid.NewGuid();
+        using (var db = new NpgsqlConnection(scoped.ConnectionString))
+        {
+            db.Open();
+            using var records = new NpgsqlCommand($$"""
+                INSERT INTO import_records(id,entity_type,entity_id,source_reference,raw_payload,created_at) VALUES
+                  ('00000000-0000-0000-0000-00000000000a','client','{{Guid.NewGuid()}}','Clientes!2','{"celda": "Fila ejemplo"}','2026-01-01'),
+                  ('00000000-0000-0000-0000-00000000000b','plot','{{tracedPlot}}','Lotes!3','{}','2026-01-02'),
+                  ('00000000-0000-0000-0000-00000000000c','field','{{Guid.NewGuid()}}','Campos!4','{}','2026-01-03')
+                """, db);
+            records.ExecuteNonQuery();
+        }
+        async Task<(HttpStatusCode Status, string? Total, string[] Sources)> Provenance(string query)
+        {
+            var response = await client.GetAsync($"/api/v1/import-records{query}");
+            if (response.StatusCode != HttpStatusCode.OK) return (response.StatusCode, null, []);
+            var rows = await response.Content.ReadFromJsonAsync<JsonElement[]>();
+            return (response.StatusCode, response.Headers.TryGetValues("X-Total-Count", out var total) ? total.Single() : null,
+                [.. rows!.Select(row => row.GetProperty("sourceReference").GetString()!)]);
+        }
+        if (await Provenance("") is not (HttpStatusCode.OK, "3", ["Campos!4", "Lotes!3", "Clientes!2"]) ||
+            await Provenance("?limit=1&offset=1") is not (HttpStatusCode.OK, "3", ["Lotes!3"]) ||
+            await Provenance("?q=FILA%20EJEMPLO") is not (HttpStatusCode.OK, "1", ["Clientes!2"]) ||
+            await Provenance($"?entityType=plot&entityId={tracedPlot}") is not (HttpStatusCode.OK, "1", ["Lotes!3"]) ||
+            await Provenance("?offset=5") is not (HttpStatusCode.OK, "3", []))
+            throw new Exception("Provenance paging, search or filters");
+        foreach (var query in new[] { "?limit=0", "?limit=501", "?offset=-1" })
+            if (!await IsError(await client.GetAsync($"/api/v1/import-records{query}"), HttpStatusCode.BadRequest, "Invalid page"))
+                throw new Exception($"Provenance accepted {query}");
+        Console.WriteLine("PASS: private HTTP CRUD, rejection invariants and revision guards, deactivation, deletion and provenance paging in isolated PostgreSQL");
         await AccountsModeTests.Run(root, baseDatabase);
         return 0;
     }

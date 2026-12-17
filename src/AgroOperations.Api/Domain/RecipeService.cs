@@ -1,6 +1,7 @@
 namespace AgroOperations.Api.Domain;
 
-public sealed record Recipe(Guid Id, Guid PlotId, Guid CampaignId, Guid LaborTypeId, string Stage, string TargetUse, string ResponsibleEngineer, long Revision);
+public sealed record Recipe(Guid Id, Guid PlotId, Guid CampaignId, Guid LaborTypeId, string Stage, string TargetUse, string ResponsibleEngineer, long Revision,
+    bool Active = true);
 public sealed record RecipeLine(Guid Id, Guid RecipeId, string ProductName, decimal DoseValue, string DoseUnit, long Revision);
 
 public interface IRecipeRepository
@@ -11,6 +12,10 @@ public interface IRecipeRepository
     RecipeLine CreateLine(Guid recipeId, string productName, decimal doseValue, string doseUnit);
     RecipeLine UpdateLine(Guid id, long revision, string productName, decimal doseValue, string doseUnit);
     IReadOnlyList<RecipeLine> ListLines();
+    Recipe SetActive(Guid id, long revision, bool active);
+    /// <summary>Deletes the recipe with its lines.</summary>
+    void Delete(Guid id, long revision);
+    void DeleteLine(Guid id, long revision);
 }
 
 /// <summary>
@@ -42,4 +47,9 @@ public sealed class RecipeService(IRecipeRepository repository)
     public RecipeLine UpdateLine(Guid id, long revision, string productName, decimal doseValue, string doseUnit) =>
         repository.UpdateLine(id, revision, Required(productName, "Product name"), ValidatedDose(doseValue), Required(doseUnit, "Dose unit"));
     public IReadOnlyList<RecipeLine> ListLines() => repository.ListLines();
+
+    public Recipe SetActive(Guid id, long revision, bool active) => repository.SetActive(id, revision, active);
+    /// <summary>A recipe goes with its lines, which mean nothing without it.</summary>
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
+    public void DeleteLine(Guid id, long revision) => repository.DeleteLine(id, revision);
 }

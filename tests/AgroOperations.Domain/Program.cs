@@ -21,12 +21,14 @@ var baselineSchema = "test_" + Guid.NewGuid().ToString("N");
 var importSchema = "test_" + Guid.NewGuid().ToString("N");
 var emailSchema = "test_" + Guid.NewGuid().ToString("N");
 var roundSchema = "test_" + Guid.NewGuid().ToString("N");
+var lifeSchema = "test_" + Guid.NewGuid().ToString("N");
+var lifeSeedSchema = "test_" + Guid.NewGuid().ToString("N");
 var migrations = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../src/AgroOperations.Api/Persistence/Migrations"));
 using var admin = new NpgsqlConnection(baseConnection);
 admin.Open();
 using (var create = new NpgsqlCommand(
     $"CREATE SCHEMA \"{schema}\"; CREATE SCHEMA \"{seedSchema}\"; CREATE SCHEMA \"{runSchema}\"; CREATE SCHEMA \"{baselineSchema}\"; CREATE SCHEMA \"{importSchema}\"; " +
-    $"CREATE SCHEMA \"{emailSchema}\"; CREATE SCHEMA \"{roundSchema}\"", admin))
+    $"CREATE SCHEMA \"{emailSchema}\"; CREATE SCHEMA \"{roundSchema}\"; CREATE SCHEMA \"{lifeSchema}\"; CREATE SCHEMA \"{lifeSeedSchema}\"", admin))
     create.ExecuteNonQuery();
 try
 {
@@ -43,7 +45,7 @@ try
     string[] previousMigrations = ["001_operations.sql", "003_crops.sql", "004_agronomy.sql", "005_import_records.sql"];
     string[] currentMigrations = [.. previousMigrations, "006_catalogs.sql", "007_attributes.sql", "008_work_orders.sql", "009_ot_across_fields.sql",
         "010_reference_alignment.sql", "011_providers_and_quotes.sql", "012_analyses.sql", "013_staff.sql", "014_user_preferences.sql", "015_accounts.sql",
-        "016_imported_orders.sql", "017_layout_and_notes.sql"];
+        "016_imported_orders.sql", "017_layout_and_notes.sql", "018_deactivate.sql"];
     Migrate(builder.ConnectionString, currentMigrations);
     var service = new OperationsService(new PostgresOperationsRepository(builder.ConnectionString));
     static void Check(bool condition, string label)
@@ -1474,6 +1476,18 @@ try
     RejectSql("UPDATE user_preferences SET identity_email = 'Owner@example.test' WHERE identity_email = 'owner@example.test'", "lower-case identity check");
     RejectSql("UPDATE user_preferences SET revision = 0", "preference revision check");
 
+    // From 018 the repositories read the active flag of master and catalog records. The chain below reads its earlier schemas
+    // through them, so it adds that flag ahead of 018 (the same column, default true) to the tables that exist by then.
+    string[] activeTables = ["clients", "commercial_firms", "fields", "plots", "inputs", "contractors", "labor_types", "stages", "crops", "campaigns",
+        "providers", "provider_contacts", "recipes"];
+    void AddActiveFlags(string connectionString)
+    {
+        using var connection = new NpgsqlConnection(connectionString);
+        connection.Open();
+        using var command = new NpgsqlCommand(string.Concat(activeTables.Select(table =>
+            $"ALTER TABLE IF EXISTS {table} ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;")), connection);
+        command.ExecuteNonQuery();
+    }
     // 006 on a database that already holds rows in every earlier table, including a same-name labor.
     Migrate(seedBuilder.ConnectionString, previousMigrations);
     var keptLaborId = Guid.NewGuid();
@@ -1540,6 +1554,7 @@ try
     var earlierRows = SnapshotOf(seedBuilder.ConnectionString, withAttributes: false);
     Migrate(seedBuilder.ConnectionString, "007_attributes.sql");
     Check(SnapshotOf(seedBuilder.ConnectionString, withAttributes: false) == earlierRows, "007 changed rows stored by earlier migrations");
+    AddActiveFlags(seedBuilder.ConnectionString);
     var existingOperations = new OperationsService(new PostgresOperationsRepository(seedBuilder.ConnectionString));
     var existingCrops = new CropCatalog(new PostgresCropRepository(seedBuilder.ConnectionString)).List();
     Check(existingOperations.GetClient(client.Id) is { TaxId: null, Producers: null, Email: null, Phone: null, Address: null } &&
@@ -1733,6 +1748,7 @@ try
     var before011 = EarlierStateOf(seedBuilder.ConnectionString);
     Migrate(seedBuilder.ConnectionString, "011_providers_and_quotes.sql");
     Check(EarlierStateOf(seedBuilder.ConnectionString) == before011, "011 changed rows or constraints of earlier tables");
+    AddActiveFlags(seedBuilder.ConnectionString);
     var seedProviders = new ProviderService(new PostgresProviderRepository(seedBuilder.ConnectionString));
     var seedComparisons = new QuoteComparisonService(new PostgresQuoteComparisonRepository(seedBuilder.ConnectionString));
     var seedInput = new InputCatalog(new PostgresInputRepository(seedBuilder.ConnectionString)).Create(new InputDraft("Producto 011", null, null, null, null, null, "l", null, null, null, false));
@@ -2583,13 +2599,421 @@ try
     foreach (var (sort, dir) in new (string?, string?)[] { ("price", null), ("id", "asc"), ("number;", "asc"), ("number", "up"), (null, "descending"), ("date", "asc desc") })
         Check(Rejected<DomainValidationException>(() => sortOrders.Page(sort: sort, dir: dir), $"sort {sort} {dir}").Message == "Invalid sort", $"invalid sort message {sort} {dir}");
 
-    Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, the 014 user preferences, the 015 accounts, the 016 imported orders with list paging and the import-orders command, the migration runner with its baseline and bootstrap administrator, and one email rule for catalogs and accounts");
+    // round-polish S8 (018) on a database with rows in every table it changes: each existing record reads as active, every other
+    // value and constraint stays, and a rerun over deactivated records changes nothing.
+    var life18 = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = lifeSeedSchema }.ConnectionString;
+    Migrate(life18, currentMigrations[..^1]);
+    using (var connection = new NpgsqlConnection(life18))
+    {
+        connection.Open();
+        var (c18, f18, p18, pr18, l18, ca18) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        using var rows = new NpgsqlCommand($$"""
+            INSERT INTO clients(id,name,tax_id) VALUES ('{{c18}}','Cliente 018','20123456789');
+            INSERT INTO commercial_firms(id,client_id,name) VALUES ('{{Guid.NewGuid()}}','{{c18}}','Firma 018');
+            INSERT INTO fields(id,client_id,name,tenure) VALUES ('{{f18}}','{{c18}}','Campo 018','propio');
+            INSERT INTO plots(id,field_id,name,area_hectares,code) VALUES ('{{p18}}','{{f18}}','Lote 018',3.5,'L-018');
+            INSERT INTO inputs(id,commercial_name,unit) VALUES ('{{Guid.NewGuid()}}','Insumo 018','l');
+            INSERT INTO contractors(id,name) VALUES ('{{Guid.NewGuid()}}','Contratista 018');
+            INSERT INTO labor_types(id,name) VALUES ('{{l18}}','Labor 018');
+            INSERT INTO stages(id,name,sort_order) VALUES ('{{Guid.NewGuid()}}','Etapa 018',90);
+            INSERT INTO crops(id,name) VALUES ('{{Guid.NewGuid()}}','Cultivo 018');
+            INSERT INTO campaigns(id,name) VALUES ('{{ca18}}','2030-31');
+            INSERT INTO providers(id,name,kind) VALUES ('{{pr18}}','Proveedor 018','insumos');
+            INSERT INTO provider_contacts(id,provider_id,name,role) VALUES ('{{Guid.NewGuid()}}','{{pr18}}','Contacto 018','ventas');
+            INSERT INTO recipes(id,plot_id,campaign_id,labor_type_id,stage,target_use,responsible_engineer)
+              VALUES ('{{Guid.NewGuid()}}','{{p18}}','{{ca18}}','{{l18}}','presiembra','Uso','Responsable');
+            INSERT INTO staff(id,full_name,role,active) VALUES ('{{Guid.NewGuid()}}','Persona 018','otro',false);
+            INSERT INTO import_records(id,entity_type,entity_id,source_reference,raw_payload) VALUES ('{{Guid.NewGuid()}}','plot','{{p18}}','Registros!9','{}');
+            """, connection);
+        rows.ExecuteNonQuery();
+    }
+    string RowsOf018(string connectionString, bool withNew) => string.Join("|", activeTables.Append("staff").Append("import_records").Select(table =>
+        Text(connectionString, $"SELECT coalesce(string_agg((to_jsonb(t){(withNew || table == "staff" ? "" : " - '{active,created_at}'::text[]")})::text, ',' ORDER BY t.id), '') FROM {table} t")));
+    // PostgreSQL 18 lists NOT NULL as constraints; those of the new columns are not constraints of existing columns.
+    string Constraints018(string connectionString) => Text(connectionString, """
+        SELECT string_agg(conrelid::regclass::text || ':' || conname || ':' || pg_get_constraintdef(oid), ',' ORDER BY conrelid::regclass::text, conname)
+        FROM pg_constraint WHERE connamespace = current_schema()::regnamespace
+          AND NOT (conname LIKE '%\_active\_not\_null' AND conrelid::regclass::text <> 'staff') AND conname NOT LIKE 'import\_records\_created\_at\_not\_null'
+        """) ?? "";
+    string ActiveColumns(string connectionString) => Text(connectionString, """
+        SELECT string_agg(table_name || ':' || data_type || ':' || is_nullable || ':' || column_default, ',' ORDER BY table_name COLLATE "C")
+        FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'active'
+        """) ?? "";
+    var rowsBefore018 = RowsOf018(life18, withNew: false);
+    var constraintsBefore018 = Constraints018(life18);
+    Check(ActiveColumns(life18) == "identity_accounts:boolean:NO:false,staff:boolean:NO:true", "017 schema has no active flag on catalogs");
+    Migrate(life18, "018_deactivate.sql");
+    Check(RowsOf018(life18, withNew: false) == rowsBefore018 && Constraints018(life18) == constraintsBefore018, "018 changed rows or constraints");
+    Check(ActiveColumns(life18) == string.Join(",", activeTables.Append("identity_accounts").Append("staff").Order(StringComparer.Ordinal)
+              .Select(table => $"{table}:boolean:NO:{(table == "identity_accounts" ? "false" : "true")}")), "018 adds a not-null active flag, default true");
+    Check(activeTables.All(table => Text(life18, $"SELECT bool_and(active) FROM {table}") == "True") &&
+          Text(life18, "SELECT count(*) FROM staff WHERE active") == "0" &&
+          Text(life18, "SELECT count(*) FROM import_records WHERE created_at IS NOT NULL") == "1", "018 reads existing records as active and keeps staff");
+    using (var connection = new NpgsqlConnection(life18))
+    {
+        connection.Open();
+        using var deactivate = new NpgsqlCommand("UPDATE clients SET active = false; UPDATE inputs SET active = false; UPDATE recipes SET active = false", connection);
+        deactivate.ExecuteNonQuery();
+    }
+    var rerun018 = RowsOf018(life18, withNew: true) + "|" + ConstraintsOf(life18);
+    Migrate(life18, "018_deactivate.sql");
+    Check(RowsOf018(life18, withNew: true) + "|" + ConstraintsOf(life18) == rerun018 && rerun018.Contains("\"active\": false"), "rerunning 018 changed stored rows");
+
+    // round-polish S12: provenance pages newest first (ties by id) with the filtered total; q is contained, without regard to case,
+    // in the source, the entity type or the row; limit is 1 to 500 (default 100) and offset not negative, else "Invalid page".
+    var lifeDb = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = lifeSchema }.ConnectionString;
+    Migrate(lifeDb, currentMigrations);
+    var lifeProvenance = new ImportProvenanceService(new PostgresImportRecordRepository(lifeDb));
+    var importedIds = Enumerable.Range(1, 7).Select(index => lifeProvenance.RecordOnce(index % 2 == 0 ? "plot" : "client", Guid.NewGuid(),
+        $"Registros!{index}", $"{{\"celda\":\"Fila {index}\"}}").Id).ToArray();
+    Guid[] tiedIds = [Guid.Parse("00000000-0000-0000-0000-000000000001"), Guid.Parse("00000000-0000-0000-0000-000000000002")];
+    using (var connection = new NpgsqlConnection(lifeDb))
+    {
+        connection.Open();
+        using var tiedRows = new NpgsqlCommand($$"""
+            INSERT INTO import_records(id,entity_type,entity_id,source_reference,raw_payload,created_at) VALUES
+              ('{{tiedIds[1]}}','field','{{Guid.NewGuid()}}','Lotes!2','{}','2020-01-01'), ('{{tiedIds[0]}}','field','{{Guid.NewGuid()}}','Lotes!1','{}','2020-01-01')
+            """, connection);
+        tiedRows.ExecuteNonQuery();
+    }
+    Guid[] newestIds = [.. importedIds.Reverse(), .. tiedIds];
+    var firstPage = lifeProvenance.Page();
+    Check(firstPage.Total == 9 && firstPage.Items.Select(item => item.Id).SequenceEqual(newestIds), "provenance pages newest first, ties by id");
+    var lifePaged = Enumerable.Range(0, 3).SelectMany(index => lifeProvenance.Page(null, 4, index * 4) is var chunk && chunk.Total == 9 ? chunk.Items : throw new Exception("paged total"));
+    Check(lifePaged.Select(item => item.Id).SequenceEqual(newestIds) && lifeProvenance.Page(null, 500, 9) is { Total: 9, Items.Count: 0 } &&
+          lifeProvenance.Page(null, 1, 0).Items.Single().Id == newestIds[0], "provenance pages cover every record once");
+    Check(lifeProvenance.Page(" registros!3 ") is { Total: 1 } bySource && bySource.Items.Single().Id == importedIds[2] &&
+          lifeProvenance.Page("PLOT").Items.Select(item => item.Id).SequenceEqual([importedIds[5], importedIds[3], importedIds[1]]) &&
+          lifeProvenance.Page("fila 5").Items.Single().Id == importedIds[4] && lifeProvenance.Page("LOTES!", 1, 1) is { Total: 2 } byLot &&
+          byLot.Items.Single().Id == tiedIds[1] && lifeProvenance.Page("%").Total == 0 && lifeProvenance.Page("  ").Total == 9, "provenance text search");
+    Check(lifeProvenance.Page(entityType: "plot").Total == 3 && lifeProvenance.Page(entityType: "plot", entityId: lifeProvenance.Page().Items[1].EntityId).Total == 1 &&
+          lifeProvenance.Page("registros!2", entityType: "plot").Total == 1 && lifeProvenance.Page(entityType: "client", entityId: Guid.NewGuid()).Total == 0,
+          "provenance entity filters combine with the search");
+    foreach (var (limit, offset) in new (int?, int?)[] { (0, null), (501, null), (-1, 0), (null, -1), (100, -5) })
+        Check(Rejected<DomainValidationException>(() => lifeProvenance.Page(null, limit, offset), $"page {limit}/{offset}").Message == "Invalid page",
+              $"invalid page message {limit}/{offset}");
+    Check(Rejected<DomainValidationException>(() => lifeProvenance.Page(entityType: "recipe"), "unknown provenance entity").Message ==
+          "Entity type must be client, field, plot, contractor, input or work_order", "unknown provenance entity message");
+    Check(lifeProvenance.List().Count == 9, "the full provenance list stays for the importers");
+
+    // round-polish S8: master and catalog records are deactivated and reactivated under their revision and stay listed with their flag.
+    var lifeOps = new OperationsService(new PostgresOperationsRepository(lifeDb));
+    var lifeFirms = new CommercialFirmCatalog(new PostgresCommercialFirmRepository(lifeDb));
+    var lifeCrops = new CropCatalog(new PostgresCropRepository(lifeDb));
+    var lifeCampaigns = new CampaignCatalog(new PostgresCampaignRepository(lifeDb));
+    var lifeLabors = new LaborTypeCatalog(new PostgresLaborTypeRepository(lifeDb));
+    var lifeStages = new StageCatalog(new PostgresStageRepository(lifeDb));
+    var lifeContractors = new ContractorCatalog(new PostgresContractorRepository(lifeDb));
+    var lifeInputs = new InputCatalog(new PostgresInputRepository(lifeDb));
+    var lifeProviders = new ProviderService(new PostgresProviderRepository(lifeDb));
+    var lifeRecipes = new RecipeService(new PostgresRecipeRepository(lifeDb));
+    var lifeStaff = new StaffCatalog(new PostgresStaffRepository(lifeDb));
+    var lifePlotCrops = new PlotCropService(new PostgresPlotCropRepository(lifeDb));
+    var lifeAreas = new PlotCampaignAreaService(new PostgresPlotCampaignAreaRepository(lifeDb));
+    var lifeSoil = new SoilAnalysisService(new PostgresSoilAnalysisRepository(lifeDb));
+    var lifeSeeds = new SeedAnalysisService(new PostgresSeedAnalysisRepository(lifeDb));
+    var lifeComparisons = new QuoteComparisonService(new PostgresQuoteComparisonRepository(lifeDb));
+    var lifeOrders = new WorkOrderService(new PostgresWorkOrderRepository(lifeDb));
+    var lClient = lifeOps.CreateClient(new ClientDraft("Cliente baja"));
+    var lFirm = lifeFirms.List(lClient.Id).Single();
+    var lField = lifeOps.CreateField(lClient.Id, new FieldDraft("Campo baja"));
+    var lPlot = lifeOps.CreatePlot(lField.Id, new PlotDraft("Lote baja", 10m));
+    var lCrop = lifeCrops.Create("Cultivo baja");
+    var lCampaign = lifeCampaigns.Create("Campaña baja");
+    var lLabor = lifeLabors.Create("Labor baja", null);
+    var lStage = lifeStages.Create("Etapa baja", 99);
+    var lContractor = lifeContractors.Create(new ContractorDraft("Contratista baja", null, null, null, null, false));
+    var lInput = lifeInputs.Create(new InputDraft("Insumo baja", null, null, null, null, null, "l", null, null, null, false));
+    var lProvider = lifeProviders.Create(new ProviderDraft("Laboratorio baja", "laboratorio_suelos", null, null, null, null, null));
+    var lContact = lifeProviders.CreateContact(lProvider.Id, new ProviderContactDraft("Contacto baja", "ventas", null, null, null));
+    var lRecipe = lifeRecipes.Create(lPlot.Id, lCampaign.Id, lLabor.Id, "presiembra", "Uso", "Responsable");
+    var lEngineer = lifeStaff.Create(new StaffDraft("Ingeniero baja", null, "ingeniero", null, null, null));
+    Check(new object[] { lClient, lFirm, lField, lPlot, lCrop, lCampaign, lLabor, lStage, lContractor, lInput, lProvider, lContact, lRecipe, lEngineer }
+              .All(item => (bool)item.GetType().GetProperty("Active")!.GetValue(item)!), "new records are active");
+    static (bool Active, long Revision) Flag(object record) =>
+        ((bool)record.GetType().GetProperty("Active")!.GetValue(record)!, (long)record.GetType().GetProperty("Revision")!.GetValue(record)!);
+    var toggles = new Dictionary<string, (Guid Id, Func<Guid, long, bool, object> Set, Func<Guid, object?> Listed)>
+    {
+        ["client"] = (lClient.Id, (id, revision, active) => lifeOps.SetClientActive(id, revision, active), id => lifeOps.ListClients().SingleOrDefault(item => item.Id == id)),
+        ["firm"] = (lFirm.Id, (id, revision, active) => lifeFirms.SetActive(id, revision, active), id => lifeFirms.List().SingleOrDefault(item => item.Id == id)),
+        ["field"] = (lField.Id, (id, revision, active) => lifeOps.SetFieldActive(id, revision, active), id => lifeOps.ListFields().SingleOrDefault(item => item.Id == id)),
+        ["plot"] = (lPlot.Id, (id, revision, active) => lifeOps.SetPlotActive(id, revision, active), id => lifeOps.ListPlots().SingleOrDefault(item => item.Id == id)),
+        ["crop"] = (lCrop.Id, (id, revision, active) => lifeCrops.SetActive(id, revision, active), id => lifeCrops.List().SingleOrDefault(item => item.Id == id)),
+        ["campaign"] = (lCampaign.Id, (id, revision, active) => lifeCampaigns.SetActive(id, revision, active), id => lifeCampaigns.List().SingleOrDefault(item => item.Id == id)),
+        ["labor"] = (lLabor.Id, (id, revision, active) => lifeLabors.SetActive(id, revision, active), id => lifeLabors.List().SingleOrDefault(item => item.Id == id)),
+        ["stage"] = (lStage.Id, (id, revision, active) => lifeStages.SetActive(id, revision, active), id => lifeStages.List().SingleOrDefault(item => item.Id == id)),
+        ["contractor"] = (lContractor.Id, (id, revision, active) => lifeContractors.SetActive(id, revision, active),
+            id => lifeContractors.List().SingleOrDefault(item => item.Id == id)),
+        ["input"] = (lInput.Id, (id, revision, active) => lifeInputs.SetActive(id, revision, active), id => lifeInputs.List().SingleOrDefault(item => item.Id == id)),
+        ["provider"] = (lProvider.Id, (id, revision, active) => lifeProviders.SetActive(id, revision, active),
+            id => lifeProviders.List().SingleOrDefault(item => item.Id == id)),
+        ["contact"] = (lContact.Id, (id, revision, active) => lifeProviders.SetContactActive(id, revision, active),
+            id => lifeProviders.ListContacts().SingleOrDefault(item => item.Id == id)),
+        ["recipe"] = (lRecipe.Id, (id, revision, active) => lifeRecipes.SetActive(id, revision, active), id => lifeRecipes.List().SingleOrDefault(item => item.Id == id)),
+        ["staff"] = (lEngineer.Id, (id, revision, active) => lifeStaff.SetActive(id, revision, active), id => lifeStaff.List().SingleOrDefault(item => item.Id == id)),
+    };
+    var revisions = toggles.ToDictionary(pair => pair.Key, pair => Flag(pair.Value.Listed(pair.Value.Id)!).Revision);
+    foreach (var (entity, (id, set, listed)) in toggles)
+    {
+        var revision = revisions[entity];
+        var off = set(id, revision, false);
+        Check(Flag(off) == (false, revision + 1) && listed(id) is { } offRow && offRow.Equals(off), $"{entity} deactivates and lists its flag");
+        Check(Rejected<DomainConflictException>(() => set(id, revision, true), $"stale {entity}").Message == "Stale revision" && listed(id)!.Equals(off),
+              $"stale {entity} activation changed it");
+        Check(Rejected<DomainNotFoundException>(() => set(Guid.NewGuid(), 1, true), $"missing {entity}").Message == "Record not found", $"missing {entity} message");
+        var on = set(id, revision + 1, true);
+        Check(Flag(on) == (true, revision + 2) && listed(id)!.Equals(on) && Flag(set(id, revision + 2, true)) == (true, revision + 3), $"{entity} reactivates");
+        revisions[entity] = revision + 3;
+    }
+    Check(lifeOps.GetClient(lClient.Id)!.Active && lifeOps.GetField(lField.Id)!.Active && lifeOps.GetPlot(lPlot.Id)!.Active && lifeStaff.Get(lEngineer.Id)!.Active,
+          "single reads carry the flag");
+    void SetFlag(string entity, bool active)
+    {
+        var (id, set, _) = toggles[entity];
+        set(id, revisions[entity], active);
+        revisions[entity]++;
+    }
+
+    // A new reference to an inactive record is rejected and stores nothing; an unchanged reference on update stays allowed.
+    string LifeState() => Text(lifeDb, """
+        SELECT concat_ws('|', (SELECT string_agg(to_jsonb(w)::text, ',' ORDER BY id) FROM work_orders w), (SELECT count(*) FROM work_order_plots),
+          (SELECT count(*) FROM work_order_lines), (SELECT string_agg(to_jsonb(f)::text, ',' ORDER BY id) FROM commercial_firms f),
+          (SELECT string_agg(to_jsonb(f)::text, ',' ORDER BY id) FROM fields f), (SELECT string_agg(to_jsonb(p)::text, ',' ORDER BY id) FROM plots p),
+          (SELECT string_agg(to_jsonb(c)::text, ',' ORDER BY id) FROM plot_crops c), (SELECT count(*) FROM plot_campaign_areas),
+          (SELECT string_agg(to_jsonb(r)::text, ',' ORDER BY id) FROM recipes r), (SELECT count(*) FROM recipe_lines), (SELECT count(*) FROM provider_contacts),
+          (SELECT string_agg(to_jsonb(p)::text, ',' ORDER BY id) FROM provider_prices p), (SELECT count(*) FROM client_providers),
+          (SELECT count(*) FROM quote_comparisons), (SELECT string_agg(to_jsonb(q)::text, ',' ORDER BY id) FROM quotes q), (SELECT count(*) FROM quote_lines),
+          (SELECT string_agg(to_jsonb(s)::text, ',' ORDER BY id) FROM soil_analyses s), (SELECT string_agg(to_jsonb(s)::text, ',' ORDER BY id) FROM seed_analyses s))
+        """) ?? "";
+    void Inactive(Action action, string label)
+    {
+        var before = LifeState();
+        Check(Rejected<DomainValidationException>(action, label).Message == "Inactive reference" && LifeState() == before, $"{label}: inactive reference stored something");
+    }
+    var lOrderDraft = new WorkOrderDraft(new DateOnly(2026, 12, 1), lLabor.Id, lStage.Id, lContractor.Id, lCampaign.Id, lCrop.Id, null, null, null,
+        [new WorkOrderPlotDraft(lPlot.Id, 5m)], [new WorkOrderLineDraft(lInput.Id, 1m)], lEngineer.Id);
+    var lOrder = lifeOrders.Create(lFirm.Id, lOrderDraft);
+    var lPrice = lifeProviders.CreatePrice(new ProviderPriceDraft(lProvider.Id, lInput.Id, 1m, "ARS", null, new DateOnly(2026, 12, 1), null));
+    var lComparison = lifeComparisons.Create(lClient.Id, "Comparación baja", new DateOnly(2026, 12, 1));
+    var lQuote = lifeComparisons.AddQuote(lComparison.Id, new QuoteDraft(lProvider.Id, new DateOnly(2026, 12, 2), "ARS", null, [new QuoteLineDraft(lInput.Id, null, 1m, null, 2m)]));
+    var lSoilDraft = new SoilAnalysisDraft(lCampaign.Id, new DateOnly(2026, 12, 1), null, lProvider.Id, "promedio", null, null, null, [new SoilResultDraft("pH", 6m, null, null, null)]);
+    var lSoil = lifeSoil.Create(lPlot.Id, lSoilDraft);
+    var lSeedDraft = new SeedAnalysisDraft(lClient.Id, lCrop.Id, null, lCampaign.Id, new DateOnly(2026, 12, 1), null, null, null, null, null, null, null, null, null, null, null, null);
+    var lSeed = lifeSeeds.Create(lSeedDraft);
+    var lPlotCrop = lifePlotCrops.Create(lPlot.Id, lCampaign.Id, lCrop.Id, 1, "renta", null);
+    var otherClient = lifeOps.CreateClient(new ClientDraft("Cliente activo"));
+    var otherField = lifeOps.CreateField(otherClient.Id, new FieldDraft("Campo activo"));
+    var otherPlot = lifeOps.CreatePlot(otherField.Id, new PlotDraft("Lote activo", 1m));
+    var otherContractor = lifeContractors.Create(new ContractorDraft("Contratista activo", null, null, null, null, false));
+    var otherCrop = lifeCrops.Create("Cultivo activo");
+    var activeProvider = lifeProviders.Create(new ProviderDraft("Proveedor activo", "insumos", null, null, null, null, null));
+    var otherInput = lifeInputs.Create(new InputDraft("Insumo activo", null, null, null, null, null, "l", null, null, null, false));
+    var otherPrice = lifeProviders.CreatePrice(new ProviderPriceDraft(activeProvider.Id, otherInput.Id, 1m, "USD", null, new DateOnly(2026, 12, 1), null));
+    var switchOrder = lifeOrders.Create(lFirm.Id, lOrderDraft with { ContractorId = otherContractor.Id });
+    foreach (var (entity, label, action) in new (string, string, Action)[]
+    {
+        ("contractor", "order with inactive contractor", () => lifeOrders.Create(lFirm.Id, lOrderDraft)),
+        ("plot", "order with inactive plot", () => lifeOrders.Create(lFirm.Id, lOrderDraft)),
+        ("input", "order with inactive input", () => lifeOrders.Create(lFirm.Id, lOrderDraft)),
+        ("labor", "order with inactive labor", () => lifeOrders.Create(lFirm.Id, lOrderDraft)),
+        ("stage", "order with inactive stage", () => lifeOrders.Create(lFirm.Id, lOrderDraft)),
+        ("campaign", "order with inactive campaign", () => lifeOrders.Create(lFirm.Id, lOrderDraft)),
+        ("crop", "order with inactive crop", () => lifeOrders.Create(lFirm.Id, lOrderDraft)),
+        ("firm", "order of an inactive firm", () => lifeOrders.Create(lFirm.Id, lOrderDraft)),
+        ("contractor", "order changed to an inactive contractor", () => lifeOrders.Update(switchOrder.Id, switchOrder.Revision, lOrderDraft)),
+        ("client", "field of an inactive client", () => lifeOps.CreateField(lClient.Id, new FieldDraft("Campo nuevo"))),
+        ("client", "firm of an inactive client", () => lifeFirms.Create(lClient.Id, "Firma nueva", null)),
+        ("client", "field moved to an inactive client", () => lifeOps.UpdateField(otherField.Id, otherField.Revision, new FieldDraft("Campo activo", ClientId: lClient.Id))),
+        ("field", "plot of an inactive field", () => lifeOps.CreatePlot(lField.Id, new PlotDraft("Lote nuevo", 1m))),
+        ("plot", "plot crop of an inactive plot", () => lifePlotCrops.Create(lPlot.Id, lCampaign.Id, lCrop.Id, 2, "renta", null)),
+        ("crop", "plot crop of an inactive crop", () => lifePlotCrops.Create(lPlot.Id, lCampaign.Id, lCrop.Id, 2, "renta", null)),
+        ("campaign", "plot area of an inactive campaign", () => lifeAreas.Create(lPlot.Id, lCampaign.Id, 1m)),
+        ("labor", "recipe of an inactive labor", () => lifeRecipes.Create(lPlot.Id, lCampaign.Id, lLabor.Id, "presiembra", "Uso", "Responsable")),
+        ("recipe", "line of an inactive recipe", () => lifeRecipes.CreateLine(lRecipe.Id, "Producto", 1m, "l/ha")),
+        ("provider", "contact of an inactive provider", () => lifeProviders.CreateContact(lProvider.Id, new ProviderContactDraft("Contacto nuevo", "ventas", null, null, null))),
+        ("provider", "link to an inactive provider", () => lifeProviders.Link(otherClient.Id, lProvider.Id)),
+        ("client", "link of an inactive client", () => lifeProviders.Link(lClient.Id, activeProvider.Id)),
+        ("input", "price of an inactive input", () => lifeProviders.CreatePrice(new ProviderPriceDraft(activeProvider.Id, lInput.Id, 1m, "ARS", null, new DateOnly(2026, 12, 1), null))),
+        ("client", "comparison of an inactive client", () => lifeComparisons.Create(lClient.Id, "Comparación nueva", new DateOnly(2026, 12, 1))),
+        ("provider", "quote of an inactive provider", () => lifeComparisons.AddQuote(lComparison.Id, new QuoteDraft(lProvider.Id, new DateOnly(2026, 12, 2), "ARS", null, []))),
+        ("input", "quote line of an inactive input", () => lifeComparisons.AddQuote(lComparison.Id, new QuoteDraft(activeProvider.Id, new DateOnly(2026, 12, 2), "ARS", null,
+            [new QuoteLineDraft(lInput.Id, null, 1m, null, 2m)]))),
+        ("plot", "soil analysis of an inactive plot", () => lifeSoil.Create(lPlot.Id, lSoilDraft)),
+        ("campaign", "soil analysis of an inactive campaign", () => lifeSoil.Create(lPlot.Id, lSoilDraft)),
+        ("provider", "soil analysis of an inactive laboratory", () => lifeSoil.Create(lPlot.Id, lSoilDraft)),
+        ("client", "seed analysis of an inactive client", () => lifeSeeds.Create(lSeedDraft)),
+        ("crop", "seed analysis of an inactive crop", () => lifeSeeds.Create(lSeedDraft)),
+    })
+    {
+        SetFlag(entity, false);
+        Inactive(action, label);
+        SetFlag(entity, true);
+    }
+    var activePlotCrop = lifePlotCrops.Create(lPlot.Id, lCampaign.Id, otherCrop.Id, 2, "renta", null);
+    var otherSeed = lifeSeeds.Create(lSeedDraft with { ClientId = otherClient.Id, CropId = otherCrop.Id, CampaignId = null });
+    // A new responsible keeps its own rule; an unchanged one is allowed after its deactivation.
+    SetFlag("staff", false);
+    Check(Rejected<DomainValidationException>(() => lifeOrders.Create(lFirm.Id, lOrderDraft), "inactive responsible").Message == "Responsible must be an active engineer",
+          "a new inactive responsible keeps its message");
+    foreach (var entity in new[] { "contractor", "plot", "input", "labor", "stage", "campaign", "crop", "firm", "client", "field", "provider", "recipe" }) SetFlag(entity, false);
+    var keptOrder = lifeOrders.Update(lOrder.Id, lOrder.Revision, lOrderDraft with { Observations = "Sin cambios de referencias" });
+    Check(keptOrder is { Observations: "Sin cambios de referencias", Revision: 2, ResponsibleEngineer: "Ingeniero baja" } && keptOrder.ContractorId == lContractor.Id &&
+          keptOrder.ResponsibleStaffId == lEngineer.Id, "an order keeps its inactive references on update");
+    var lifeKeptField = lifeOps.UpdateField(lField.Id, revisions["field"], new FieldDraft("Campo baja editado", ClientId: lClient.Id));
+    var keptPlot = lifeOps.UpdatePlot(lPlot.Id, revisions["plot"], new PlotDraft("Lote baja editado", 10m));
+    (revisions["field"], revisions["plot"]) = (lifeKeptField.Revision, keptPlot.Revision);
+    var keptPlotCrop = lifePlotCrops.Update(lPlotCrop.Id, lPlotCrop.Revision, lCrop.Id, "servicio", null);
+    var lifeKeptPrice = lifeProviders.UpdatePrice(lPrice.Id, lPrice.Revision, new ProviderPriceDraft(null, null, 2m, "ARS", null, new DateOnly(2026, 12, 2), null));
+    var keptQuote = lifeComparisons.UpdateQuote(lQuote.Id, lQuote.Revision, new QuoteDraft(null, new DateOnly(2026, 12, 3), "ARS", "Notas", [new QuoteLineDraft(lInput.Id, null, 2m, null, 2m)]));
+    var keptSoil = lifeSoil.Update(lSoil.Id, lSoil.Revision, lSoilDraft with { Notes = "Sin cambios" });
+    var keptSeed = lifeSeeds.Update(lSeed.Id, lSeed.Revision, lSeedDraft with { Notes = "Sin cambios" });
+    Check(lifeKeptField is { Name: "Campo baja editado", Active: false } && keptPlot is { Name: "Lote baja editado", Active: false } && keptPlotCrop.Role == "servicio" && lifeKeptPrice.Price == 2m &&
+          keptQuote.Notes == "Notas" && keptSoil.Notes == "Sin cambios" && keptSeed.Notes == "Sin cambios", "unchanged inactive references are allowed on update");
+    Inactive(() => lifeOps.UpdatePlot(otherPlot.Id, otherPlot.Revision, new PlotDraft("Lote activo", 1m, FieldId: lField.Id)), "plot moved to an inactive field");
+    Inactive(() => lifePlotCrops.Update(activePlotCrop.Id, activePlotCrop.Revision, lCrop.Id, "renta", null), "plot crop changed to an inactive crop");
+    Inactive(() => lifeProviders.UpdatePrice(otherPrice.Id, otherPrice.Revision, new ProviderPriceDraft(lProvider.Id, null, 2m, "USD", null, new DateOnly(2026, 12, 2), null)),
+          "price moved to an inactive provider");
+    Inactive(() => lifeSeeds.Update(otherSeed.Id, otherSeed.Revision, lSeedDraft with { ClientId = otherClient.Id, CropId = otherCrop.Id }), "seed analysis moved to an inactive campaign");
+    foreach (var entity in new[] { "contractor", "plot", "input", "labor", "stage", "campaign", "crop", "firm", "client", "field", "provider", "recipe", "staff" }) SetFlag(entity, true);
+
+    // round-polish S8: an unreferenced record is deleted with its dependent rows in one transaction; a referenced one is "In use" and
+    // nothing changes; a stale revision is a conflict and a missing record not found.
+    string Counts() => Text(lifeDb, $"SELECT concat_ws(',', {string.Join(",", activeTables.Concat(["staff", "work_orders", "work_order_plots", "work_order_lines",
+        "plot_crops", "plot_campaign_areas", "recipe_lines", "soil_analyses", "soil_analysis_results", "seed_analyses", "quote_comparisons", "quotes", "quote_lines",
+        "provider_prices", "client_providers", "import_records"]).Select(table => $"(SELECT count(*) FROM {table})"))})") ?? "";
+    void Deleted(string label, Guid id, long revision, Action<Guid, long> delete, Func<bool> exists, string? gone = null)
+    {
+        var before = Counts();
+        Check(Rejected<DomainConflictException>(() => delete(id, revision + 1), $"stale {label}").Message == "Stale revision" && Counts() == before && exists(),
+              $"stale {label} delete changed rows");
+        Check(Rejected<DomainNotFoundException>(() => delete(Guid.NewGuid(), revision), $"missing {label}").Message == "Record not found", $"missing {label} message");
+        delete(id, revision);
+        Check(!exists() && Counts() != before && (gone is null || Text(lifeDb, gone) == "0"), $"{label} deleted");
+        Check(Rejected<DomainNotFoundException>(() => delete(id, revision), $"deleted {label}").Message == "Record not found", $"{label} deleted twice");
+    }
+    void InUse(string label, Guid id, long revision, Action<Guid, long> delete)
+    {
+        var before = Counts();
+        Check(Rejected<DomainStateException>(() => delete(id, revision), label).Message == "In use" && Counts() == before, $"{label} changed rows");
+    }
+    var freeClient = lifeOps.CreateClient(new ClientDraft("Cliente libre"));
+    var freeFirm = lifeFirms.List(freeClient.Id).Single();
+    InUse("client with its firm", freeClient.Id, freeClient.Revision, lifeOps.DeleteClient);
+    Deleted("firm", freeFirm.Id, freeFirm.Revision, lifeFirms.Delete, () => lifeFirms.List().Any(item => item.Id == freeFirm.Id));
+    Deleted("client", freeClient.Id, freeClient.Revision, lifeOps.DeleteClient, () => lifeOps.GetClient(freeClient.Id) is not null);
+    var freeField = lifeOps.CreateField(lClient.Id, new FieldDraft("Campo libre"));
+    var freePlot = lifeOps.CreatePlot(freeField.Id, new PlotDraft("Lote libre", 1m));
+    InUse("field with a plot", freeField.Id, freeField.Revision, lifeOps.DeleteField);
+    Deleted("plot", freePlot.Id, freePlot.Revision, lifeOps.DeletePlot, () => lifeOps.GetPlot(freePlot.Id) is not null);
+    Deleted("field", freeField.Id, freeField.Revision, lifeOps.DeleteField, () => lifeOps.GetField(freeField.Id) is not null);
+    var freeCrop = lifeCrops.Create("Cultivo libre");
+    Deleted("crop", freeCrop.Id, freeCrop.Revision, lifeCrops.Delete, () => lifeCrops.List().Any(item => item.Id == freeCrop.Id));
+    var freeCampaign = lifeCampaigns.Create("Campaña libre");
+    Deleted("campaign", freeCampaign.Id, freeCampaign.Revision, lifeCampaigns.Delete, () => lifeCampaigns.List().Any(item => item.Id == freeCampaign.Id));
+    var freeLabor = lifeLabors.Create("Labor libre", null);
+    Deleted("labor", freeLabor.Id, freeLabor.Revision, lifeLabors.Delete, () => lifeLabors.List().Any(item => item.Id == freeLabor.Id));
+    var freeStage = lifeStages.Create("Etapa libre", 98);
+    Deleted("stage", freeStage.Id, freeStage.Revision, lifeStages.Delete, () => lifeStages.List().Any(item => item.Id == freeStage.Id));
+    var freeContractor = lifeContractors.Create(new ContractorDraft("Contratista libre", null, null, null, null, false));
+    Deleted("contractor", freeContractor.Id, freeContractor.Revision, lifeContractors.Delete, () => lifeContractors.List().Any(item => item.Id == freeContractor.Id));
+    var freeInput = lifeInputs.Create(new InputDraft("Insumo libre", null, null, null, null, null, "l", null, null, null, false));
+    Deleted("input", freeInput.Id, freeInput.Revision, lifeInputs.Delete, () => lifeInputs.List().Any(item => item.Id == freeInput.Id));
+    var freeProvider = lifeProviders.Create(new ProviderDraft("Proveedor libre", "insumos", null, null, null, null, null));
+    var freeContact = lifeProviders.CreateContact(freeProvider.Id, new ProviderContactDraft("Contacto libre", "ventas", null, null, null));
+    InUse("provider with a contact", freeProvider.Id, freeProvider.Revision, lifeProviders.Delete);
+    Deleted("contact", freeContact.Id, freeContact.Revision, lifeProviders.DeleteContact, () => lifeProviders.ListContacts().Any(item => item.Id == freeContact.Id));
+    Deleted("provider", freeProvider.Id, freeProvider.Revision, lifeProviders.Delete, () => lifeProviders.List().Any(item => item.Id == freeProvider.Id));
+    var freeStaff = lifeStaff.Create(new StaffDraft("Persona libre", null, "otro", null, null, null));
+    Deleted("staff", freeStaff.Id, freeStaff.Revision, lifeStaff.Delete, () => lifeStaff.Get(freeStaff.Id) is not null);
+    var freeRecipe = lifeRecipes.Create(lPlot.Id, lCampaign.Id, lLabor.Id, "presiembra", "Uso libre", "Responsable");
+    var freeLine = lifeRecipes.CreateLine(freeRecipe.Id, "Producto libre", 1m, "l/ha");
+    var keptLine = lifeRecipes.CreateLine(freeRecipe.Id, "Producto que se va con la receta", 1m, "l/ha");
+    Deleted("recipe line", freeLine.Id, freeLine.Revision, lifeRecipes.DeleteLine, () => lifeRecipes.ListLines().Any(item => item.Id == freeLine.Id));
+    Deleted("recipe with its lines", freeRecipe.Id, freeRecipe.Revision, lifeRecipes.Delete, () => lifeRecipes.List().Any(item => item.Id == freeRecipe.Id),
+        $"SELECT count(*) FROM recipe_lines WHERE id = '{keptLine.Id}'");
+    var freeArea = lifeAreas.Create(lPlot.Id, lCampaign.Id, 4m);
+    Deleted("plot area", freeArea.Id, freeArea.Revision, lifeAreas.Delete, () => lifeAreas.List().Any(item => item.Id == freeArea.Id));
+    Deleted("plot crop", lPlotCrop.Id, keptPlotCrop.Revision, lifePlotCrops.Delete, () => lifePlotCrops.List().Any(item => item.Id == lPlotCrop.Id));
+    Deleted("soil analysis with its results", lSoil.Id, keptSoil.Revision, lifeSoil.Delete, () => lifeSoil.Get(lSoil.Id) is not null,
+        $"SELECT count(*) FROM soil_analysis_results WHERE analysis_id = '{lSoil.Id}'");
+    Deleted("seed analysis", lSeed.Id, keptSeed.Revision, lifeSeeds.Delete, () => lifeSeeds.Get(lSeed.Id) is not null);
+    // A quote is deleted with its lines while its comparison is open; the chosen quote is in use, and the rollback keeps its lines.
+    var secondQuote = lifeComparisons.AddQuote(lComparison.Id, new QuoteDraft(activeProvider.Id, new DateOnly(2026, 12, 4), "ARS", null,
+        [new QuoteLineDraft(null, "Producto libre", 1m, "kg", 1m), new QuoteLineDraft(otherInput.Id, null, 1m, null, 1m)]));
+    var lifeDecided = lifeComparisons.Decide(lComparison.Id, lComparison.Revision, keptQuote.Id, "Motivo");
+    Check(Rejected<DomainStateException>(() => lifeComparisons.DeleteQuote(secondQuote.Id, secondQuote.Revision), "quote of a decided comparison").Message ==
+          "Comparison is not open", "a decided comparison keeps its quotes");
+    var lifeReopened = lifeComparisons.Reopen(lComparison.Id, lifeDecided.Revision);
+    InUse("chosen quote", keptQuote.Id, keptQuote.Revision, lifeComparisons.DeleteQuote);
+    Deleted("quote with its lines", secondQuote.Id, secondQuote.Revision, lifeComparisons.DeleteQuote, () => lifeComparisons.Detail(lComparison.Id)!.Quotes.Any(item => item.Id == secondQuote.Id),
+        $"SELECT count(*) FROM quote_lines WHERE quote_id = '{secondQuote.Id}'");
+    var decidedAgain = lifeComparisons.Decide(lComparison.Id, lifeReopened.Revision, keptQuote.Id, "Motivo final");
+    Deleted("decided comparison with its quotes", lComparison.Id, decidedAgain.Revision, lifeComparisons.Delete, () => lifeComparisons.Detail(lComparison.Id) is not null,
+        $"SELECT count(*) FROM quotes WHERE comparison_id = '{lComparison.Id}'");
+    // Anything with history is in use: orders (imported ones too), analyses, crops, prices, provenance, accounts.
+    var importedContractor = lifeContractors.Create(new ContractorDraft("Contratista importado", null, null, null, null, false));
+    var importedInput = lifeInputs.Create(new InputDraft("Insumo importado", null, null, null, null, null, "l", null, null, null, false));
+    var importedOrder = lifeOrders.Create(lFirm.Id, lOrderDraft with { ContractorId = importedContractor.Id, Lines = [new WorkOrderLineDraft(importedInput.Id, 1m)] });
+    using (var connection = new NpgsqlConnection(lifeDb))
+    {
+        connection.Open();
+        using var import = new NpgsqlCommand($"UPDATE work_orders SET status = 'importada' WHERE id = '{importedOrder.Id}'", connection);
+        import.ExecuteNonQuery();
+    }
+    var provenanceContractor = lifeContractors.Create(new ContractorDraft("Contratista con procedencia", null, null, null, null, false));
+    lifeProvenance.RecordOnce("contractor", provenanceContractor.Id, "Contratistas!2", "{}");
+    var provenanceClient = lifeOps.CreateClient(new ClientDraft("Cliente con procedencia"));
+    lifeFirms.Delete(lifeFirms.List(provenanceClient.Id).Single().Id, 1);
+    lifeProvenance.RecordOnce("client", provenanceClient.Id, "Clientes!2", "{}");
+    var analysedPlot = lifeOps.CreatePlot(lField.Id, new PlotDraft("Lote con análisis", 1m));
+    lifeSoil.Create(analysedPlot.Id, lSoilDraft);
+    var croppedPlot = lifeOps.CreatePlot(lField.Id, new PlotDraft("Lote con cultivo", 1m));
+    lifePlotCrops.Create(croppedPlot.Id, lCampaign.Id, lCrop.Id, 1, "renta", null);
+    var seedCrop = lifeCrops.Create("Cultivo con análisis");
+    lifeSeeds.Create(lSeedDraft with { CropId = seedCrop.Id });
+    var accountStaff = lifeStaff.Create(new StaffDraft("Persona con cuenta", null, "otro", null, null, null));
+    using (var connection = new NpgsqlConnection(lifeDb))
+    {
+        connection.Open();
+        using var account = new NpgsqlCommand($"""
+            INSERT INTO identity_accounts(id,email,password_hash,active,security_stamp,staff_id) VALUES ('{Guid.NewGuid()}','persona@example.test','x',true,'s','{accountStaff.Id}')
+            """, connection);
+        account.ExecuteNonQuery();
+    }
+    var current = (Client: lifeOps.GetClient(lClient.Id)!, Field: lifeOps.GetField(lField.Id)!, Plot: lifeOps.GetPlot(lPlot.Id)!);
+    foreach (var (label, id, revision, delete) in new (string, Guid, long, Action<Guid, long>)[]
+    {
+        ("client with fields", current.Client.Id, current.Client.Revision, lifeOps.DeleteClient),
+        ("client with provenance", provenanceClient.Id, provenanceClient.Revision, lifeOps.DeleteClient),
+        ("firm with orders", lFirm.Id, revisions["firm"], lifeFirms.Delete),
+        ("field with plots", current.Field.Id, current.Field.Revision, lifeOps.DeleteField),
+        ("plot with orders", current.Plot.Id, current.Plot.Revision, lifeOps.DeletePlot),
+        ("plot with a soil analysis", analysedPlot.Id, analysedPlot.Revision, lifeOps.DeletePlot),
+        ("plot with a crop", croppedPlot.Id, croppedPlot.Revision, lifeOps.DeletePlot),
+        ("contractor of an order", lContractor.Id, revisions["contractor"], lifeContractors.Delete),
+        ("contractor of an imported order", importedContractor.Id, importedContractor.Revision, lifeContractors.Delete),
+        ("contractor with provenance", provenanceContractor.Id, provenanceContractor.Revision, lifeContractors.Delete),
+        ("input of an imported order", importedInput.Id, importedInput.Revision, lifeInputs.Delete),
+        ("input with a price", lInput.Id, revisions["input"], lifeInputs.Delete),
+        ("labor of an order", lLabor.Id, revisions["labor"], lifeLabors.Delete),
+        ("stage of an order", lStage.Id, revisions["stage"], lifeStages.Delete),
+        ("crop of a seed analysis", seedCrop.Id, seedCrop.Revision, lifeCrops.Delete),
+        ("campaign of an order", lCampaign.Id, revisions["campaign"], lifeCampaigns.Delete),
+        ("laboratory of a soil analysis", lProvider.Id, revisions["provider"], lifeProviders.Delete),
+        ("responsible of an order", lEngineer.Id, revisions["staff"], lifeStaff.Delete),
+        ("staff with an account", accountStaff.Id, accountStaff.Revision, lifeStaff.Delete),
+    })
+        InUse(label, id, revision, delete);
+    Check(lifeOrders.Get(importedOrder.Id) is { Status: "importada" } && lifeOrders.Get(lOrder.Id) is not null, "orders are never deleted");
+
+    Console.WriteLine("PASS: isolated PostgreSQL service boundary, validation, hierarchy and its attributes, commercial firms, crops and their seed, plot crops, campaigns, labors, stages, contractors, inputs, plot campaign areas, recipes and work orders with concurrent revisions and numbering, across fields, search, print documents, default client firms, the 010 reference alignment, the 011 providers, contacts, client links, prices and quote comparisons, the 012 soil and seed analyses, the 013 staff and work order responsibles, the 014 user preferences, the 015 accounts, the 016 imported orders with list paging and the import-orders command, the migration runner with its baseline and bootstrap administrator, one email rule for catalogs and accounts, and the 018 deactivation, deletion and provenance paging");
     return 0;
 }
 finally
 {
     using var drop = new NpgsqlCommand(
         $"DROP SCHEMA \"{schema}\" CASCADE; DROP SCHEMA \"{seedSchema}\" CASCADE; DROP SCHEMA \"{runSchema}\" CASCADE; DROP SCHEMA \"{baselineSchema}\" CASCADE; " +
-        $"DROP SCHEMA \"{importSchema}\" CASCADE; DROP SCHEMA \"{emailSchema}\" CASCADE; DROP SCHEMA \"{roundSchema}\" CASCADE", admin);
+        $"DROP SCHEMA \"{importSchema}\" CASCADE; DROP SCHEMA \"{emailSchema}\" CASCADE; DROP SCHEMA \"{roundSchema}\" CASCADE; " +
+        $"DROP SCHEMA \"{lifeSchema}\" CASCADE; DROP SCHEMA \"{lifeSeedSchema}\" CASCADE", admin);
     drop.ExecuteNonQuery();
 }

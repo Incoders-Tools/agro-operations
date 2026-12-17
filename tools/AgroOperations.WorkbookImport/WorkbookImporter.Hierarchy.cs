@@ -258,6 +258,12 @@ public static partial class WorkbookImporter
         public IReadOnlyList<Client> ListClients() => [];
         public IReadOnlyList<Field> ListFields(Guid? clientId) => [];
         public IReadOnlyList<Plot> ListPlots(Guid? fieldId) => [];
+        public Client SetClientActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public Field SetFieldActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public Plot SetPlotActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public void DeleteClient(Guid id, long revision) => throw new NotSupportedException();
+        public void DeleteField(Guid id, long revision) => throw new NotSupportedException();
+        public void DeletePlot(Guid id, long revision) => throw new NotSupportedException();
     }
 
     /// <summary>Dry-run stand-in for the stored hierarchy; creating a client also creates its firm, as the database does.</summary>
@@ -299,6 +305,12 @@ public static partial class WorkbookImporter
         public IReadOnlyList<Client> ListClients() => clients.ToList();
         public IReadOnlyList<Field> ListFields(Guid? clientId) => fields.Where(f => clientId is null || f.ClientId == clientId).ToList();
         public IReadOnlyList<Plot> ListPlots(Guid? fieldId) => plots.Where(p => fieldId is null || p.FieldId == fieldId).ToList();
+        public Client SetClientActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public Field SetFieldActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public Plot SetPlotActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public void DeleteClient(Guid id, long revision) => throw new NotSupportedException();
+        public void DeleteField(Guid id, long revision) => throw new NotSupportedException();
+        public void DeletePlot(Guid id, long revision) => throw new NotSupportedException();
 
         private static T Add<T>(List<T> list, T item)
         {
@@ -328,5 +340,7 @@ public static partial class WorkbookImporter
             };
         }
         public IReadOnlyList<CommercialFirm> List(Guid? clientId) => firms.Where(f => clientId is null || f.ClientId == clientId).ToList();
+        public CommercialFirm SetActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public void Delete(Guid id, long revision) => throw new NotSupportedException();
     }
 }

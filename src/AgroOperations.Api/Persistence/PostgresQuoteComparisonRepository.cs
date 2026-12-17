@@ -29,6 +29,7 @@ public sealed class PostgresQuoteComparisonRepository(string connectionString) :
     public QuoteComparison Create(Guid clientId, string title, DateOnly requestedOn)
     {
         using var db = Open();
+        RecordLifecycle.RequireActive(db, null, "clients", [clientId]);
         using var cmd = new NpgsqlCommand($"""
             INSERT INTO quote_comparisons(id,client_id,title,requested_on) SELECT @id,id,@title,@requestedOn FROM clients WHERE id=@client
             RETURNING {ComparisonColumns}
@@ -147,6 +148,7 @@ public sealed class PostgresQuoteComparisonRepository(string connectionString) :
         using var tx = db.BeginTransaction();
         RequireStatus(db, tx, comparisonId, "abierta", null);
         var units = References(db, tx, quote.ProviderId!.Value, quote);
+        RequireActive(db, tx, quote.ProviderId!.Value, quote, null);
         var id = Guid.NewGuid();
         using (var insert = new NpgsqlCommand("""
             INSERT INTO quotes(id,comparison_id,provider_id,received_on,currency,notes) VALUES (@id,@comparison,@provider,@receivedOn,@currency,@notes)
@@ -181,6 +183,7 @@ public sealed class PostgresQuoteComparisonRepository(string connectionString) :
         RequireStatus(db, tx, comparisonId, "abierta", null);
         if (stored != revision) throw new DomainConflictException();
         var units = References(db, tx, providerId, quote);
+        RequireActive(db, tx, providerId, quote, id);
         using (var update = new NpgsqlCommand("""
             UPDATE quotes SET provider_id=@provider,received_on=@receivedOn,currency=@currency,notes=@notes,revision=revision+1 WHERE id=@id;
             DELETE FROM quote_lines WHERE quote_id=@id;
@@ -222,6 +225,31 @@ public sealed class PostgresQuoteComparisonRepository(string connectionString) :
         }
         if (units.Count != inputIds.Length) throw new DomainNotFoundException();
         return units;
+    }
+
+    /// <summary>
+    /// A new provider or input must be active; an update (keptFrom, the quote before it) keeps the provider and the line inputs it had
+    /// even when inactive.
+    /// </summary>
+    private static void RequireActive(NpgsqlConnection db, NpgsqlTransaction tx, Guid providerId, QuoteDraft quote, Guid? keptFrom)
+    {
+        var keptProvider = (Guid?)null;
+        var keptInputs = new List<Guid?>();
+        if (keptFrom is { } quoteId)
+        {
+            using var current = new NpgsqlCommand("""
+                SELECT q.provider_id,l.input_id FROM quotes q LEFT JOIN quote_lines l ON l.quote_id=q.id WHERE q.id=@id
+                """, db, tx);
+            current.Parameters.AddWithValue("id", quoteId);
+            using var row = current.ExecuteReader();
+            while (row.Read())
+            {
+                keptProvider = row.GetGuid(0);
+                keptInputs.Add(Id(row, 1));
+            }
+        }
+        RecordLifecycle.RequireActive(db, tx, "providers", [providerId], [keptProvider]);
+        RecordLifecycle.RequireActive(db, tx, "inputs", quote.Lines!.Select(line => line.InputId), keptInputs);
     }
 
     private static void WriteLines(NpgsqlConnection db, NpgsqlTransaction tx, Guid quoteId, QuoteDraft quote, Dictionary<Guid, string> units)
@@ -274,4 +302,25 @@ public sealed class PostgresQuoteComparisonRepository(string connectionString) :
                 lines.TryGetValue(r.GetGuid(0), out var quoteLines) ? quoteLines : [], r.GetInt64(6)));
         return quotes;
     }
+
+    // The comparison's choice is cleared first, since it references one of the quotes deleted with it.
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "quote_comparisons", id, revision,
+        dependents: "DELETE FROM quote_lines WHERE quote_id IN (SELECT id FROM quotes WHERE comparison_id=@id);DELETE FROM quotes WHERE comparison_id=@id",
+        prepare: (db, tx) =>
+        {
+            using var clear = new NpgsqlCommand(
+                "UPDATE quote_comparisons SET status='abierta',chosen_quote_id=NULL,decision_reason=NULL WHERE id=@id", db, tx);
+            clear.Parameters.AddWithValue("id", id);
+            clear.ExecuteNonQuery();
+        });
+
+    // Quotes change only while their comparison is abierta; the comparison row is locked as for any other quote write.
+    public void DeleteQuote(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "quotes", id, revision,
+        dependents: "DELETE FROM quote_lines WHERE quote_id=@id",
+        prepare: (db, tx) =>
+        {
+            using var comparison = new NpgsqlCommand("SELECT comparison_id FROM quotes WHERE id=@id", db, tx);
+            comparison.Parameters.AddWithValue("id", id);
+            RequireStatus(db, tx, (Guid)comparison.ExecuteScalar()!, "abierta", null);
+        });
 }

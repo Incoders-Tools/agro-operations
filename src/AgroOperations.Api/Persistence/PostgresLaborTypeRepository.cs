@@ -5,10 +5,10 @@ namespace AgroOperations.Api.Persistence;
 
 public sealed class PostgresLaborTypeRepository(string connectionString) : ILaborTypeRepository
 {
-    private const string Columns = "id,name,abbreviation,category,description,revision";
+    private const string Columns = "id,name,abbreviation,category,description,revision,active";
 
     private static string? Text(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
-    private static LaborType Map(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetString(1), Text(r, 2), Text(r, 3), Text(r, 4), r.GetInt64(5));
+    private static LaborType Map(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetString(1), Text(r, 2), Text(r, 3), Text(r, 4), r.GetInt64(5), r.GetBoolean(6));
 
     private static void Bind(NpgsqlCommand cmd, string name, string? abbreviation, string? category, string? description)
     {
@@ -70,4 +70,8 @@ public sealed class PostgresLaborTypeRepository(string connectionString) : ILabo
         while (row.Read()) laborTypes.Add(Map(row));
         return laborTypes;
     }
+
+    public LaborType SetActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "labor_types", Columns, id, revision, active, Map);
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "labor_types", id, revision);
 }

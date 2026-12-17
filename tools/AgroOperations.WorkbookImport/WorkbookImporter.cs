@@ -273,6 +273,8 @@ public static partial class WorkbookImporter
         public Contractor Create(ContractorDraft c) => new(Guid.Empty, c.Name, c.TaxId, c.Phone, c.Email, c.Notes, c.OwnEquipment, 1);
         public Contractor Update(Guid id, long revision, ContractorDraft contractor) => throw new NotSupportedException();
         public IReadOnlyList<Contractor> List() => [];
+        public Contractor SetActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public void Delete(Guid id, long revision) => throw new NotSupportedException();
     }
 
     private sealed class ValidationOnlyInputs : IInputRepository
@@ -281,5 +283,7 @@ public static partial class WorkbookImporter
             i.MixOrder, i.Category, i.Unit, i.DoseMin, i.DoseMax, i.ReferenceCost, i.HollowCone, 1);
         public InputProduct Update(Guid id, long revision, InputDraft input) => throw new NotSupportedException();
         public IReadOnlyList<InputProduct> List() => [];
+        public InputProduct SetActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public void Delete(Guid id, long revision) => throw new NotSupportedException();
     }
 }

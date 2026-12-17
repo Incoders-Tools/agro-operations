@@ -5,11 +5,11 @@ namespace AgroOperations.Api.Persistence;
 
 public sealed class PostgresContractorRepository(string connectionString) : IContractorRepository
 {
-    private const string Columns = "id,name,tax_id,phone,email,notes,own_equipment,revision,website";
+    private const string Columns = "id,name,tax_id,phone,email,notes,own_equipment,revision,website,active";
 
     private static string? Text(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
     private static Contractor Map(NpgsqlDataReader r) =>
-        new(r.GetGuid(0), r.GetString(1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5), r.GetBoolean(6), r.GetInt64(7), Text(r, 8));
+        new(r.GetGuid(0), r.GetString(1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5), r.GetBoolean(6), r.GetInt64(7), Text(r, 8), r.GetBoolean(9));
 
     private static void Bind(NpgsqlCommand cmd, ContractorDraft contractor)
     {
@@ -74,4 +74,9 @@ public sealed class PostgresContractorRepository(string connectionString) : ICon
         while (row.Read()) contractors.Add(Map(row));
         return contractors;
     }
+
+    public Contractor SetActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "contractors", Columns, id, revision, active, Map);
+    // Orders, imported ones included, reference the contractor by key; an imported contractor also keeps its provenance.
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "contractors", id, revision, "contractor");
 }

@@ -38,6 +38,7 @@ public sealed class PostgresSeedAnalysisRepository(string connectionString) : IS
         using var db = Open();
         using var tx = db.BeginTransaction();
         References(db, tx, analysis);
+        RequireActive(db, tx, analysis, null);
         using var insert = new NpgsqlCommand($"""
             INSERT INTO seed_analyses({Columns.Replace(",revision", "")})
             VALUES (@id,@client,@crop,@variety,@campaign,@analyzedOn,@laboratory,@weight,@germinationTreated,@abnormalTreated,@deadTreated,@hardTreated,
@@ -60,13 +61,17 @@ public sealed class PostgresSeedAnalysisRepository(string connectionString) : IS
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
-        using (var current = new NpgsqlCommand("SELECT revision FROM seed_analyses WHERE id=@id FOR UPDATE", db, tx))
+        SeedAnalysis kept;
+        using (var current = new NpgsqlCommand($"SELECT {Columns} FROM seed_analyses WHERE id=@id FOR UPDATE", db, tx))
         {
             current.Parameters.AddWithValue("id", id);
-            var stored = current.ExecuteScalar() ?? throw new DomainNotFoundException();
-            if ((long)stored != revision) throw new DomainConflictException();
+            using var row = current.ExecuteReader();
+            if (!row.Read()) throw new DomainNotFoundException();
+            kept = Map(row);
+            if (kept.Revision != revision) throw new DomainConflictException();
         }
         References(db, tx, analysis);
+        RequireActive(db, tx, analysis, kept);
         using var update = new NpgsqlCommand($"""
             UPDATE seed_analyses SET client_id=@client,crop_id=@crop,variety=@variety,campaign_id=@campaign,analyzed_on=@analyzedOn,laboratory_id=@laboratory,
               thousand_seed_weight_g=@weight,germination_treated_pct=@germinationTreated,abnormal_treated_pct=@abnormalTreated,dead_treated_pct=@deadTreated,
@@ -131,6 +136,15 @@ public sealed class PostgresSeedAnalysisRepository(string connectionString) : IS
         cmd.Parameters.Add(Varchar("notes", analysis.Notes));
     }
 
+    /// <summary>A new client, crop, campaign or laboratory must be active; an update keeps the ones it had even when inactive.</summary>
+    private static void RequireActive(NpgsqlConnection db, NpgsqlTransaction tx, SeedAnalysisDraft analysis, SeedAnalysis? kept)
+    {
+        RecordLifecycle.RequireActive(db, tx, "clients", [analysis.ClientId], [kept?.ClientId]);
+        RecordLifecycle.RequireActive(db, tx, "crops", [analysis.CropId], [kept?.CropId]);
+        RecordLifecycle.RequireActive(db, tx, "campaigns", [analysis.CampaignId], [kept?.CampaignId]);
+        RecordLifecycle.RequireActive(db, tx, "providers", [analysis.LaboratoryId], [kept?.LaboratoryId]);
+    }
+
     /// <summary>A missing client, crop, campaign or laboratory is not found; a provider that is not a seed laboratory is rejected.</summary>
     private static void References(NpgsqlConnection db, NpgsqlTransaction tx, SeedAnalysisDraft analysis)
     {
@@ -150,4 +164,6 @@ public sealed class PostgresSeedAnalysisRepository(string connectionString) : IS
         var found = kind.ExecuteScalar() ?? throw new DomainNotFoundException();
         if ((string)found != SeedAnalysisService.SeedLaboratory) throw new DomainValidationException("Laboratory must be a seed laboratory");
     }
+
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "seed_analyses", id, revision);
 }

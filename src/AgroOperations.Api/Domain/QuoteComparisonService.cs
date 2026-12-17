@@ -38,6 +38,10 @@ public interface IQuoteComparisonRepository
     (QuoteComparison Comparison, IReadOnlyList<Quote> Quotes, IReadOnlyDictionary<Guid, string> InputNames)? Detail(Guid id);
     Quote CreateQuote(Guid comparisonId, QuoteDraft quote);
     Quote UpdateQuote(Guid id, long revision, QuoteDraft quote);
+    /// <summary>Deletes the comparison, in any status, with its quotes and their lines.</summary>
+    void Delete(Guid id, long revision);
+    /// <summary>Deletes the quote with its lines while its comparison is abierta; the chosen quote is in use.</summary>
+    void DeleteQuote(Guid id, long revision);
 }
 
 /// <summary>
@@ -101,6 +105,8 @@ public sealed class QuoteComparisonService(IQuoteComparisonRepository repository
     }
 
     public Quote UpdateQuote(Guid id, long revision, QuoteDraft quote) => repository.UpdateQuote(id, revision, Validated(quote));
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
+    public void DeleteQuote(Guid id, long revision) => repository.DeleteQuote(id, revision);
 
     public QuoteComparisonDetail? Detail(Guid id) =>
         repository.Detail(id) is { } found ? new(found.Comparison, found.Quotes, Products(found.Quotes, found.InputNames)) : null;

@@ -11,6 +11,8 @@ public sealed class PostgresPlotCampaignAreaRepository(string connectionString) 
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
+        RecordLifecycle.RequireActive(db, null, "plots", [plotId]);
+        RecordLifecycle.RequireActive(db, null, "campaigns", [campaignId]);
         using var cmd = new NpgsqlCommand("""
             INSERT INTO plot_campaign_areas(id,plot_id,campaign_id,area_hectares)
             SELECT @id, p.id, c.id, @area FROM plots p, campaigns c WHERE p.id=@plot AND c.id=@campaign
@@ -58,4 +60,6 @@ public sealed class PostgresPlotCampaignAreaRepository(string connectionString) 
         while (row.Read()) areas.Add(Map(row));
         return areas;
     }
+
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "plot_campaign_areas", id, revision);
 }

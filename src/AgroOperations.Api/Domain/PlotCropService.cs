@@ -8,6 +8,7 @@ public interface IPlotCropRepository
     PlotCrop Create(Guid plotId, Guid campaignId, Guid cropId, short position, string role, string? variety, decimal? grainYieldKgHa, decimal? forageBiomassKgHa);
     PlotCrop Update(Guid id, long revision, Guid cropId, string role, string? variety, decimal? grainYieldKgHa, decimal? forageBiomassKgHa);
     IReadOnlyList<PlotCrop> List(Guid? plotId);
+    void Delete(Guid id, long revision);
 }
 
 /// <summary>
@@ -41,4 +42,5 @@ public sealed class PlotCropService(IPlotCropRepository repository)
         repository.Update(id, revision, cropId, Role(role), CatalogText.Optional(variety), Yield(grainYieldKgHa), Yield(forageBiomassKgHa));
     /// <summary>Without a plot, every plot crop.</summary>
     public IReadOnlyList<PlotCrop> List(Guid? plotId = null) => repository.List(plotId);
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
 }

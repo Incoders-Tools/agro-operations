@@ -1,12 +1,14 @@
 namespace AgroOperations.Api.Domain;
 
-public sealed record LaborType(Guid Id, string Name, string? Abbreviation, string? Category, string? Description, long Revision);
+public sealed record LaborType(Guid Id, string Name, string? Abbreviation, string? Category, string? Description, long Revision, bool Active = true);
 
 public interface ILaborTypeRepository
 {
     LaborType Create(string name, string? abbreviation, string? category, string? description);
     LaborType Update(Guid id, long revision, string name, string? abbreviation, string? category, string? description);
     IReadOnlyList<LaborType> List();
+    LaborType SetActive(Guid id, long revision, bool active);
+    void Delete(Guid id, long revision);
 }
 
 /// <summary>
@@ -42,4 +44,7 @@ public sealed class LaborTypeCatalog(ILaborTypeRepository repository)
     public LaborType Update(Guid id, long revision, string name, string? abbreviation, string? category = null, string? description = null) =>
         repository.Update(id, revision, Normalize(name), Abbreviation(abbreviation), Category(category), Description(description));
     public IReadOnlyList<LaborType> List() => repository.List();
+    public LaborType SetActive(Guid id, long revision, bool active) => repository.SetActive(id, revision, active);
+    /// <summary>Only while no order or recipe uses it.</summary>
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
 }

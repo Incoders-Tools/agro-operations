@@ -64,7 +64,15 @@ public static class BackofficeRoutes
         protectedRoutes.MapGet("/plot-campaign-areas", () => Results.Json(plotAreas.List()));
         protectedRoutes.MapGet("/recipes", () => Results.Json(recipes.List()));
         protectedRoutes.MapGet("/recipe-lines", () => Results.Json(recipes.ListLines()));
-        protectedRoutes.MapGet("/import-records", () => Results.Json(provenance.List()));
+        // Provenance: one page (limit, default 100 and 1 to 500, after offset, not negative; else "Invalid page"), newest first, with the filtered
+        // total in X-Total-Count. q is contained, without regard to case, in the source (sheet and row), the entity type or the row; entityType and
+        // entityId narrow it to the records of one entity, such as the plot the field notebook shows.
+        protectedRoutes.MapGet("/import-records", (HttpContext context, string? q, int? limit, int? offset, string? entityType, Guid? entityId) => Run(() =>
+        {
+            var page = provenance.Page(q, limit, offset, entityType, entityId);
+            context.Response.Headers["X-Total-Count"] = page.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return Results.Json(page.Items);
+        }));
         // Work orders: optional firm, status, search (q) and plot filters; an unknown status is rejected rather than matching nothing.
         // The body is one page (limit, default 100 and at most 500, after offset), newest first; X-Total-Count is the filtered total.
         // sort (number, date, firm, client, labor, stage, contractor, field, plot, area or status) and dir (asc or desc) order the whole
@@ -125,7 +133,8 @@ public static class BackofficeRoutes
         protectedRoutes.MapGet("/seed-analyses/{id:guid}", (Guid id) => Item(seedAnalyses.Get(id)));
         protectedRoutes.MapPost("/seed-analyses", (SeedAnalysisInput input) => Create(() => seedAnalyses.Create(input.Draft())));
         protectedRoutes.MapPut("/seed-analyses/{id:guid}", (Guid id, RevisionSeedAnalysisInput input) => Change(() => seedAnalyses.Update(id, input.Revision, input.Draft())));
-        // Staff: company personnel, never deleted (deactivated instead). Filters are optional and combine; an unknown role is rejected.
+        // Staff: company personnel, deactivated when they leave (deleted only while no order or account references them). Filters are optional
+        // and combine; an unknown role is rejected.
         protectedRoutes.MapGet("/staff", (string? role, bool? active) => Change(() => staff.List(role, active)));
         protectedRoutes.MapGet("/staff/{id:guid}", (Guid id) => Item(staff.Get(id)));
         protectedRoutes.MapPost("/staff", (StaffInput input) => Create(() => staff.Create(input.Draft())));
@@ -192,6 +201,51 @@ public static class BackofficeRoutes
             Change(() => recipes.Update(id, input.Revision, input.Stage, input.TargetUse, input.ResponsibleEngineer)));
         protectedRoutes.MapPut("/recipe-lines/{id:guid}", (Guid id, RevisionRecipeLineInput input) =>
             Change(() => recipes.UpdateLine(id, input.Revision, input.ProductName, input.DoseValue, input.DoseUnit)));
+
+        // Deactivation: PUT /<route>/{id}/active with { active, revision } returns the record. A deactivated record stays listed with its
+        // flag; a create or update that names it as a new reference is 400 "Inactive reference", an unchanged reference is kept.
+        // Deletion: DELETE /<route>/{id}?revision=<n> is 204, with the record's dependent rows (results, lines, quotes) in one transaction;
+        // a record that anything else references, imported orders and import provenance included, is 409 "In use". Both are
+        // revision-guarded ("Stale revision"). Work orders are never deleted; accounts keep their own deactivation.
+        void Active<T>(string route, Func<Guid, long, bool, T> setActive) => protectedRoutes.MapPut($"/{route}/{{id:guid}}/active", (Guid id, ActiveInput input) =>
+            Change(() => setActive(id, input.Revision, input.Active ?? throw new DomainValidationException("Active is required"))));
+        void Deletable(string route, Action<Guid, long> delete) => protectedRoutes.MapDelete($"/{route}/{{id:guid}}", (Guid id, long? revision) =>
+            Remove(() => delete(id, revision ?? throw new DomainValidationException("Revision is required"))));
+        Active("clients", operations.SetClientActive);
+        Active("commercial-firms", firms.SetActive);
+        Active("fields", operations.SetFieldActive);
+        Active("plots", operations.SetPlotActive);
+        Active("inputs", inputs.SetActive);
+        Active("contractors", contractors.SetActive);
+        Active("labor-types", laborTypes.SetActive);
+        Active("stages", stages.SetActive);
+        Active("crops", crops.SetActive);
+        Active("campaigns", campaigns.SetActive);
+        Active("providers", providers.SetActive);
+        Active("provider-contacts", providers.SetContactActive);
+        Active("recipes", recipes.SetActive);
+        Active("staff", staff.SetActive);
+        Deletable("clients", operations.DeleteClient);
+        Deletable("commercial-firms", firms.Delete);
+        Deletable("fields", operations.DeleteField);
+        Deletable("plots", operations.DeletePlot);
+        Deletable("inputs", inputs.Delete);
+        Deletable("contractors", contractors.Delete);
+        Deletable("labor-types", laborTypes.Delete);
+        Deletable("stages", stages.Delete);
+        Deletable("crops", crops.Delete);
+        Deletable("campaigns", campaigns.Delete);
+        Deletable("providers", providers.Delete);
+        Deletable("provider-contacts", providers.DeleteContact);
+        Deletable("recipes", recipes.Delete);
+        Deletable("staff", staff.Delete);
+        Deletable("soil-analyses", soilAnalyses.Delete);
+        Deletable("seed-analyses", seedAnalyses.Delete);
+        Deletable("plot-crops", plotCrops.Delete);
+        Deletable("plot-campaign-areas", plotAreas.Delete);
+        Deletable("recipe-lines", recipes.DeleteLine);
+        Deletable("quote-comparisons", comparisons.Delete);
+        Deletable("quotes", comparisons.DeleteQuote);
     }
 
     private static IResult Item<T>(T? item) where T : class => item is null ? Results.NotFound() : Results.Json(item);
@@ -265,6 +319,7 @@ public static class BackofficeRoutes
     public sealed record EngineerNoteInput(string? QuestionKey, string? Body);
     public sealed record CancelWorkOrderInput(long Revision, string? Reason);
     public sealed record RevisionOnlyInput(long Revision);
+    public sealed record ActiveInput(bool? Active, long Revision);
     public sealed record PlotCropInput(Guid PlotId, Guid CampaignId, Guid CropId, short Position, string Role, string? Variety,
         decimal? GrainYieldKgHa, decimal? ForageBiomassKgHa);
     public sealed record RevisionPlotCropInput(Guid CropId, string Role, string? Variety, long Revision, decimal? GrainYieldKgHa, decimal? ForageBiomassKgHa);

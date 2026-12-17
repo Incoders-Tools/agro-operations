@@ -32,9 +32,10 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
         // and a rejected create rolls the number back with everything else.
         int number;
         Guid clientId;
+        bool firmActive;
         using (var allocate = new NpgsqlCommand("""
             UPDATE commercial_firms SET next_work_order_number=next_work_order_number+1 WHERE id=@firm
-            RETURNING next_work_order_number-1, client_id
+            RETURNING next_work_order_number-1, client_id, active
             """, db, tx))
         {
             allocate.Parameters.AddWithValue("firm", firmId);
@@ -42,8 +43,10 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
             if (!row.Read()) throw new DomainNotFoundException();
             number = row.GetInt32(0);
             clientId = row.GetGuid(1);
+            firmActive = row.GetBoolean(2);
         }
-        var (plotAreas, units, responsible) = References(db, tx, clientId, order);
+        if (!firmActive) throw new DomainValidationException(RecordRules.InactiveReference);
+        var (plotAreas, units, responsible) = References(db, tx, clientId, order, null);
         order = order with { ResponsibleEngineer = responsible };
         var id = Guid.NewGuid();
         using (var insert = new NpgsqlCommand("""
@@ -84,7 +87,7 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
             if (row.GetInt64(1) != revision) throw new DomainConflictException();
             clientId = row.GetGuid(2);
         }
-        var (plotAreas, units, responsible) = References(db, tx, clientId, order);
+        var (plotAreas, units, responsible) = References(db, tx, clientId, order, Kept(db, tx, id));
         order = order with { ResponsibleEngineer = responsible };
         using (var update = new NpgsqlCommand("""
             UPDATE work_orders SET issued_on=@issuedOn,labor_type_id=@labor,stage_id=@stage,contractor_id=@contractor,
@@ -270,13 +273,32 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
         cmd.Parameters.Add(Uuid("staff", order.ResponsibleStaffId));
     }
 
+    /// <summary>The references an order already has, which an update may keep even after they are deactivated.</summary>
+    private sealed record KeptReferences(Guid[] Labor, Guid?[] Stage, Guid[] Contractor, Guid?[] Campaign, Guid?[] Crop, Guid[] Plots, Guid[] Inputs,
+        Guid? Staff);
+
+    private static KeptReferences Kept(NpgsqlConnection db, NpgsqlTransaction tx, Guid id)
+    {
+        using var current = new NpgsqlCommand("""
+            SELECT labor_type_id,stage_id,contractor_id,campaign_id,crop_id,responsible_staff_id,
+              ARRAY(SELECT plot_id FROM work_order_plots WHERE work_order_id=w.id),ARRAY(SELECT input_id FROM work_order_lines WHERE work_order_id=w.id)
+            FROM work_orders w WHERE id=@id
+            """, db, tx);
+        current.Parameters.AddWithValue("id", id);
+        using var r = current.ExecuteReader();
+        r.Read();
+        return new([r.GetGuid(0)], [Id(r, 1)], [r.GetGuid(2)], [Id(r, 3)], [Id(r, 4)], r.GetFieldValue<Guid[]>(6), r.GetFieldValue<Guid[]>(7), Id(r, 5));
+    }
+
     /// <summary>
     /// Missing referenced rows are not found; a plot of a field of another client is invalid. Plots may come from several fields.
+    /// A reference the order did not have before (every one on create) must be active, else "Inactive reference"; a new responsible
+    /// staff member must be an active engineer, while an unchanged one is kept after a deactivation.
     /// Returns the current plot areas and input units, which the order stores as its snapshot, and the responsible name: the
     /// staff member's current full name when the order has one, else the draft's free text.
     /// </summary>
     private static (Dictionary<Guid, decimal> PlotAreas, Dictionary<Guid, string> Units, string? Responsible) References(
-        NpgsqlConnection db, NpgsqlTransaction tx, Guid clientId, WorkOrderDraft order)
+        NpgsqlConnection db, NpgsqlTransaction tx, Guid clientId, WorkOrderDraft order, KeptReferences? kept)
     {
         using (var header = new NpgsqlCommand("""
             SELECT EXISTS(SELECT 1 FROM labor_types WHERE id=@labor) AND EXISTS(SELECT 1 FROM contractors WHERE id=@contractor)
@@ -315,13 +337,21 @@ public sealed class PostgresWorkOrderRepository(string connectionString) : IWork
         }
         if (plotAreas.Count != plotIds.Length || units.Count != inputIds.Length) throw new DomainNotFoundException();
         if (plotClients.Any(client => client != clientId)) throw new DomainValidationException("Every plot must belong to the firm's client");
+        RecordLifecycle.RequireActive(db, tx, "labor_types", [order.LaborTypeId], kept?.Labor.Cast<Guid?>());
+        RecordLifecycle.RequireActive(db, tx, "stages", [order.StageId], kept?.Stage);
+        RecordLifecycle.RequireActive(db, tx, "contractors", [order.ContractorId], kept?.Contractor.Cast<Guid?>());
+        RecordLifecycle.RequireActive(db, tx, "campaigns", [order.CampaignId], kept?.Campaign);
+        RecordLifecycle.RequireActive(db, tx, "crops", [order.CropId], kept?.Crop);
+        RecordLifecycle.RequireActive(db, tx, "plots", plotIds.Cast<Guid?>(), kept?.Plots.Cast<Guid?>());
+        RecordLifecycle.RequireActive(db, tx, "inputs", inputIds.Cast<Guid?>(), kept?.Inputs.Cast<Guid?>());
         if (order.ResponsibleStaffId is not { } staffId) return (plotAreas, units, order.ResponsibleEngineer);
         // The share lock keeps the staff member from being renamed or deactivated until the order commits.
         using var staff = new NpgsqlCommand("SELECT full_name,active,role FROM staff WHERE id=@staff FOR SHARE", db, tx);
         staff.Parameters.AddWithValue("staff", staffId);
         using var member = staff.ExecuteReader();
         if (!member.Read()) throw new DomainNotFoundException();
-        if (!member.GetBoolean(1) || member.GetString(2) != StaffCatalog.Engineer) throw new DomainValidationException("Responsible must be an active engineer");
+        if (staffId != kept?.Staff && (!member.GetBoolean(1) || member.GetString(2) != StaffCatalog.Engineer))
+            throw new DomainValidationException("Responsible must be an active engineer");
         return (plotAreas, units, member.GetString(0));
     }
 

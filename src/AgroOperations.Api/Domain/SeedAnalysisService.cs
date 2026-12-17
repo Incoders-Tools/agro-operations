@@ -16,6 +16,7 @@ public interface ISeedAnalysisRepository
     SeedAnalysis Update(Guid id, long revision, SeedAnalysisDraft analysis);
     SeedAnalysis? Get(Guid id);
     IReadOnlyList<SeedAnalysis> List(Guid? clientId, Guid? cropId);
+    void Delete(Guid id, long revision);
 }
 
 /// <summary>
@@ -59,4 +60,5 @@ public sealed class SeedAnalysisService(ISeedAnalysisRepository repository)
     public SeedAnalysis? Get(Guid id) => repository.Get(id);
     /// <summary>Newest analysis first; both filters are optional and combine.</summary>
     public IReadOnlyList<SeedAnalysis> List(Guid? clientId = null, Guid? cropId = null) => repository.List(clientId, cropId);
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
 }

@@ -7,6 +7,7 @@ public interface IPlotCampaignAreaRepository
     PlotCampaignArea Create(Guid plotId, Guid campaignId, decimal areaHectares);
     PlotCampaignArea Update(Guid id, long revision, decimal areaHectares);
     IReadOnlyList<PlotCampaignArea> List();
+    void Delete(Guid id, long revision);
 }
 
 /// <summary>Records the worked area of a plot for one campaign; plots.area_hectares stays only a reference value.</summary>
@@ -21,4 +22,5 @@ public sealed class PlotCampaignAreaService(IPlotCampaignAreaRepository reposito
     public PlotCampaignArea Update(Guid id, long revision, decimal areaHectares) =>
         repository.Update(id, revision, Validated(areaHectares));
     public IReadOnlyList<PlotCampaignArea> List() => repository.List();
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
 }

@@ -7,8 +7,8 @@ namespace AgroOperations.Api.Persistence;
 /// <summary>Providers, their contacts, the clients linked to them and their reference prices.</summary>
 public sealed class PostgresProviderRepository(string connectionString) : IProviderRepository
 {
-    private const string ProviderColumns = "id,name,kind,tax_id,website,phone,email,notes,revision";
-    private const string ContactColumns = "id,provider_id,name,role,phone,email,notes,revision";
+    private const string ProviderColumns = "id,name,kind,tax_id,website,phone,email,notes,revision,active";
+    private const string ContactColumns = "id,provider_id,name,role,phone,email,notes,revision,active";
     private const string PriceColumns = "id,provider_id,input_id,price,currency,unit,valid_on,notes,revision";
 
     private static string? Text(NpgsqlDataReader r, int i) => r.IsDBNull(i) ? null : r.GetString(i);
@@ -16,9 +16,9 @@ public sealed class PostgresProviderRepository(string connectionString) : IProvi
     private static NpgsqlParameter Varchar(string name, string? value) => new(name, NpgsqlDbType.Text) { Value = (object?)value ?? DBNull.Value };
 
     private static Provider MapProvider(NpgsqlDataReader r) =>
-        new(r.GetGuid(0), r.GetString(1), r.GetString(2), Text(r, 3), Text(r, 4), Text(r, 5), Text(r, 6), Text(r, 7), r.GetInt64(8));
+        new(r.GetGuid(0), r.GetString(1), r.GetString(2), Text(r, 3), Text(r, 4), Text(r, 5), Text(r, 6), Text(r, 7), r.GetInt64(8), r.GetBoolean(9));
     private static ProviderContact MapContact(NpgsqlDataReader r) =>
-        new(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetString(3), Text(r, 4), Text(r, 5), Text(r, 6), r.GetInt64(7));
+        new(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetString(3), Text(r, 4), Text(r, 5), Text(r, 6), r.GetInt64(7), r.GetBoolean(8));
     private static ProviderPrice MapPrice(NpgsqlDataReader r) =>
         new(r.GetGuid(0), r.GetGuid(1), r.GetGuid(2), r.GetDecimal(3), r.GetString(4), r.GetString(5), r.GetFieldValue<DateOnly>(6), Text(r, 7), r.GetInt64(8));
 
@@ -151,6 +151,7 @@ public sealed class PostgresProviderRepository(string connectionString) : IProvi
     public ProviderContact CreateContact(Guid providerId, ProviderContactDraft contact)
     {
         using var db = Open();
+        RecordLifecycle.RequireActive(db, null, "providers", [providerId]);
         using var cmd = new NpgsqlCommand($"""
             INSERT INTO provider_contacts(id,provider_id,name,role,phone,email,notes)
             SELECT @id,id,@name,@role,@phone,@email,@notes FROM providers WHERE id=@provider
@@ -191,6 +192,8 @@ public sealed class PostgresProviderRepository(string connectionString) : IProvi
     public ClientProvider Link(Guid clientId, Guid providerId)
     {
         using var db = Open();
+        RecordLifecycle.RequireActive(db, null, "clients", [clientId]);
+        RecordLifecycle.RequireActive(db, null, "providers", [providerId]);
         using var cmd = new NpgsqlCommand("""
             INSERT INTO client_providers(id,client_id,provider_id)
             SELECT @id,c.id,p.id FROM clients c, providers p WHERE c.id=@client AND p.id=@provider
@@ -238,6 +241,8 @@ public sealed class PostgresProviderRepository(string connectionString) : IProvi
     public ProviderPrice CreatePrice(ProviderPriceDraft price)
     {
         using var db = Open();
+        RecordLifecycle.RequireActive(db, null, "providers", [price.ProviderId]);
+        RecordLifecycle.RequireActive(db, null, "inputs", [price.InputId]);
         // The unit defaults to the input's own unit, read in the same statement.
         using var cmd = new NpgsqlCommand($"""
             INSERT INTO provider_prices(id,provider_id,input_id,price,currency,unit,valid_on,notes)
@@ -256,6 +261,7 @@ public sealed class PostgresProviderRepository(string connectionString) : IProvi
         using var db = Open();
         using var tx = db.BeginTransaction();
         Guid providerId, inputId;
+        (Guid Provider, Guid Input) kept;
         using (var current = new NpgsqlCommand("SELECT revision,provider_id,input_id FROM provider_prices WHERE id=@id FOR UPDATE", db, tx))
         {
             current.Parameters.AddWithValue("id", id);
@@ -264,7 +270,11 @@ public sealed class PostgresProviderRepository(string connectionString) : IProvi
             if (row.GetInt64(0) != revision) throw new DomainConflictException();
             providerId = price.ProviderId ?? row.GetGuid(1);
             inputId = price.InputId ?? row.GetGuid(2);
+            // The price keeps an inactive provider or input it already had; a new one must be active.
+            kept = (row.GetGuid(1), row.GetGuid(2));
         }
+        RecordLifecycle.RequireActive(db, tx, "providers", [providerId], [kept.Provider]);
+        RecordLifecycle.RequireActive(db, tx, "inputs", [inputId], [kept.Input]);
         using var update = new NpgsqlCommand($"""
             UPDATE provider_prices pp SET provider_id=p.id,input_id=i.id,price=@price,currency=@currency,unit=coalesce(@unit,i.unit),valid_on=@validOn,
               notes=@notes,revision=pp.revision+1
@@ -308,4 +318,12 @@ public sealed class PostgresProviderRepository(string connectionString) : IProvi
         while (row.Read()) prices.Add(MapPrice(row));
         return prices;
     }
+
+    public Provider SetActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "providers", ProviderColumns, id, revision, active, MapProvider);
+    // Contacts, client links, prices, quotes and laboratory analyses reference the provider by key.
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "providers", id, revision);
+    public ProviderContact SetContactActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "provider_contacts", ContactColumns, id, revision, active, MapContact);
+    public void DeleteContact(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "provider_contacts", id, revision);
 }

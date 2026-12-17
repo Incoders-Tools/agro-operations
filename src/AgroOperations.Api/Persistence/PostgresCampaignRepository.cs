@@ -5,13 +5,15 @@ namespace AgroOperations.Api.Persistence;
 
 public sealed class PostgresCampaignRepository(string connectionString) : ICampaignRepository
 {
-    private static Campaign Map(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetString(1), r.GetInt64(2));
+    private const string Columns = "id,name,revision,active";
+
+    private static Campaign Map(NpgsqlDataReader r) => new(r.GetGuid(0), r.GetString(1), r.GetInt64(2), r.GetBoolean(3));
 
     public Campaign Create(string name)
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
-        using var cmd = new NpgsqlCommand("INSERT INTO campaigns(id,name) VALUES (@id,@name) RETURNING id,name,revision", db);
+        using var cmd = new NpgsqlCommand($"INSERT INTO campaigns(id,name) VALUES (@id,@name) RETURNING {Columns}", db);
         cmd.Parameters.AddWithValue("id", Guid.NewGuid());
         cmd.Parameters.AddWithValue("name", name);
         try
@@ -30,7 +32,7 @@ public sealed class PostgresCampaignRepository(string connectionString) : ICampa
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
-        using var cmd = new NpgsqlCommand("UPDATE campaigns SET name=@name,revision=revision+1 WHERE id=@id AND revision=@revision RETURNING id,name,revision", db);
+        using var cmd = new NpgsqlCommand($"UPDATE campaigns SET name=@name,revision=revision+1 WHERE id=@id AND revision=@revision RETURNING {Columns}", db);
         cmd.Parameters.AddWithValue("id", id);
         cmd.Parameters.AddWithValue("revision", revision);
         cmd.Parameters.AddWithValue("name", name);
@@ -53,10 +55,14 @@ public sealed class PostgresCampaignRepository(string connectionString) : ICampa
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
-        using var cmd = new NpgsqlCommand("SELECT id,name,revision FROM campaigns ORDER BY name,id", db);
+        using var cmd = new NpgsqlCommand($"SELECT {Columns} FROM campaigns ORDER BY name,id", db);
         using var row = cmd.ExecuteReader();
         var campaigns = new List<Campaign>();
         while (row.Read()) campaigns.Add(Map(row));
         return campaigns;
     }
+
+    public Campaign SetActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "campaigns", Columns, id, revision, active, Map);
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "campaigns", id, revision);
 }

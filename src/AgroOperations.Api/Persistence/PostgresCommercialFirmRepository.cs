@@ -6,13 +6,14 @@ namespace AgroOperations.Api.Persistence;
 
 public sealed class PostgresCommercialFirmRepository(string connectionString) : ICommercialFirmRepository
 {
-    private const string Columns = "id,client_id,name,tax_id,next_work_order_number,revision";
+    private const string Columns = "id,client_id,name,tax_id,next_work_order_number,revision,active";
 
     private static CommercialFirm Map(NpgsqlDataReader r) =>
-        new(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.GetInt32(4), r.GetInt64(5));
+        new(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.GetInt32(4), r.GetInt64(5), r.GetBoolean(6));
 
     public CommercialFirm Create(Guid clientId, string name, string? taxId)
     {
+        RecordLifecycle.RequireActive(connectionString, "clients", clientId);
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
         using var cmd = new NpgsqlCommand($"INSERT INTO commercial_firms(id,client_id,name,tax_id) SELECT @id,id,@name,@taxId FROM clients WHERE id=@client RETURNING {Columns}", db);
@@ -88,4 +89,8 @@ public sealed class PostgresCommercialFirmRepository(string connectionString) : 
         while (row.Read()) firms.Add(Map(row));
         return firms;
     }
+
+    public CommercialFirm SetActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "commercial_firms", Columns, id, revision, active, Map);
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "commercial_firms", id, revision);
 }

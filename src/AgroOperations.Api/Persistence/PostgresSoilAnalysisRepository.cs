@@ -32,6 +32,8 @@ public sealed class PostgresSoilAnalysisRepository(string connectionString) : IS
         using var tx = db.BeginTransaction();
         Exists(db, tx, "plots", plotId);
         References(db, tx, analysis);
+        RecordLifecycle.RequireActive(db, tx, "plots", [plotId]);
+        RequireActive(db, tx, analysis, null, null);
         var id = Guid.NewGuid();
         using (var insert = new NpgsqlCommand("""
             INSERT INTO soil_analyses(id,plot_id,campaign_id,sampled_on,analyzed_on,laboratory_id,sampling_method,sampling_detail,map_link,notes)
@@ -53,13 +55,18 @@ public sealed class PostgresSoilAnalysisRepository(string connectionString) : IS
     {
         using var db = Open();
         using var tx = db.BeginTransaction();
-        using (var current = new NpgsqlCommand("SELECT revision FROM soil_analyses WHERE id=@id FOR UPDATE", db, tx))
+        Guid keptCampaign;
+        Guid? keptLaboratory;
+        using (var current = new NpgsqlCommand("SELECT revision,campaign_id,laboratory_id FROM soil_analyses WHERE id=@id FOR UPDATE", db, tx))
         {
             current.Parameters.AddWithValue("id", id);
-            var stored = current.ExecuteScalar() ?? throw new DomainNotFoundException();
-            if ((long)stored != revision) throw new DomainConflictException();
+            using var row = current.ExecuteReader();
+            if (!row.Read()) throw new DomainNotFoundException();
+            if (row.GetInt64(0) != revision) throw new DomainConflictException();
+            (keptCampaign, keptLaboratory) = (row.GetGuid(1), Id(row, 2));
         }
         References(db, tx, analysis);
+        RequireActive(db, tx, analysis, keptCampaign, keptLaboratory);
         using (var update = new NpgsqlCommand("""
             UPDATE soil_analyses SET campaign_id=@campaign,sampled_on=@sampledOn,analyzed_on=@analyzedOn,laboratory_id=@laboratory,sampling_method=@method,
               sampling_detail=@detail,map_link=@mapLink,notes=@notes,revision=revision+1 WHERE id=@id;
@@ -125,6 +132,13 @@ public sealed class PostgresSoilAnalysisRepository(string connectionString) : IS
         if ((string)found != SoilAnalysisService.SoilLaboratory) throw new DomainValidationException("Laboratory must be a soil laboratory");
     }
 
+    /// <summary>A new campaign or laboratory must be active; an update keeps the ones it had even when inactive.</summary>
+    private static void RequireActive(NpgsqlConnection db, NpgsqlTransaction tx, SoilAnalysisDraft analysis, Guid? keptCampaign, Guid? keptLaboratory)
+    {
+        RecordLifecycle.RequireActive(db, tx, "campaigns", [analysis.CampaignId], [keptCampaign]);
+        RecordLifecycle.RequireActive(db, tx, "providers", [analysis.LaboratoryId], [keptLaboratory]);
+    }
+
     private static void WriteResults(NpgsqlConnection db, NpgsqlTransaction tx, Guid analysisId, SoilAnalysisDraft analysis)
     {
         for (var i = 0; i < analysis.Results!.Count; i++)
@@ -175,4 +189,7 @@ public sealed class PostgresSoilAnalysisRepository(string connectionString) : IS
                 r.GetString(6), Text(r, 7), Text(r, 8), Text(r, 9), results.TryGetValue(r.GetGuid(0), out var analysisResults) ? analysisResults : [], r.GetInt64(10)));
         return analyses;
     }
+
+    public void Delete(Guid id, long revision) =>
+        RecordLifecycle.Delete(connectionString, "soil_analyses", id, revision, dependents: "DELETE FROM soil_analysis_results WHERE analysis_id=@id");
 }

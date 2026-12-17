@@ -405,6 +405,8 @@ public static class ImportOrdersCommand
         }
         public Campaign Update(Guid id, long revision, string name) => throw new NotSupportedException();
         public IReadOnlyList<Campaign> List() => throw new NotSupportedException();
+        public Campaign SetActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public void Delete(Guid id, long revision) => throw new NotSupportedException();
     }
 
     private sealed class TransactionInputs(NpgsqlConnection db, NpgsqlTransaction tx) : IInputRepository
@@ -421,6 +423,8 @@ public static class ImportOrdersCommand
         }
         public InputProduct Update(Guid id, long revision, InputDraft input) => throw new NotSupportedException();
         public IReadOnlyList<InputProduct> List() => throw new NotSupportedException();
+        public InputProduct SetActive(Guid id, long revision, bool active) => throw new NotSupportedException();
+        public void Delete(Guid id, long revision) => throw new NotSupportedException();
     }
 
     private sealed class TransactionImportRecords(NpgsqlConnection db, NpgsqlTransaction tx) : IImportRecordRepository
@@ -448,5 +452,6 @@ public static class ImportOrdersCommand
         }
 
         public IReadOnlyList<ImportRecord> List() => throw new NotSupportedException();
+        public ImportRecordPage Page(string? text, string? entityType, Guid? entityId, int limit, int offset) => throw new NotSupportedException();
     }
 }

@@ -1,8 +1,11 @@
 namespace AgroOperations.Api.Domain;
 
-public sealed record Client(Guid Id, string Name, string? TaxId, string? Producers, string? Email, string? Phone, string? Address, long Revision);
-public sealed record Field(Guid Id, Guid ClientId, string Name, string? Tenure, string? Locality, long Revision);
-public sealed record Plot(Guid Id, Guid FieldId, string Name, decimal AreaHectares, string? Code, long Revision);
+// Active comes last and defaults to true, as on every master and catalog record: a deactivated record keeps its history and stays
+// listed, and a new reference to it is rejected (RecordRules.InactiveReference).
+public sealed record Client(Guid Id, string Name, string? TaxId, string? Producers, string? Email, string? Phone, string? Address, long Revision,
+    bool Active = true);
+public sealed record Field(Guid Id, Guid ClientId, string Name, string? Tenure, string? Locality, long Revision, bool Active = true);
+public sealed record Plot(Guid Id, Guid FieldId, string Name, decimal AreaHectares, string? Code, long Revision, bool Active = true);
 
 /// <summary>
 /// Writes replace every attribute: an omitted optional attribute is stored as absent. The parent is the exception:
@@ -20,6 +23,15 @@ public sealed class DomainNotFoundException() : Exception("Record not found");
 public sealed class DomainDuplicateException(string message = "Duplicate name") : Exception(message);
 /// <summary>The record exists and the revision matches, but its state forbids the change.</summary>
 public sealed class DomainStateException(string message) : Exception(message);
+
+/// <summary>The messages of the deactivation and deletion rules shared by every master, catalog and dependent record.</summary>
+public static class RecordRules
+{
+    /// <summary>A create or update names a deactivated record it did not reference before (validation, 400).</summary>
+    public const string InactiveReference = "Inactive reference";
+    /// <summary>A delete of a record another record or an import provenance references (state, 409); deactivate it instead.</summary>
+    public const string InUse = "In use";
+}
 
 /// <summary>Application boundary. The repository is supplied by the persistence adapter.</summary>
 public sealed class OperationsService(IOperationsRepository repository)
@@ -66,6 +78,17 @@ public sealed class OperationsService(IOperationsRepository repository)
     public IReadOnlyList<Field> ListFields(Guid? clientId = null) => repository.ListFields(clientId);
     /// <summary>Without a field, every plot.</summary>
     public IReadOnlyList<Plot> ListPlots(Guid? fieldId = null) => repository.ListPlots(fieldId);
+
+    public Client SetClientActive(Guid id, long revision, bool active) => repository.SetClientActive(id, revision, active);
+    public Field SetFieldActive(Guid id, long revision, bool active) => repository.SetFieldActive(id, revision, active);
+    public Plot SetPlotActive(Guid id, long revision, bool active) => repository.SetPlotActive(id, revision, active);
+    /// <summary>
+    /// Only a record nothing references and no import traces: a client without firms, fields, analyses, comparisons or provider
+    /// links, a field without plots, a plot without orders, analyses, crops, areas or recipes.
+    /// </summary>
+    public void DeleteClient(Guid id, long revision) => repository.DeleteClient(id, revision);
+    public void DeleteField(Guid id, long revision) => repository.DeleteField(id, revision);
+    public void DeletePlot(Guid id, long revision) => repository.DeletePlot(id, revision);
 }
 
 public interface IOperationsRepository
@@ -82,4 +105,10 @@ public interface IOperationsRepository
     IReadOnlyList<Client> ListClients();
     IReadOnlyList<Field> ListFields(Guid? clientId);
     IReadOnlyList<Plot> ListPlots(Guid? fieldId);
+    Client SetClientActive(Guid id, long revision, bool active);
+    Field SetFieldActive(Guid id, long revision, bool active);
+    Plot SetPlotActive(Guid id, long revision, bool active);
+    void DeleteClient(Guid id, long revision);
+    void DeleteField(Guid id, long revision);
+    void DeletePlot(Guid id, long revision);
 }

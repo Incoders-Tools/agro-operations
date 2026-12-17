@@ -5,8 +5,10 @@ namespace AgroOperations.Api.Persistence;
 
 public sealed class PostgresRecipeRepository(string connectionString) : IRecipeRepository
 {
+    private const string RecipeColumns = "id,plot_id,campaign_id,labor_type_id,stage,target_use,responsible_engineer,revision,active";
+
     private static Recipe MapRecipe(NpgsqlDataReader r) =>
-        new(r.GetGuid(0), r.GetGuid(1), r.GetGuid(2), r.GetGuid(3), r.GetString(4), r.GetString(5), r.GetString(6), r.GetInt64(7));
+        new(r.GetGuid(0), r.GetGuid(1), r.GetGuid(2), r.GetGuid(3), r.GetString(4), r.GetString(5), r.GetString(6), r.GetInt64(7), r.GetBoolean(8));
     private static RecipeLine MapLine(NpgsqlDataReader r) =>
         new(r.GetGuid(0), r.GetGuid(1), r.GetString(2), r.GetDecimal(3), r.GetString(4), r.GetInt64(5));
 
@@ -14,11 +16,14 @@ public sealed class PostgresRecipeRepository(string connectionString) : IRecipeR
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
-        using var cmd = new NpgsqlCommand("""
+        RecordLifecycle.RequireActive(db, null, "plots", [plotId]);
+        RecordLifecycle.RequireActive(db, null, "campaigns", [campaignId]);
+        RecordLifecycle.RequireActive(db, null, "labor_types", [laborTypeId]);
+        using var cmd = new NpgsqlCommand($"""
             INSERT INTO recipes(id,plot_id,campaign_id,labor_type_id,stage,target_use,responsible_engineer)
             SELECT @id, p.id, c.id, l.id, @stage, @targetUse, @responsible
             FROM plots p, campaigns c, labor_types l WHERE p.id=@plot AND c.id=@campaign AND l.id=@labor
-            RETURNING id,plot_id,campaign_id,labor_type_id,stage,target_use,responsible_engineer,revision
+            RETURNING {RecipeColumns}
             """, db);
         cmd.Parameters.AddWithValue("id", Guid.NewGuid());
         cmd.Parameters.AddWithValue("plot", plotId);
@@ -36,10 +41,10 @@ public sealed class PostgresRecipeRepository(string connectionString) : IRecipeR
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
-        using var cmd = new NpgsqlCommand("""
+        using var cmd = new NpgsqlCommand($"""
             UPDATE recipes SET stage=@stage,target_use=@targetUse,responsible_engineer=@responsible,revision=revision+1
             WHERE id=@id AND revision=@revision
-            RETURNING id,plot_id,campaign_id,labor_type_id,stage,target_use,responsible_engineer,revision
+            RETURNING {RecipeColumns}
             """, db);
         cmd.Parameters.AddWithValue("id", id);
         cmd.Parameters.AddWithValue("revision", revision);
@@ -58,7 +63,7 @@ public sealed class PostgresRecipeRepository(string connectionString) : IRecipeR
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
-        using var cmd = new NpgsqlCommand("SELECT id,plot_id,campaign_id,labor_type_id,stage,target_use,responsible_engineer,revision FROM recipes ORDER BY id", db);
+        using var cmd = new NpgsqlCommand($"SELECT {RecipeColumns} FROM recipes ORDER BY id", db);
         using var row = cmd.ExecuteReader();
         var recipes = new List<Recipe>();
         while (row.Read()) recipes.Add(MapRecipe(row));
@@ -69,6 +74,7 @@ public sealed class PostgresRecipeRepository(string connectionString) : IRecipeR
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
+        RecordLifecycle.RequireActive(db, null, "recipes", [recipeId]);
         using var cmd = new NpgsqlCommand("""
             INSERT INTO recipe_lines(id,recipe_id,product_name,dose_value,dose_unit)
             SELECT @id, r.id, @product, @dose, @unit FROM recipes r WHERE r.id=@recipe
@@ -116,4 +122,10 @@ public sealed class PostgresRecipeRepository(string connectionString) : IRecipeR
         while (row.Read()) lines.Add(MapLine(row));
         return lines;
     }
+
+    public Recipe SetActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "recipes", RecipeColumns, id, revision, active, MapRecipe);
+    public void Delete(Guid id, long revision) =>
+        RecordLifecycle.Delete(connectionString, "recipes", id, revision, dependents: "DELETE FROM recipe_lines WHERE recipe_id=@id");
+    public void DeleteLine(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "recipe_lines", id, revision);
 }

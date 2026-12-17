@@ -13,11 +13,13 @@ public interface IStaffRepository
     Staff? Get(Guid id);
     /// <summary>Both filters are optional and combine.</summary>
     IReadOnlyList<Staff> List(string? role, bool? active);
+    Staff SetActive(Guid id, long revision, bool active);
+    void Delete(Guid id, long revision);
 }
 
 /// <summary>
 /// Company personnel, such as the engineers responsible for work orders. Separate from login accounts, which can link to a
-/// staff member later. Staff is never deleted: a member who leaves is deactivated.
+/// staff member later. A member who leaves is deactivated; only a member no order or account references can be deleted.
 /// </summary>
 public sealed class StaffCatalog(IStaffRepository repository)
 {
@@ -42,4 +44,7 @@ public sealed class StaffCatalog(IStaffRepository repository)
     /// <summary>Without filters, every staff member by name; an unknown role is rejected rather than matching nothing.</summary>
     public IReadOnlyList<Staff> List(string? role = null, bool? active = null) =>
         repository.List(CatalogText.Optional(role) is null ? null : Role(role), active);
+    public Staff SetActive(Guid id, long revision, bool active) => repository.SetActive(id, revision, active);
+    /// <summary>Only while no order or account references the member.</summary>
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
 }

@@ -104,4 +104,9 @@ public sealed class PostgresStaffRepository(string connectionString) : IStaffRep
         while (row.Read()) staff.Add(Map(row));
         return staff;
     }
+
+    public Staff SetActive(Guid id, long revision, bool active) =>
+        RecordLifecycle.SetActive(connectionString, "staff", Columns, id, revision, active, Map);
+    // Orders and accounts reference a staff member by key.
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "staff", id, revision);
 }

@@ -17,6 +17,8 @@ public interface ISoilAnalysisRepository
     SoilAnalysis Update(Guid id, long revision, SoilAnalysisDraft analysis);
     SoilAnalysis? Get(Guid id);
     IReadOnlyList<SoilAnalysis> List(Guid? plotId);
+    /// <summary>Deletes the analysis with its results.</summary>
+    void Delete(Guid id, long revision);
 }
 
 /// <summary>
@@ -57,4 +59,6 @@ public sealed class SoilAnalysisService(ISoilAnalysisRepository repository)
     public SoilAnalysis? Get(Guid id) => repository.Get(id);
     /// <summary>Every campaign, newest sampling first, then newest analysis date; without a plot, every analysis.</summary>
     public IReadOnlyList<SoilAnalysis> List(Guid? plotId = null) => repository.List(plotId);
+    /// <summary>The analysis goes with its results.</summary>
+    public void Delete(Guid id, long revision) => repository.Delete(id, revision);
 }

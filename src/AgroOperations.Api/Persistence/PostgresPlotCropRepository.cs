@@ -23,6 +23,9 @@ public sealed class PostgresPlotCropRepository(string connectionString) : IPlotC
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
+        RecordLifecycle.RequireActive(db, null, "plots", [plotId]);
+        RecordLifecycle.RequireActive(db, null, "campaigns", [campaignId]);
+        RecordLifecycle.RequireActive(db, null, "crops", [cropId]);
         using var cmd = new NpgsqlCommand($"""
             INSERT INTO plot_crops(id,plot_id,campaign_id,crop_id,position,role,variety,grain_yield_kg_ha,forage_biomass_kg_ha)
             SELECT @id, p.id, c.id, k.id, @position, @role, @variety, @grain, @forage FROM plots p, campaigns c, crops k
@@ -53,6 +56,11 @@ public sealed class PostgresPlotCropRepository(string connectionString) : IPlotC
     {
         using var db = new NpgsqlConnection(connectionString);
         db.Open();
+        using (var current = new NpgsqlCommand("SELECT crop_id FROM plot_crops WHERE id=@id", db))
+        {
+            current.Parameters.AddWithValue("id", id);
+            RecordLifecycle.RequireActive(db, null, "crops", [cropId], [current.ExecuteScalar() as Guid?]);
+        }
         using var cmd = new NpgsqlCommand($"""
             UPDATE plot_crops SET crop_id=k.id,role=@role,variety=@variety,grain_yield_kg_ha=@grain,forage_biomass_kg_ha=@forage,revision=plot_crops.revision+1
             FROM crops k WHERE plot_crops.id=@id AND plot_crops.revision=@revision AND k.id=@crop
@@ -85,4 +93,6 @@ public sealed class PostgresPlotCropRepository(string connectionString) : IPlotC
         while (row.Read()) plotCrops.Add(Map(row));
         return plotCrops;
     }
+
+    public void Delete(Guid id, long revision) => RecordLifecycle.Delete(connectionString, "plot_crops", id, revision);
 }
