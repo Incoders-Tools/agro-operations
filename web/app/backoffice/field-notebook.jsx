@@ -110,24 +110,57 @@ function HistoryEntry({ entry }) {
  */
 function ListTable({ entries }) {
   const rows = notebookListRows(entries);
+  // Order rows open a subtable with their input lines; every row starts collapsed (owner request 2026-12-17).
+  const [opened, setOpened] = useState(() => new Set());
+  const toggle = key => setOpened(current => {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
   const cell = (label, value, extra = {}) => <td data-label={label} className={value === '—' ? 'bo-nb-cell-empty' : undefined} {...extra}>{value}</td>;
+  const columns = ['Fecha', 'Tipo', 'Nº', 'Labor', 'Etapa', 'Contratista', 'Superficie', 'Insumos', 'Estado', 'Imprimir'];
   return <div className="bo-nb-table-wrap"><table className="bo-nb-table" id="bo-nb-list-table" aria-label="Historial del lote en lista">
-    <thead><tr>{['Fecha', 'Tipo', 'Nº', 'Labor', 'Etapa', 'Contratista', 'Superficie', 'Insumos', 'Estado', 'Imprimir']
-      .map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
-    <tbody>{rows.map(row => <tr key={`${row.type}:${row.id}`} className={`bo-nb-row-${row.type}`}>
-      {/* The type also shows under the date while a mid-width sheet hides the Tipo column; one of both is visible. */}
-      <td data-label="Fecha" className="bo-nb-cell-date">{row.date}<span className="bo-nb-cell-type">{row.typeLabel}</span></td>
-      <td data-label="Tipo"><span className="bo-nb-tag">{row.typeLabel}</span></td>
-      {cell('Nº', row.number, { title: row.numberTitle || undefined })}
-      <td data-label={row.laborLabel} className="bo-nb-cell-labor"><Breakable text={row.labor} /></td>
-      {cell('Etapa', row.stage)}
-      {cell('Contratista', row.contractor)}
-      {cell('Superficie', row.area)}
-      <td data-label="Insumos" className={row.inputs === '—' ? 'bo-nb-cell-empty' : undefined} title={row.inputsTitle || undefined}>
-        <span className="bo-nb-cell-clip">{row.inputs}</span></td>
-      <td data-label="Estado" className={row.pill ? undefined : 'bo-nb-cell-empty'}>{row.pill ? <span className={row.pill.className}>{row.pill.label}</span> : '—'}</td>
-      <td data-label="Imprimir" className={row.printId ? undefined : 'bo-nb-cell-empty'}>{row.printId ? <PrintLink id={row.printId} label={row.printLabel} /> : '—'}</td>
-    </tr>)}</tbody>
+    <thead><tr>{columns.map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+    <tbody>{rows.flatMap(row => {
+      const key = `${row.type}:${row.id}`;
+      const detailId = `bo-nb-detail-${row.type}-${row.id}`;
+      const open = opened.has(key);
+      const hasDetail = row.details.length > 0;
+      const main = <tr key={key} className={`bo-nb-row-${row.type}${open ? ' bo-nb-row-open' : ''}`}>
+        {/* The type also shows under the date while a mid-width sheet hides the Tipo column; one of both is visible. */}
+        <td data-label="Fecha" className="bo-nb-cell-date">{row.date}<span className="bo-nb-cell-type">{row.typeLabel}</span></td>
+        <td data-label="Tipo"><span className="bo-nb-tag">{row.typeLabel}</span></td>
+        {cell('Nº', row.number, { title: row.numberTitle || undefined })}
+        <td data-label={row.laborLabel} className="bo-nb-cell-labor"><Breakable text={row.labor} /></td>
+        {cell('Etapa', row.stage)}
+        {cell('Contratista', row.contractor)}
+        {cell('Superficie', row.area)}
+        <td data-label="Insumos" className={row.inputs === '—' ? 'bo-nb-cell-empty' : undefined} title={row.inputsTitle || undefined}>
+          {hasDetail ? <button type="button" className="bo-nb-detail-toggle" aria-expanded={open} aria-controls={detailId}
+            aria-label={`${open ? 'Ocultar' : 'Ver'} los insumos de la orden ${row.numberTitle}`} onClick={() => toggle(key)}>
+            <span className="bo-nb-detail-chevron" aria-hidden="true">{open ? '▾' : '▸'}</span>
+            <span className="bo-nb-cell-clip">{row.inputs}</span>
+            <span className="bo-nb-detail-count">{row.details.length}</span></button>
+            : <span className="bo-nb-cell-clip">{row.inputs}</span>}</td>
+        <td data-label="Estado" className={row.pill ? undefined : 'bo-nb-cell-empty'}>{row.pill ? <span className={row.pill.className}>{row.pill.label}</span> : '—'}</td>
+        <td data-label="Imprimir" className={row.printId ? undefined : 'bo-nb-cell-empty'}>{row.printId ? <PrintLink compact id={row.printId} label={row.printLabel} /> : '—'}</td>
+      </tr>;
+      if (!hasDetail) return [main];
+      return [main, <tr key={`${key}:detail`} className="bo-nb-detail-row" id={detailId} hidden={!open}>
+        <td colSpan={columns.length}>
+          <table className="bo-nb-subtable" aria-label={`Insumos de la orden ${row.numberTitle}`}>
+            <thead><tr><th scope="col">Insumo</th><th scope="col">Dosis</th><th scope="col">En este lote</th>
+              {row.detailsInOrder && <th scope="col">En la orden</th>}</tr></thead>
+            <tbody>{row.details.map(detail => <tr key={detail.id}>
+              <td data-label="Insumo"><Breakable text={detail.name} /></td>
+              <td data-label="Dosis">{detail.dose}</td>
+              <td data-label="En este lote">{detail.total ?? '—'}</td>
+              {row.detailsInOrder && <td data-label="En la orden">{detail.orderTotal}</td>}
+            </tr>)}</tbody>
+          </table>
+        </td>
+      </tr>];
+    })}</tbody>
   </table></div>;
 }
 

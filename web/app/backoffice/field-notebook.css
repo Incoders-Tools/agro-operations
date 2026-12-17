@@ -359,3 +359,29 @@
   .bo-nb-paper{padding:20px 18px}
 }
 @media(prefers-reduced-motion:reduce){.bo-nbapp *{scroll-behavior:auto!important;transition:none!important}}
+
+/* List view: an order row opens its input lines in a subtable, collapsed by default (owner request 2026-12-17). */
+.bo-nb-detail-toggle{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:2px 6px 2px 2px;border:1px solid transparent;border-radius:3px;
+  background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.bo-nb-detail-toggle:hover,.bo-nb-row-open .bo-nb-detail-toggle{border-color:var(--brand-line);background:var(--brand-paper)}
+.bo-nb-detail-toggle:focus-visible{outline:2px solid var(--brand-accent);outline-offset:1px}
+.bo-nb-detail-chevron{flex:none;width:1em;color:var(--brand-primary)}
+.bo-nb-detail-count{flex:none;min-width:1.6em;padding:0 5px;border-radius:999px;background:var(--brand-line-soft);font-size:11px;font-weight:700;text-align:center}
+.bo-nb-table .bo-nb-detail-row>td{padding:0 6px 10px 18px;border-left:3px solid var(--brand-primary);font-weight:400;white-space:normal;background:var(--brand-paper)}
+.bo-nb-subtable{width:100%;max-width:56rem;border-collapse:collapse;font-size:12.5px}
+.bo-nb-subtable th{padding:8px 8px 4px;font-size:10px;font-weight:700;letter-spacing:.06em;text-align:left;text-transform:uppercase;color:var(--brand-subtle)}
+.bo-nb-subtable td{padding:5px 8px;border-top:1px solid var(--brand-line-soft)}
+.bo-nb-subtable td:not(:first-child),.bo-nb-subtable th:not(:first-child){white-space:nowrap}
+/* The list table's own rules (first-cell marker, hidden Tipo column at mid width) must not reach the subtable. */
+.bo-nb-table .bo-nb-subtable td:first-child{border-left:0;font-weight:600;white-space:normal}
+@container nb-sheet (min-width:820px){.bo-nb-table .bo-nb-subtable :is(th,td):nth-child(2){display:table-cell}}
+@container nb-sheet (max-width:819px){
+  .bo-nb-table .bo-nb-detail-row>td{display:block;padding:4px 0 8px;border:0;background:transparent}
+  .bo-nb-table .bo-nb-detail-row>td::before{content:none}
+  .bo-nb-table .bo-nb-detail-row[hidden]{display:none}
+  .bo-nb-subtable thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .bo-nb-subtable,.bo-nb-subtable tbody,.bo-nb-subtable tr,.bo-nb-subtable td{display:block}
+  .bo-nb-subtable tr{padding:6px 0;border-top:1px solid var(--brand-line-soft)}
+  .bo-nb-subtable td{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:8px;padding:1px 0;border:0;white-space:normal}
+  .bo-nb-subtable td::before{content:attr(data-label);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-subtle)}
+}

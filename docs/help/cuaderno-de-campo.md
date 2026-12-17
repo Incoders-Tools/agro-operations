@@ -86,6 +86,9 @@ En una pantalla ancha (computadora o TV) el índice queda a la izquierda y la fi
    suelo, y debajo el historial en todo el ancho (en dos columnas si la pantalla es muy ancha).
 3. **Lista** muestra el historial como una tabla, una fila por entrada; los filtros (**Todo**, **Órdenes**, ...) y **Ver
    más** funcionan igual. La orden vigente y la última orden están en sus filas, con su estado.
+   En una orden con insumos, la celda **Insumos** es un botón con la cantidad de ítems: al tocarlo se abre debajo de
+   la fila el detalle (insumo, dosis, total en este lote y, si la orden abarca varios lotes, total en la orden). Todas
+   las filas empiezan cerradas; vuelve a tocarlo para cerrarlo.
 4. La vista se guarda para tu usuario. En el celular las tres vistas van en una columna, y en **Lista** cada fila se ve
    como un bloque con el nombre de cada dato.
 

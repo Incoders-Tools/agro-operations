@@ -396,13 +396,16 @@ export function notebookListRows(entries) {
   return sorted.map(entry => {
     const base = {
       id: entry.id, type: entry.type, typeLabel: listTypeLabel[entry.type], laborLabel: listLaborLabel[entry.type], number: none, numberTitle: '',
-      stage: none, contractor: none, area: none, pill: null, printId: null, printLabel: '',
+      stage: none, contractor: none, area: none, pill: null, printId: null, printLabel: '', details: [], detailsInOrder: false,
     };
     if (entry.type === 'order') {
       const inputs = orderInputsSummary(entry.products);
       return { ...base, date: entry.date, number: `Nº ${entry.number}`, numberTitle: entry.title, labor: entry.labor, stage: entry.stage ?? none,
         contractor: entry.contractor, area: entry.worked ?? none, inputs: inputs.text, inputsTitle: inputs.title, pill: orderStatusPill(entry.status),
-        printId: entry.id, printLabel: `Imprimir o guardar en PDF la orden ${entry.title}` };
+        printId: entry.id, printLabel: `Imprimir o guardar en PDF la orden ${entry.title}`,
+        // The detail the list view opens under the row: every input line with its dose and totals (owner request 2026-12-17).
+        details: (entry.products ?? []).map(({ id, name, dose, total, orderTotal }) => ({ id, name, dose, total, orderTotal })),
+        detailsInOrder: (entry.plotCount ?? 1) > 1 };
     }
     if (entry.type === 'crop') {
       const details = summary([...entry.details, ...entry.yields], 4);
