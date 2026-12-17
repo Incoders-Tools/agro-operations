@@ -34,6 +34,12 @@ Delivery of a change:
 5. Fast-forward `main` to the same commit and push it: `git switch main && git merge --ff-only staging && git push
    origin main`. `main` and `staging` point to the same commit after every delivery.
 
+Pending owner step (2026-12-17): the Railway GitHub app has no access to `Incoders-Tools/agro-operations`, so Railway
+accepts the `staging` branch on connect, deploys once, and then drops the trigger (`branch: null`); pushes do not
+start builds. Until the owner grants the app access (GitHub, account Incoders-Tools: Settings > Applications >
+Installed GitHub Apps > Railway > Configure > Repository access > add agro-operations), deliver with step 3 and then
+redeploy `api` and `web` on the pushed commit, and reconnect both services to `staging` once access exists.
+
 Never force-push either branch. A manual redeploy by commit (`railway redeploy` with an explicit commit) is only a
 fallback when the automatic deployment cannot run.
 
