@@ -64,6 +64,15 @@ precios se cargan desde Proveedores.
 3. Para verificar un insumo importado, revisa principio activo, unidad, rango de dosis y orden de mezcla contra la
    etiqueta del producto.
 
+**Dar de baja, reactivar o eliminar un insumo**
+
+1. Pulsa **Editar** en el insumo.
+2. Al pie del formulario, en **Más acciones**, están **Dar de baja** (o **Reactivar**, si ya está de baja) y **Eliminar**,
+   lejos de **Guardar cambios**. Cada una pide confirmar; **Cancelar** o Escape cierran la confirmación sin cambiar nada.
+3. **Dar de baja** ("¿Dar de baja ...? Dejará de ofrecerse al cargar datos nuevos; su historia se conserva."): el insumo deja
+   de ofrecerse para elegir en datos nuevos y todo lo que ya lo usa se conserva. En el listado se oculta: marca **Mostrar dados de baja**, arriba del listado, para verlo con la etiqueta **De baja** (la casilla vale solo para esta sesión del navegador). **Reactivar** lo vuelve a ofrecer.
+4. **Eliminar** ("¿Eliminar ...? Esta acción no se puede deshacer.") lo borra para siempre y solo funciona si nada lo usa.
+
 ## Reglas y validaciones
 
 Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), el aviso se ve
@@ -83,6 +92,11 @@ estaba.
 
 - Cambiar la unidad de un insumo no cambia las OT emitidas: cada línea guarda la unidad del momento en que se emitió.
 
+- **Eliminar** un registro que algo usa responde "No se puede eliminar porque está en uso. Puedes darlo de baja."
+- Para una referencia nueva solo se ofrecen registros activos. Al editar, una referencia que ya estaba y se dio de baja se
+  muestra con "(de baja)" y se puede guardar sin cambiarla. Si eliges uno dado de baja (por ejemplo, desde otra
+  pestaña): "Elegiste un registro dado de baja. Reactívalo o elige otro."
+
 ## Preguntas abiertas
 
 - Q10: si se debe advertir cuando un insumo choca con el evento genético del cultivo ([preguntas](../engineer-questions.md)).
@@ -97,3 +111,5 @@ estaba.
   (categoría inoculante).
 - Carga desde la planilla: `tools/import-workbook.ps1` (ver Procedencia).
 - Código: `web/app/backoffice/catalogs.jsx`, `schema.mjs`; dominio `InputCatalog.cs`.
+- Baja y borrado (round-polish S8): `PUT /<ruta>/{id}/active` con `{ active, revision }` y `DELETE /<ruta>/{id}?revision=n`
+  para `inputs`; 409 "In use" si algo lo referencia. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.

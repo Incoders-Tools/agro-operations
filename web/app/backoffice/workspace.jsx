@@ -14,6 +14,7 @@ import { Field, PasswordField } from './field.jsx';
 import FieldNotebookSection, { FieldNotebookApp } from './field-notebook.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import GenericSection from './generic.jsx';
+import ProvenanceSection from './provenance.jsx';
 import { helpKeyFor, loginHelpKey } from './help.mjs';
 import { HelpButton, HelpPanel, HelpProvider } from './help-panel.jsx';
 import { Icon } from './icons.jsx';
@@ -175,6 +176,7 @@ function renderSection(key, identity, params, navigate, reloadSession) {
   if (key === 'quote-comparisons') return <QuoteComparisonsSection key={JSON.stringify(params)} identity={identity} initial={params} />;
   if (key === 'soil-analyses') return <SoilAnalysesSection identity={identity} />;
   if (key === 'seed-analyses') return <SeedAnalysesSection identity={identity} />;
+  if (key === 'import-records') return <ProvenanceSection identity={identity} />;
   if (entities[key]) return <CatalogSection key={key} entity={key} identity={identity} />;
   return <GenericSection key={key} group={key} identity={identity} />;
 }

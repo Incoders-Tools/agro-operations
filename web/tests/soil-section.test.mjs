@@ -146,7 +146,8 @@ test('S1 "Análisis de suelo" sits right before "Análisis de semillas" in Catá
   const readme = readFileSync(path.join(webDir, '..', 'docs', 'help', 'README.md'), 'utf8');
   assert.match(readme, /\| `soil-analyses`[^|]*\| `analisis-de-suelo` \|/);
   const help = readFileSync(path.join(webDir, '..', 'docs', 'help', 'analisis-de-suelo.md'), 'utf8');
-  assert.equal(parseFrontMatter(help).meta.reviewed, '2026-12-16');
+  // Reviewed again by round-polish T3 (Eliminar) on 2026-12-17.
+  assert.match(parseFrontMatter(help).meta.reviewed, /^2026-12-(1[6-9]|2\d|3[01])$/);
   assert.match(help, /Catálogos → Análisis de suelo/);
 });
 

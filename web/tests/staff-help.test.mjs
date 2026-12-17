@@ -206,10 +206,11 @@ test('S3 staff payload trims text, sends empty optionals as null, the active fla
   assert.deepEqual(entities.staff.fields.find(field => field.key === 'title').suggestions, ['Ingeniero agrónomo']);
 });
 
-test('S3 staff rows describe title, role, licence, phone and an inactive member', () => {
+// round-polish S8: an inactive member shows the list's "De baja" pill instead of "Inactivo" in the row text.
+test('S3 staff rows describe title, role, licence and phone', () => {
   assert.equal(staffDetail({ title: 'Ingeniero agrónomo', role: 'ingeniero', licenseNumber: '123', phone: '351', active: true }),
     'Ingeniero agrónomo · Ingeniero · Matrícula 123 · 351');
-  assert.equal(staffDetail({ role: 'otro', active: false }), 'Otro · Inactivo');
+  assert.equal(staffDetail({ role: 'otro', active: false }), 'Otro');
 });
 
 // S3: OT responsible

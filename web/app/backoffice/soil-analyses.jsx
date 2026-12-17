@@ -8,6 +8,8 @@ import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { HelpButton } from './help-panel.jsx';
 import { listViewClass, PanelShowButton, PanelToggle, usePanelLayout, useSectionLayout, ViewToggle } from './layout-controls.jsx';
+import { pickable, pickerLabel } from './lifecycle.mjs';
+import { RecordActions } from './record-actions.jsx';
 import { Busy, SectionHeader, usePending } from './records.jsx';
 import {
   emptySoilAnalysis, filterSoilRows, formatNumber, newResult, parameterHistory, samplingMethods, soilFilterOptions, soilFiltersAfter, soilFromRecord,
@@ -38,8 +40,10 @@ function TextInput({ id, label, value, onChange, optional = true, hint, type = '
 
 // Create or edit one soil analysis with its results (full replace on save). `plot` fixes the plot (the panel of a plot);
 // without it (the Análisis de suelo section, soil-section S1) a new analysis chooses its plot among `plotOptions` and an
-// edited one shows its plot as text, since an analysis never changes plot (the API ignores plotId on PUT).
-function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, onSaved, onCancel, canDiscard = true, className, panel }) {
+// edited one shows its plot as text, since an analysis never changes plot (the API ignores plotId on PUT). An edited
+// analysis can be deleted from "Más acciones" (round-polish S8); `onRemoved(notice)` then refreshes the screen. The
+// campaign and laboratory pickers offer active records, plus the edited analysis's own.
+function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, onSaved, onCancel, onRemoved, canDiscard = true, className, panel }) {
   const choosePlot = !plot && !record;
   const [form, setForm] = useState(() => {
     const start = record ? soilFromRecord(record) : emptySoilAnalysis();
@@ -51,7 +55,7 @@ function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, 
   const set = changes => setForm(current => ({ ...current, ...changes }));
   const setResult = (key, changes) => set({ results: form.results.map(row => row.key === key ? { ...row, ...changes } : row) });
   const stations = form.samplingMethod === 'estaciones';
-  const options = rows => rows.map(row => ({ value: row.id, label: row.name }));
+  const options = (rows, keep) => pickable(rows, keep).map(row => ({ value: row.id, label: pickerLabel(row.name, row) }));
   const focusLater = useFocusAfterRender();
   // The new result's first field gets the focus (S3).
   function addResult() {
@@ -92,14 +96,14 @@ function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, 
         {choosePlot && <ComboField id="bo-soil-plot" label="Lote" noun="el lote" width="wide" value={form.plotId} onChange={plotId => set({ plotId })}
           options={plotOptions} placeholder="Buscar lote" />}
         <ComboField id="bo-soil-campaign" label="Campaña" value={form.campaignId} onChange={campaignId => set({ campaignId })}
-          options={options(campaigns)} placeholder="Campaña" />
+          options={options(campaigns, record?.campaignId)} placeholder="Campaña" />
         <Select id="bo-soil-method" label="Método de muestreo" width="wide" value={form.samplingMethod} onChange={samplingMethod => set({ samplingMethod })}
           options={samplingMethods} hint={stations ? 'Cada resultado indica su estación.' : 'Un valor por parámetro para todo el lote.'} />
         <TextInput id="bo-soil-sampled" label="Fecha de muestreo" type="date" optional={false} value={form.sampledOn} noun="la fecha de muestreo"
           onChange={sampledOn => set({ sampledOn })} />
         <TextInput id="bo-soil-analyzed" label="Fecha de análisis" type="date" value={form.analyzedOn} onChange={analyzedOn => set({ analyzedOn })} />
         <ComboField id="bo-soil-lab" label="Laboratorio" optional width="wide" value={form.laboratoryId} onChange={laboratoryId => set({ laboratoryId })}
-          options={options(labs)} none="Sin indicar"
+          options={options(labs, record?.laboratoryId)} none="Sin indicar"
           hint={labs.length ? undefined : 'Aún no hay laboratorios de suelos en Proveedores.'} />
       </div>
       <Field id="bo-soil-detail" label="Detalle del muestreo" optional hint="Cómo se tomaron las muestras: cantidad, ubicación, criterio.">{hintId =>
@@ -139,7 +143,10 @@ function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, 
       {missing && <p>{missing}</p>}
       <div className="bo-actions"><button type="submit" disabled={busy || Boolean(missing)}>{busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'}</button>
         <button type="button" onClick={discard}>Cancelar</button></div>
-    </ValidatedForm></section>;
+    </ValidatedForm>
+    {record && onRemoved && <RecordActions entity="soil-analyses" record={record} name={`el análisis de suelo del ${displayDate(record.sampledOn)}`}
+      csrfToken={csrfToken} disabled={busy} onDone={(action, result, notice) => { panel?.settle(); onRemoved(notice); }} />}
+  </section>;
 }
 
 // Soil analyses of one plot across every campaign (S1): list newest first, form, and the per-parameter history.
@@ -184,7 +191,7 @@ export default function SoilAnalysesPanel({ plot, campaigns, csrfToken }) {
   const ready = loaded.rows && loaded.labs;
   return <>
     {editor && <SoilForm key={editor.record?.id ?? 'new'} plot={plot} record={editor.record} campaigns={campaigns} labs={labs}
-      csrfToken={csrfToken} onSaved={saved} onCancel={() => setEditor(null)} />}
+      csrfToken={csrfToken} onSaved={saved} onCancel={() => setEditor(null)} onRemoved={notice => { setNotice(notice); setEditor(null); load(); }} />}
     <section className="bo-list" aria-label="Listado de análisis de suelo">
       <div className="bo-section-head"><div className="bo-title-row"><h2>Análisis de suelo</h2>
         <HelpButton helpKey="analisis-de-suelo" id="bo-help-open-soil" /></div><div>
@@ -320,8 +327,9 @@ export function SoilAnalysesSection({ identity }) {
           </li>)}</ul>}
       </section>
     </div>
-      <SoilForm key={`${editing?.id ?? 'new'}-${formKey}`} plotOptions={soilPlotOptions(refs)} record={editing} campaigns={refs.campaigns} labs={refs.labs}
-        csrfToken={identity.csrfToken} onSaved={saved} onCancel={reset} canDiscard={Boolean(editing)} className="bo-soil-editor" panel={panel} />
+      <SoilForm key={`${editing?.id ?? 'new'}-${formKey}`} plotOptions={soilPlotOptions({ ...refs, plots: pickable(refs.plots, editing?.plotId) })} record={editing}
+        campaigns={refs.campaigns} labs={refs.labs} csrfToken={identity.csrfToken} onSaved={saved} onCancel={reset} canDiscard={Boolean(editing)}
+        onRemoved={notice => { setNotice(notice); reset(); loadRows(); }} className="bo-soil-editor" panel={panel} />
     </Busy>
   </>;
 }

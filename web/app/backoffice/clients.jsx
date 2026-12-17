@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.mjs';
 import { PanelShowButton, usePanelLayout } from './layout-controls.jsx';
+import { pickable, pickerLabel } from './lifecycle.mjs';
 import { producersSummary } from './producers.mjs';
 import { Busy, RecordDetail, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import SoilAnalysesPanel from './soil-analyses.jsx';
@@ -95,14 +96,30 @@ export default function ClientsSection({ identity, navigate, initial }) {
     setNotice(moved);
   }
   const refresh = entity => () => { setError(''); reloadFor(entity); };
+  // round-polish S8: after "Dar de baja", "Reactivar" or "Eliminar" the list refreshes and the form starts again; a deleted
+  // client, field or plot that was open goes back to its parent level.
+  function changed(entity, action, record, message) {
+    reloadFor(entity);
+    const open = { clients: path.clientId, fields: path.fieldId, plots: path.plotId }[entity] === record.id;
+    if (action === 'delete' && open && entity === 'clients') go({ clientId: null, fieldId: null, plotId: null });
+    else if (action === 'delete' && open && entity === 'fields') go({ clientId: path.clientId, fieldId: null, plotId: null });
+    else if (action === 'delete' && open && entity === 'plots') go({ ...path, plotId: null });
+    else { setEditor(null); setFormKey(key => key + 1); setError(''); }
+    setNotice(message);
+  }
 
   const target = editor ?? { entity: level ? children[level] : 'clients', record: null };
   const parent = { clientId: path.clientId, fieldId: path.fieldId, plotId: path.plotId };
+  // Pickers offer active records only, plus the references the edited record already has (round-polish S8).
+  const kept = target.record ?? {};
+  const keptClient = totals.fields.find(row => row.id === kept.fieldId)?.clientId;
   const optionSets = {
-    crops: rows.crops.map(row => ({ value: row.id, label: row.name })),
-    campaigns: rows.campaigns.map(row => ({ value: row.id, label: row.name })),
-    clients: rows.clients.map(row => ({ value: row.id, label: row.name, detail: row.taxId ? `CUIT ${row.taxId}` : undefined })),
-    fieldsByClient: fieldMoveGroups(rows.clients, totals.fields),
+    crops: pickable(rows.crops, kept.cropId).map(row => ({ value: row.id, label: pickerLabel(row.name, row) })),
+    campaigns: pickable(rows.campaigns, kept.campaignId).map(row => ({ value: row.id, label: pickerLabel(row.name, row) })),
+    clients: pickable(rows.clients, kept.clientId).map(row => ({
+      value: row.id, label: pickerLabel(row.name, row), detail: row.taxId ? `CUIT ${row.taxId}` : undefined,
+    })),
+    fieldsByClient: fieldMoveGroups(pickable(rows.clients, keptClient), pickable(totals.fields, kept.fieldId)),
   };
   const missing = target.entity === 'plot-crops' && !target.record && (!rows.crops.length || !rows.campaigns.length)
     ? 'Primero crea cultivos y campañas en sus catálogos.' : undefined;
@@ -112,6 +129,7 @@ export default function ClientsSection({ identity, navigate, initial }) {
     plots: `Se crea en el campo ${field?.name}.`, 'plot-crops': `Se crea en el lote ${plot && rowLabel('plots', plot)}.`,
   }[target.entity] : undefined;
   const nameOf = (list, id) => list.find(row => row.id === id)?.name ?? 'Sin referencia';
+  const plotCropName = row => `${nameOf(rows.campaigns, row.campaignId)} · ${row.position} · ${nameOf(rows.crops, row.cropId)}`;
   const plotCrops = [...rows['plot-crops']].sort((a, b) =>
     nameOf(rows.campaigns, b.campaignId).localeCompare(nameOf(rows.campaigns, a.campaignId)) || a.position - b.position);
 
@@ -136,7 +154,7 @@ export default function ClientsSection({ identity, navigate, initial }) {
         description="Abre un cliente para ver y cargar sus firmas comerciales, sus campos y los lotes de cada campo."
         empty="Aún no hay clientes. Crea el primero desde el formulario." />}
       {level === 'clients' && <>
-        <RecordDetail title="Datos del cliente" onEdit={() => open('clients', client)} items={[
+        <RecordDetail title="Datos del cliente" row={client} onEdit={() => open('clients', client)} items={[
           ['Nombre', client.name], ['CUIT', client.taxId], ['Productores', producersSummary(client.producers)], ['Email', client.email],
           ['Celular', client.phone], ['Dirección', client.address]]} />
         <RecordList entity="commercial-firms" rows={rows['commercial-firms']} onRefresh={refresh('commercial-firms')}
@@ -152,7 +170,7 @@ export default function ClientsSection({ identity, navigate, initial }) {
         <ClientComparisons key={`quotes-${client.id}`} client={client} navigate={navigate} />
       </>}
       {level === 'fields' && <>
-        <RecordDetail title="Datos del campo" onEdit={() => open('fields', field)} items={[
+        <RecordDetail title="Datos del campo" row={field} onEdit={() => open('fields', field)} items={[
           ['Nombre', field.name], ['Tenencia', field.tenure && optionLabel(tenures, field.tenure)], ['Localidad', field.locality]]} />
         <RecordList entity="plots" rows={rows.plots} onRefresh={refresh('plots')}
           description={`Los lotes del campo ${field.name}. Cada lote se puede elegir en una orden de trabajo del cliente.`}
@@ -160,11 +178,11 @@ export default function ClientsSection({ identity, navigate, initial }) {
           onNew={() => open('plots')} newLabel="Nuevo lote" empty="Este campo aún no tiene lotes." />
       </>}
       {level === 'plots' && <>
-        <RecordDetail title="Datos del lote" onEdit={() => open('plots', plot)} items={[
+        <RecordDetail title="Datos del lote" row={plot} onEdit={() => open('plots', plot)} items={[
           ['Código', plot.code], ['Nombre', plot.name], ['Superficie', `${plot.areaHectares} ha`]]} />
         <RecordList entity="plot-crops" rows={plotCrops} onRefresh={refresh('plot-crops')}
           onEdit={row => open('plot-crops', row)} onNew={() => open('plot-crops')} newLabel="Nuevo cultivo"
-          label={row => `${nameOf(rows.campaigns, row.campaignId)} · ${row.position} · ${nameOf(rows.crops, row.cropId)}`}
+          label={plotCropName}
           detail={plotCropDetail}
           empty="Este lote aún no tiene cultivos cargados por campaña." />
         <SoilAnalysesPanel key={plot.id} plot={plot} campaigns={rows.campaigns} csrfToken={identity.csrfToken} />
@@ -173,7 +191,8 @@ export default function ClientsSection({ identity, navigate, initial }) {
       <RecordForm key={`${target.entity}-${target.record?.id ?? 'new'}-${formKey}`} entity={target.entity} record={target.record}
         parent={parent} optionSets={optionSets} csrfToken={identity.csrfToken} missing={missing} context={context}
         onCancel={editor ? () => { setEditor(null); setFormKey(key => key + 1); } : undefined} onSaved={result => saved(target.entity, target.record, result)}
-        panel={panel} />
+        panel={panel} onLifecycle={(action, result, message) => changed(target.entity, action, target.record, message)}
+        lifecycleName={target.entity === 'plot-crops' && target.record ? `el cultivo ${plotCropName(target.record)}` : undefined} />
     </Busy>
   </>;
 }

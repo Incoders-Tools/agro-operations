@@ -96,6 +96,15 @@ proveedor.
 3. Pulsa **Crear precio**. Para un precio nuevo del mismo insumo, crea otro con otra fecha en lugar de editar el
    anterior: así queda el historial.
 
+**Dar de baja, reactivar o eliminar un proveedor o un contacto**
+
+1. Pulsa **Editar** en el proveedor o el contacto.
+2. Al pie del formulario, en **Más acciones**, están **Dar de baja** (o **Reactivar**, si ya está de baja) y **Eliminar**,
+   lejos de **Guardar cambios**. Cada una pide confirmar; **Cancelar** o Escape cierran la confirmación sin cambiar nada.
+3. **Dar de baja** ("¿Dar de baja ...? Dejará de ofrecerse al cargar datos nuevos; su historia se conserva."): el proveedor o el contacto deja
+   de ofrecerse para elegir en datos nuevos y todo lo que ya lo usa se conserva. En el listado se oculta: marca **Mostrar dados de baja**, arriba del listado, para verlo con la etiqueta **De baja** (la casilla vale solo para esta sesión del navegador). **Reactivar** lo vuelve a ofrecer.
+4. **Eliminar** ("¿Eliminar ...? Esta acción no se puede deshacer.") lo borra para siempre y solo funciona si nada lo usa.
+
 ## Reglas y validaciones
 
 Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), el aviso se ve
@@ -119,6 +128,13 @@ estaba.
 | Sin insumo | Elige un insumo. |
 | Faltan insumos | Primero crea insumos en su catálogo. |
 
+- **Eliminar** un registro que algo usa responde "No se puede eliminar porque está en uso. Puedes darlo de baja."
+- Para una referencia nueva solo se ofrecen registros activos. Al editar, una referencia que ya estaba y se dio de baja se
+  muestra con "(de baja)" y se puede guardar sin cambiarla. Si eliges uno dado de baja (por ejemplo, desde otra
+  pestaña): "Elegiste un registro dado de baja. Reactívalo o elige otro."
+- Un proveedor dado de baja no se ofrece para vincular a un cliente ni para un presupuesto nuevo; sus vínculos, precios y
+  presupuestos se conservan. Al eliminar el proveedor que tienes abierto, la pantalla vuelve al listado.
+
 ## Preguntas abiertas
 
 - Q19: si los precios se comparan con o sin IVA y en qué moneda ([preguntas](../engineer-questions.md)).
@@ -136,3 +152,5 @@ estaba.
 - Un proveedor reúne proveedores de insumos y de servicios; los contratistas quedan aparte (decisión L2 de
   `odd/tasks/analyses-and-providers.md`).
 - Código: `web/app/backoffice/providers.jsx`, `providers.mjs`; dominio `ProviderService.cs`.
+- Baja y borrado (round-polish S8): `PUT /<ruta>/{id}/active` con `{ active, revision }` y `DELETE /<ruta>/{id}?revision=n`
+  para `providers`, `provider-contacts`; 409 "In use" si algo lo referencia. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.

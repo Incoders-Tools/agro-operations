@@ -812,3 +812,43 @@
 .bo-blocking>.bo-loading{margin:0;max-width:min(440px,100%);box-shadow:0 8px 24px color-mix(in srgb,var(--brand-shadow) 16%,transparent)}
 @media(prefers-reduced-motion:no-preference){.bo-blocking{animation:bo-blocking-in .2s ease .15s both}}
 @keyframes bo-blocking-in{from{opacity:0}}
+/* round-polish S8 (T3): "Más acciones" at the bottom of an edit form, away from the save button; the confirmation dialog
+   over the page; the "De baja" pill and the "Mostrar dados de baja" checkbox of the lists. */
+.bo-more-actions{grid-column:1/-1;display:grid;gap:8px;margin-top:22px;padding-top:14px;border-top:1px solid var(--brand-line-soft)}
+.bo-more-actions-title{margin:0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-text-soft)}
+.bo-more-actions-note{margin:0;font-size:13px;color:var(--brand-text-note)}
+.bo-more-actions-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.bo-more-actions-buttons button{border-radius:3px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:var(--brand-paper);
+  color:var(--brand-primary);border:1px solid var(--brand-primary)}
+.bo-more-actions-buttons .bo-danger-outline{color:var(--brand-danger);border-color:var(--brand-danger)}
+.bo-more-actions-buttons button:disabled{opacity:.5;cursor:not-allowed}
+.bo-more-actions .bo-error{margin:0}
+.bo-modal-layer{position:fixed;inset:0;z-index:210;display:grid;place-items:center;padding:16px}
+.bo-modal-backdrop{position:absolute;inset:0;background:color-mix(in srgb,var(--brand-ink) 40%,transparent)}
+.bo-modal{position:relative;display:grid;gap:12px;width:min(460px,100%);padding:22px 24px;background:var(--brand-surface);color:var(--brand-ink);
+  border:1px solid var(--brand-line);border-left:4px solid var(--brand-warning-line);box-shadow:0 12px 32px color-mix(in srgb,var(--brand-shadow) 28%,transparent);
+  font-family:var(--brand-font)}
+.bo-modal p{margin:0;font-size:14px;line-height:1.5}
+.bo-modal .bo-modal-title{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.bo-modal-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.bo-modal-actions button{border-radius:3px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--brand-primary);
+  background:var(--brand-paper);color:var(--brand-primary)}
+.bo-modal-actions .bo-danger{background:var(--brand-danger);border-color:var(--brand-danger);color:var(--brand-paper)}
+.bo-modal-actions .bo-modal-primary{background:var(--brand-primary);color:var(--brand-on-primary)}
+.bo-modal-actions button:disabled{opacity:.6;cursor:progress}
+.bo-modal button:focus-visible,.bo-more-actions button:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}
+.bo-inactive-pill{display:inline-block;margin-left:8px;vertical-align:1px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap;
+  color:var(--brand-text-soft);border:1px solid var(--brand-line)}
+.bo-list li strong .bo-inactive-pill,.bo-detail h2 .bo-inactive-pill{display:inline-block}
+.bo-list-options{display:flex;justify-content:flex-end;margin:0 0 10px}
+.bo-show-inactive{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.bo-show-inactive input{width:18px;height:18px;margin:0;accent-color:var(--brand-primary)}
+.bo-app .bo-editor .bo-show-inactive input{margin:0}
+/* S12: Procedencia on the full width; the list rows read on one line, the cards fill the width. */
+.bo-provenance-filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media(max-width:560px){.bo-provenance-filters{grid-template-columns:1fr}}
+.bo-provenance ul.bo-provenance-list:not(.bo-cards)>li{padding:10px 0}
+.bo-provenance ul.bo-provenance-list:not(.bo-cards) .bo-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.bo-provenance ul.bo-provenance-list:not(.bo-cards) .bo-row small{margin-top:0}
+.bo-provenance .bo-wo-paging button{border-radius:3px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--brand-paper);
+  color:var(--brand-primary);border:1px solid var(--brand-primary)}

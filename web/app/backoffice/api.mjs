@@ -1,5 +1,6 @@
 // Fetch wrapper and API error mapping for the private backoffice. The API answers in English; the UI shows Spanish.
 
+import { deleteOnlyEntities } from './lifecycle.mjs';
 import { createSessionGate, sessionEndedEvent } from './session.mjs';
 import { taxIdTakenMessage } from './providers.mjs';
 import { emailMessage, phoneMessage } from './validation.mjs';
@@ -7,6 +8,7 @@ import { totalCount } from './work-orders.mjs';
 
 const stale = 'Otra persona modificó este registro. Actualiza antes de guardar.';
 const generic = 'Revisa los datos e intenta de nuevo.';
+const inUse = 'No se puede eliminar porque está en uso. Puedes darlo de baja.';
 
 const conflicts = {
   'Duplicate name': 'Ya existe un registro con ese nombre.',
@@ -23,6 +25,8 @@ const conflicts = {
   'At least one active administrator is required': 'Debe quedar al menos un administrador activo.',
   // A provider CUIT whose digits another provider already has (round-density S4c); the provider form shows it on the field.
   'Provider tax id already exists': taxIdTakenMessage,
+  // round-polish S8: a delete of a record that something references.
+  'In use': inUse,
 };
 
 const required = {
@@ -118,10 +122,25 @@ const validations = {
   // The paged work order list (import-historical-orders S3).
   'Limit must be between 1 and 500': 'El tamaño de página debe estar entre 1 y 500.',
   'Offset must not be negative': 'La posición de la página no puede ser negativa.',
+  // round-polish S8 and S12: deactivation, deletion and the paged Procedencia.
+  'Inactive reference': 'Elegiste un registro dado de baja. Reactívalo o elige otro.',
+  'Revision is required': 'Actualiza la vista e intenta de nuevo.',
+  'Active is required': 'Actualiza la vista e intenta de nuevo.',
+  'Invalid page': 'La página pedida no es válida. Actualiza la vista.',
+  'Entity type must be client, field, plot, contractor, input or work_order': 'Elige un tipo de registro válido.',
 };
 
 // The same API text can mean different things per request: "Reason is required" cancels an order or decides a comparison.
 const byPath = [[/^quote-comparisons\/[^/]+\/decide$/, { 'Reason is required': 'Indica el motivo de la elección.' }]];
+
+// "In use" of a delete: a client is in use while its commercial firms exist (one is created with it); a dependent record
+// (delete-only, lifecycle.mjs) cannot be deactivated instead.
+const deleteOnlyPath = new RegExp(`^(${deleteOnlyEntities.join('|')})/`);
+function conflictMessage(text, path) {
+  if (text === 'In use' && path?.startsWith('clients/')) return `${inUse} Primero elimina sus firmas comerciales o dalo de baja.`;
+  if (text === 'In use' && path && deleteOnlyPath.test(path)) return 'No se puede eliminar porque está en uso.';
+  return conflicts[text] ?? stale;
+}
 
 // Messages that list the accepted values end with that list, so they match by prefix.
 const choices = [
@@ -167,7 +186,7 @@ export function errorMessage(status, body, { login = false, path } = {}) {
   if (status === 401) return login ? 'Contraseña incorrecta. Inténtalo de nuevo.' : 'La sesión terminó. Ingresa de nuevo.';
   if (status === 429) return 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.';
   if (status === 403) return forbidden[text] ?? 'No se pudo validar la solicitud. Actualiza la sesión.';
-  if (status === 409) return conflicts[text] ?? stale;
+  if (status === 409) return conflictMessage(text, path);
   if (status === 404) return 'El registro relacionado ya no existe. Actualiza los listados.';
   if (status >= 500) return 'La API no responde. Inténtalo de nuevo en unos minutos.';
   if (status === 400) return validationMessage(text, path);

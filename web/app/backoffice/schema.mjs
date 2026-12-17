@@ -1,5 +1,6 @@
 // Entity definitions shared by the forms and the request payloads. Field keys match the API JSON (camelCase).
 
+import { pickerLabel } from './lifecycle.mjs';
 import { producersSummary } from './producers.mjs';
 import { displayUnit } from './units.mjs';
 
@@ -193,7 +194,8 @@ export const entities = {
       { key: 'title', label: 'Título', type: 'text', optional: true, maxLength: 100, suggestions: ['Ingeniero agrónomo'], width: 'wide' },
       { key: 'licenseNumber', label: 'Matrícula', type: 'text', optional: true, maxLength: 50, hint: 'Sale en la orden de trabajo impresa.' },
       email, { ...phone, hint: 'Sale en la orden impresa como contacto.' },
-      { key: 'active', label: 'Activo', type: 'checkbox', initial: true, hint: 'Desmárcalo cuando la persona deja la empresa: no se borra.' },
+      // round-polish S8: no box in the form ("Dar de baja" / "Reactivar" set it); a save sends the stored flag unchanged.
+      { key: 'active', label: 'Activo', type: 'checkbox', initial: true, hidden: true },
       notes,
     ],
     label: row => row.fullName,
@@ -293,11 +295,14 @@ export function laborGroups(labors) {
   })).filter(group => group.labors.length);
 }
 
-/** Select groups for moving a plot: every field under its client, both by name; clients without fields are left out. */
+/**
+ * Select groups for moving a plot: every field under its client, both by name; clients without fields are left out. An
+ * inactive field the caller kept (the plot's own, round-polish S8) reads "(de baja)".
+ */
 export function fieldMoveGroups(clients, fields) {
   return [...clients].sort(byName).map(client => ({
     label: client.name,
-    options: fields.filter(field => field.clientId === client.id).sort(byName).map(field => ({ value: field.id, label: field.name })),
+    options: fields.filter(field => field.clientId === client.id).sort(byName).map(field => ({ value: field.id, label: pickerLabel(field.name, field) })),
   })).filter(group => group.options.length);
 }
 

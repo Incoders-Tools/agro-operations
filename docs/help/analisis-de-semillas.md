@@ -3,7 +3,7 @@ screen: analisis-de-semillas
 title: Análisis de semillas
 summary: Calidad de semilla por cliente, cultivo y variedad, con una calculadora de densidad de siembra.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-12-17
 related: [clientes, cultivos, campanas, proveedores]
 ---
 
@@ -73,6 +73,13 @@ a 52,5 cm, 26,25 semillas por metro lineal.
 3. Ajusta la eficiencia de emergencia y, si quieres semillas por metro, la distancia entre surcos.
 4. Lee semillas/ha, kg/ha y semillas por metro lineal. Si falta un dato, la calculadora lo indica debajo.
 
+**Eliminar un análisis de semillas**
+
+1. Pulsa **Editar** en el análisis (desde su detalle).
+2. Al pie del formulario, en **Más acciones**, pulsa **Eliminar** y confirma ("¿Eliminar ...? Esta acción no se puede
+   deshacer."). **Cancelar** o Escape cierran la confirmación sin cambiar nada. El listado se actualiza y aparece
+   "Se eliminó ...".
+
 ## Reglas y validaciones
 
 | Situación | Mensaje |
@@ -92,6 +99,10 @@ mayor que 0 y hasta 100 %.", "El análisis no tiene poder germinativo (ni con ni
 - Un valor en cero es un dato medido; vacío significa "sin dato".
 - La calculadora no guarda nada: solo calcula en pantalla.
 
+- **Eliminar** no se puede deshacer; pide confirmar antes.
+- Al cargar un análisis nuevo solo se ofrecen clientes, cultivos, campañas y laboratorios activos; al editar, los que ya
+  tenía se ven con "(de baja)".
+
 ## Preguntas abiertas
 
 - Q18: confirmar la fórmula, qué poder germinativo usar (con o sin curasemilla) y la eficiencia de emergencia habitual
@@ -103,3 +114,4 @@ mayor que 0 y hasta 100 %.", "El análisis no tiene poder germinativo (ni con ni
   `POST /seed-analyses`, `PUT /seed-analyses/{id}` (reemplazo completo, incluso cliente y cultivo).
 - Tabla: `seed_analyses`. Migración `012_analyses.sql`.
 - Código: `web/app/backoffice/seed-analyses.jsx`, `analyses.mjs` (`seedingRate`); dominio `SeedAnalysisService.cs`.
+- Borrado (round-polish S8): `DELETE /<ruta>/{id}?revision=n` para `seed-analyses`. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.

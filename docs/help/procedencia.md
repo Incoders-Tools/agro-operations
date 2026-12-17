@@ -3,7 +3,7 @@ screen: procedencia
 title: Procedencia
 summary: Registro de solo lectura del origen de cada dato importado de la planilla y de si ya fue verificado.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-12-17
 related: [clientes, lotes, contratistas, insumos, acceso-local]
 ---
 
@@ -19,7 +19,7 @@ conviene revisar antes de confiar en ellos.
 
 | Dato | Significado |
 | --- | --- |
-| Tipo de entidad | client (cliente), field (campo), plot (lote), contractor (contratista) o input (insumo). |
+| Tipo de registro | Cliente, Campo, Lote, Contratista, Insumo u Orden de trabajo. |
 | Referencia de origen | Hoja y fila de la planilla de donde salió el registro. |
 | Estado | **Importado, sin verificar** o **Verificado**. |
 
@@ -30,9 +30,13 @@ carga manual. Solo indica su origen.
 
 **Consultar el origen de un dato**
 
-1. Entra en **Procedencia** (Auditoría).
-2. Recorre el listado: cada fila muestra el tipo de entidad, la referencia de origen y el estado. Esta pantalla no
-   tiene buscador.
+1. Entra en **Procedencia** (Auditoría). El listado ocupa todo el ancho, del registro más reciente al más antiguo; cada
+   fila muestra el tipo de registro, la referencia de origen y el estado. **Vista** cambia entre **Lista** y **Tarjetas**.
+2. Se cargan de a 100. Debajo del listado, "Mostrando N de T" dice cuántos ves del total; **Cargar más** trae los 100
+   siguientes y los agrega al final.
+3. Para encontrar uno, escribe en **Buscar** parte de la hoja, la fila o un texto de la fila importada (por ejemplo el
+   nombre de un lote). La búsqueda se aplica al dejar de escribir y vuelve a empezar desde los más recientes.
+4. **Tipo de registro** muestra solo los de un tipo (por ejemplo, Lote). **Todos** quita el filtro.
 
 **Importar datos de la planilla (sysadmin)**
 
@@ -45,6 +49,9 @@ carga manual. Solo indica su origen.
 ## Reglas y validaciones
 
 - La pantalla es de solo lectura: no se crean ni se editan registros desde aquí.
+- Si la carga falla, el aviso de error reemplaza al "Cargando…"; **Actualizar** vuelve a intentarlo.
+- Un registro con procedencia (un cliente, campo, lote, contratista o insumo importado) no se puede eliminar: el aviso
+  dice "No se puede eliminar porque está en uso. Puedes darlo de baja."
 - La importación nunca carga macros de la planilla y solo muestra conteos y números de fila, no valores.
 - Los datos reales se guardan solo en la base de datos privada local.
 
@@ -54,10 +61,14 @@ carga manual. Solo indica su origen.
 
 ## Notas técnicas
 
-- Ruta: `GET /import-records`.
+- Ruta: `GET /import-records?limit=&offset=&q=&entityType=&entityId=` (round-polish S12): `limit` de 1 a 500 (100 por
+  defecto), `offset` no negativo, el más reciente primero; el total filtrado en la cabecera `X-Total-Count`. Una página
+  inválida responde 400 "Invalid page". El Cuaderno de campo pide solo los del lote abierto
+  (`entityType=plot&entityId=<id>`).
 - Tabla: `import_records` (único por tipo y entidad, con `raw_payload` jsonb y `verified`). Migraciones
   `005_import_records.sql` y `006_catalogs.sql` (contratistas e insumos).
 - Importador: `tools/import-workbook.ps1` y `tools/AgroOperations.WorkbookImport`. Lee la hoja de catálogos
   (contratistas, insumos), `BASEDATOS` (clientes, campos y lotes con código y superficie) y `Registros` (próximo número
   de OT de cada firma).
-- Pantalla con el editor genérico en modo lectura: `web/app/backoffice/generic.jsx`; dominio `ImportProvenanceService.cs`.
+- Pantalla: `web/app/backoffice/provenance.jsx` (consulta en `lifecycle.mjs` `provenanceQuery`, páginas con el reductor de
+  la lista de OT de `work-orders.mjs`); dominio `ImportProvenanceService.cs`.

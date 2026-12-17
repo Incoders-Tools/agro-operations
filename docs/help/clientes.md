@@ -108,6 +108,15 @@ cargadas, cada una con las iniciales y el nombre de quien respondió y la fecha 
 1. Abre el cliente; la sección **Presupuestos** muestra las 5 más recientes.
 2. Pulsa una para abrirla, o **Ver comparaciones del cliente** para el listado completo.
 
+**Dar de baja, reactivar o eliminar un cliente, una firma o un campo**
+
+1. Pulsa **Editar** en el cliente, la firma o el campo (en la ficha, **Editar** junto a los datos).
+2. Al pie del formulario, en **Más acciones**, están **Dar de baja** (o **Reactivar**, si ya está de baja) y **Eliminar**,
+   lejos de **Guardar cambios**. Cada una pide confirmar; **Cancelar** o Escape cierran la confirmación sin cambiar nada.
+3. **Dar de baja** ("¿Dar de baja ...? Dejará de ofrecerse al cargar datos nuevos; su historia se conserva."): el cliente, la firma o el campo deja
+   de ofrecerse para elegir en datos nuevos y todo lo que ya lo usa se conserva. En el listado se oculta: marca **Mostrar dados de baja**, arriba del listado, para verlo con la etiqueta **De baja** (la casilla vale solo para esta sesión del navegador). **Reactivar** lo vuelve a ofrecer.
+4. **Eliminar** ("¿Eliminar ...? Esta acción no se puede deshacer.") lo borra para siempre y solo funciona si nada lo usa.
+
 ## Reglas y validaciones
 
 Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), el aviso se ve
@@ -131,6 +140,14 @@ estaba.
   secundario de otra acción.
 - Mover un campo no cambia las OT ya emitidas: conservan su firma y sus lotes.
 
+- **Eliminar** un registro que algo usa responde "No se puede eliminar porque está en uso. Puedes darlo de baja."
+- Para una referencia nueva solo se ofrecen registros activos. Al editar, una referencia que ya estaba y se dio de baja se
+  muestra con "(de baja)" y se puede guardar sin cambiarla. Si eliges uno dado de baja (por ejemplo, desde otra
+  pestaña): "Elegiste un registro dado de baja. Reactívalo o elige otro."
+- Cada cliente nace con una firma comercial, así que un cliente está en uso mientras tenga firmas: el aviso agrega
+  "Primero elimina sus firmas comerciales o dalo de baja." Una firma sin órdenes se puede eliminar; después, el cliente.
+- Al eliminar el cliente, el campo o el lote que tienes abierto, la pantalla vuelve al nivel de arriba.
+
 ## Preguntas abiertas
 
 - Q1: dos firmas de la planilla que no coinciden con ningún cliente ([preguntas](../engineer-questions.md)).
@@ -151,3 +168,5 @@ estaba.
   (mover campos y lotes), `011_providers_and_quotes.sql`.
 - Clientes, campos y lotes de la planilla se cargan con `tools/import-workbook.ps1` (ver Procedencia).
 - Código: `web/app/backoffice/clients.jsx`, `schema.mjs`; dominio `OperationsService.cs`, `CommercialFirmCatalog.cs`.
+- Baja y borrado (round-polish S8): `PUT /<ruta>/{id}/active` con `{ active, revision }` y `DELETE /<ruta>/{id}?revision=n`
+  para `clients`, `commercial-firms`, `fields`; 409 "In use" si algo lo referencia. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.

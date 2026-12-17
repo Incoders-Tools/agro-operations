@@ -10,6 +10,8 @@ import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { usePageHelp } from './help-panel.jsx';
 import { listViewClass, PanelToggle, useSectionLayout, ViewToggle } from './layout-controls.jsx';
+import { deactivatableEntities, isInactive, showInactiveLabel, visibleRows } from './lifecycle.mjs';
+import { InactivePill, RecordActions, ShowInactiveToggle, useShowInactive } from './record-actions.jsx';
 import { entities, fieldApplies, formFor, payloadFor, rowLabel, searchRecords } from './schema.mjs';
 
 // `description` is one line on what the section holds; without it the header shows none (round-density S13). `helpKey`
@@ -64,8 +66,12 @@ const fieldConflicts = { 'Provider tax id already exists': 'taxId' };
 // `panel` (layout-controls.jsx usePanelLayout) adds the panel's pin and hide controls to the top bar; a save or a discard
 // settles it (round-polish S9: an open panel closes, a pinned one stays). A create leaves the cursor in the first field of
 // the next new record (S2). An entity's
-// `note` shows its engineer note under the top bar and a field's `note` under that field (S20, S21).
-export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSaved, onCancel, missing, context, checks, panel }) {
+// `note` shows its engineer note under the top bar and a field's `note` under that field (S20, S21). With `onLifecycle`, an
+// edited record shows "Más acciones" under the form (round-polish S8: "Dar de baja" or "Reactivar" and "Eliminar"); after
+// one succeeds the panel settles like after a save and `onLifecycle(action, result, notice)` refreshes the screen;
+// `lifecycleName` names the record in its confirmation when the entity has no name of its own (a plot crop). A
+// `hidden` field (the staff active flag) is not shown but its stored value is sent back unchanged.
+export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSaved, onCancel, missing, context, checks, panel, onLifecycle, lifecycleName }) {
   const meta = entities[entity];
   const [form, setForm] = useState(() => formFor(entity, record));
   const [conflicts, setConflicts] = useState({});
@@ -73,7 +79,7 @@ export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSa
   const [busy, setBusy] = useState(false);
   const [round, setRound] = useState(0);
   const { dirty, initial } = useDirtyState(form);
-  const fields = meta.fields.filter(field => fieldApplies(field, Boolean(record)));
+  const fields = meta.fields.filter(field => !field.hidden && fieldApplies(field, Boolean(record)));
   function discard() {
     panel?.settle();
     if (onCancel) { onCancel(); return; }
@@ -117,20 +123,29 @@ export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSa
       {missing && <p>{missing}</p>}
       <div className="bo-actions"><button type="submit" disabled={busy || Boolean(missing)}>{submitLabel}</button>
         {(record || onCancel) && <button type="button" onClick={() => { panel?.settle(); onCancel?.(); }}>Cancelar</button>}</div>
-    </ValidatedForm></section>;
+    </ValidatedForm>
+    {record && onLifecycle && <RecordActions entity={entity} record={record} name={lifecycleName ?? rowLabel(entity, record)} csrfToken={csrfToken} disabled={busy}
+      onDone={(action, result, notice) => { panel?.settle(); onLifecycle(action, result, notice); }} />}
+  </section>;
 }
 
 // A panel listing records. `onSelect` makes the row open its children and `selectLabel` adds that as a visible action;
 // `onEdit` adds an "Editar" action. `filters` render inside the panel under its heading, so the list starts at the top of
 // the column, level with the form beside it (round-density S4e). The header's List/Cards switch (S16) is stored per user
 // under `viewKey` (the entity by default); `actions` go first in the header, such as the "Nuevo" button of a hidden panel.
+// round-polish S8: a list of records that can be deactivated hides the inactive ones unless "Mostrar dados de baja" is on
+// (kept for the browser session only, per list) and marks them with a "De baja" pill.
 export function RecordList({
-  entity, title, rows, selectedId, onSelect, selectLabel, onEdit, onRefresh, onNew, newLabel, searchable, empty, label, detail, description, filters,
+  entity, title, rows: allRows, selectedId, onSelect, selectLabel, onEdit, onRefresh, onNew, newLabel, searchable, empty, label, detail, description, filters,
   viewKey, actions,
 }) {
   const [term, setTerm] = useState('');
   const layoutKey = viewKey ?? entity;
   const { view, setView } = useSectionLayout(layoutKey);
+  const lifecycle = deactivatableEntities.includes(entity);
+  const [showInactive, setShowInactive] = useShowInactive(layoutKey);
+  const inactive = lifecycle ? allRows.filter(isInactive).length : 0;
+  const rows = lifecycle ? visibleRows(allRows, showInactive) : allRows;
   const meta = entities[entity] ?? {};
   const shown = searchable ? searchRecords(entity, rows, term) : rows;
   const primary = label ?? (row => rowLabel(entity, row));
@@ -143,12 +158,14 @@ export function RecordList({
       <ViewToggle id={`bo-view-${layoutKey}`} view={view} onChange={setView} /></div></div>
     {description && <p className="bo-list-note">{description}</p>}
     {filters}
+    {lifecycle && <div className="bo-list-options"><ShowInactiveToggle id={`bo-show-inactive-${layoutKey}`} shown={showInactive}
+      onChange={setShowInactive} count={inactive} /></div>}
     {searchable && rows.length > 0 && <div className="bo-search"><Field id={`bo-search-${entity}`} label="Buscar"
       hint={`${shown.length} de ${rows.length}`}>{hintId =>
         <input id={`bo-search-${entity}`} type="search" value={term} aria-describedby={hintId} onChange={event => setTerm(event.target.value)} />}</Field></div>}
-    {rows.length === 0 ? <p className="bo-empty">{empty}</p> : shown.length === 0 ? <p className="bo-empty">Sin coincidencias para “{term}”.</p> :
+    {rows.length === 0 ? <p className="bo-empty">{inactive ? `Todos los registros están dados de baja. Marca “${showInactiveLabel}” para verlos.` : empty}</p> : shown.length === 0 ? <p className="bo-empty">Sin coincidencias para “{term}”.</p> :
       <ul className={listViewClass(view, 'bo-scroll')}>{shown.map(row => {
-        const text = <><strong>{primary(row)}</strong><small>{secondary(row) || `Revisión ${row.revision}`}</small></>;
+        const text = <><strong>{primary(row)}<InactivePill row={row} /></strong><small>{secondary(row) || `Revisión ${row.revision}`}</small></>;
         return <li key={row.id} className={row.id === selectedId ? 'bo-current' : undefined}>
           {onSelect ? <button type="button" className="bo-row" aria-current={row.id === selectedId ? 'true' : undefined} onClick={() => onSelect(row)}>{text}</button>
             : <div className="bo-row">{text}</div>}
@@ -159,9 +176,9 @@ export function RecordList({
   </section>;
 }
 
-// Attribute summary of the selected record; empty optional attributes read "Sin indicar".
-export function RecordDetail({ title, items, onEdit }) {
-  return <section className="bo-list bo-detail"><div className="bo-section-head"><h2>{title}</h2>
+// Attribute summary of the selected record; empty optional attributes read "Sin indicar". `row` adds its "De baja" pill.
+export function RecordDetail({ title, items, onEdit, row }) {
+  return <section className="bo-list bo-detail"><div className="bo-section-head"><h2>{title}<InactivePill row={row} /></h2>
     {onEdit && <button type="button" onClick={() => { formFocus.request(); onEdit(); }}>Editar</button>}</div>
     <dl>{items.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value === null || value === undefined || value === '' ? <span className="bo-muted">Sin indicar</span> : value}</dd></div>)}</dl>
   </section>;

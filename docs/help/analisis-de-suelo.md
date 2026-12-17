@@ -3,7 +3,7 @@ screen: analisis-de-suelo
 title: Análisis de suelo
 summary: Análisis de suelo de todos los lotes, con filtros por cliente, campo, lote y campaña, sus resultados y el historial de cada parámetro.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [lotes, clientes, proveedores, campanas]
 ---
 
@@ -83,6 +83,13 @@ mayúsculas ni acentos) y los ordena del más antiguo al más reciente.
 
 1. En el panel del lote, pulsa **Ver zona de muestreo** en la fila del análisis (aparece cuando hay enlace).
 
+**Eliminar un análisis de suelo**
+
+1. Pulsa **Editar** en el análisis (en esta pantalla o en el panel del lote).
+2. Al pie del formulario, en **Más acciones**, pulsa **Eliminar** y confirma ("¿Eliminar ...? Esta acción no se puede
+   deshacer."). **Cancelar** o Escape cierran la confirmación sin cambiar nada. El listado se actualiza y aparece
+   "Se eliminó ...".
+
 ## Reglas y validaciones
 
 | Situación | Mensaje |
@@ -103,6 +110,10 @@ mayúsculas ni acentos) y los ordena del más antiguo al más reciente.
 - Las líneas de resultado totalmente vacías se ignoran al guardar.
 - Un análisis nunca cambia de lote.
 
+- **Eliminar** no se puede deshacer; pide confirmar antes.
+- Al cargar un análisis nuevo solo se ofrecen lotes, campañas y laboratorios activos; al editar, los que ya tenía se ven
+  con "(de baja)".
+
 ## Preguntas abiertas
 
 - Q17: qué parámetros, unidades y profundidades usan los ingenieros. Hoy el parámetro es texto libre con una lista
@@ -118,3 +129,4 @@ mayúsculas ni acentos) y los ordena del más antiguo al más reciente.
   la búsqueda se aplican en el navegador.
 - Código: `web/app/backoffice/soil-analyses.jsx` (sección `SoilAnalysesSection` y panel del lote), `analyses.mjs`;
   dominio `SoilAnalysisService.cs`.
+- Borrado (round-polish S8): `DELETE /<ruta>/{id}?revision=n` para `soil-analyses`. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.

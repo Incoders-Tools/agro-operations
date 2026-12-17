@@ -3,7 +3,7 @@ screen: recetas
 title: Recetas
 summary: Planes internos de tratamiento por lote y campaña con sus líneas de producto; no son prescripciones oficiales.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [lotes, campanas, labores, ordenes-de-trabajo]
 ---
 
@@ -73,6 +73,22 @@ cargadas, cada una con las iniciales y el nombre de quien respondió y la fecha 
    dosis y unidad.
 2. Pulsa **Guardar cambios**.
 
+**Dar de baja, reactivar o eliminar una receta**
+
+1. Pulsa **Editar** en la receta.
+2. Al pie del formulario, en **Más acciones**, están **Dar de baja** (o **Reactivar**, si ya está de baja) y **Eliminar**,
+   lejos de **Guardar cambios**. Cada una pide confirmar; **Cancelar** o Escape cierran la confirmación sin cambiar nada.
+3. **Dar de baja** ("¿Dar de baja ...? Dejará de ofrecerse al cargar datos nuevos; su historia se conserva."): la receta deja
+   de ofrecerse para elegir en datos nuevos y todo lo que ya lo usa se conserva. En el listado se oculta: marca **Mostrar dados de baja**, arriba del listado, para verlo con la etiqueta **De baja** (la casilla vale solo para esta sesión del navegador). **Reactivar** lo vuelve a ofrecer.
+4. **Eliminar** ("¿Eliminar ...? Esta acción no se puede deshacer.") lo borra para siempre y solo funciona si nada lo usa.
+
+**Eliminar una línea de receta**
+
+1. Pulsa **Editar** en la línea, en **Líneas de receta**.
+2. Al pie del formulario, en **Más acciones**, pulsa **Eliminar** y confirma ("¿Eliminar ...? Esta acción no se puede
+   deshacer."). **Cancelar** o Escape cierran la confirmación sin cambiar nada. El listado se actualiza y aparece
+   "Se eliminó ...".
+
 ## Reglas y validaciones
 
 | Situación | Mensaje |
@@ -85,6 +101,11 @@ cargadas, cada una con las iniciales y el nombre de quien respondió y la fecha 
 | Unidad vacía | Indica la unidad. |
 | Faltan registros relacionados | Primero crea los registros relacionados: lote, campaña, labor. |
 | Respuesta vacía o de más de 2000 caracteres | El botón **Responder** queda desactivado; si la API la rechaza: "Escribe una respuesta de hasta 2000 caracteres." |
+
+- **Eliminar** un registro que algo usa responde "No se puede eliminar porque está en uso. Puedes darlo de baja."
+- Para una referencia nueva solo se ofrecen registros activos. Al editar, una referencia que ya estaba y se dio de baja se
+  muestra con "(de baja)" y se puede guardar sin cambiarla. Si eliges uno dado de baja (por ejemplo, desde otra
+  pestaña): "Elegiste un registro dado de baja. Reactívalo o elige otro."
 
 ## Preguntas abiertas
 
@@ -99,3 +120,6 @@ cargadas, cada una con las iniciales y el nombre de quien respondió y la fecha 
   `revision`).
 - Tablas: `recipes` (etapa con lista fija propia), `recipe_lines`. Migración `004_agronomy.sql`.
 - Pantallas con el editor genérico: `web/app/backoffice/generic.jsx`; dominio `RecipeService.cs`.
+- Baja y borrado (round-polish S8): `PUT /<ruta>/{id}/active` con `{ active, revision }` y `DELETE /<ruta>/{id}?revision=n`
+  para `recipes`; 409 "In use" si algo lo referencia. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.
+- Borrado (round-polish S8): `DELETE /<ruta>/{id}?revision=n` para `recipe-lines`. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.

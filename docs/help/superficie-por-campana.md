@@ -3,7 +3,7 @@ screen: superficie-por-campana
 title: Superficie por campaña
 summary: Superficie de un lote en una campaña determinada, cuando difiere de la superficie de referencia del lote.
 video:
-reviewed: 2026-11-25
+reviewed: 2026-12-17
 related: [lotes, campanas, ordenes-de-trabajo]
 ---
 
@@ -38,6 +38,13 @@ actual; las OT hoy proponen la superficie del lote, no la de la campaña.
 1. Pulsa **Editar** en el registro.
 2. Cambia la superficie y pulsa **Guardar cambios**. Lote y campaña no cambian.
 
+**Eliminar un registro de superficie**
+
+1. Pulsa **Editar** en el registro.
+2. Al pie del formulario, en **Más acciones**, pulsa **Eliminar** y confirma ("¿Eliminar ...? Esta acción no se puede
+   deshacer."). **Cancelar** o Escape cierran la confirmación sin cambiar nada. El listado se actualiza y aparece
+   "Se eliminó ...".
+
 ## Reglas y validaciones
 
 | Situación | Mensaje |
@@ -46,6 +53,9 @@ actual; las OT hoy proponen la superficie del lote, no la de la campaña.
 | Ya existe un registro para ese lote y campaña | Ese lote ya tiene superficie registrada para esa campaña. Edita el registro existente. |
 | Faltan lotes o campañas | Primero crea los registros relacionados: lote, campaña. |
 | Otra persona guardó antes | Otra persona modificó este registro. Actualiza antes de guardar. |
+
+- **Eliminar** no se puede deshacer; pide confirmar antes.
+- Al crear un registro solo se ofrecen lotes y campañas activos.
 
 ## Preguntas abiertas
 
@@ -57,3 +67,4 @@ actual; las OT hoy proponen la superficie del lote, no la de la campaña.
 - Rutas: `GET/POST /plot-campaign-areas`, `PUT /plot-campaign-areas/{id}` (solo `areaHectares` y `revision`).
 - Tabla: `plot_campaign_areas` (única por `plot_id` y `campaign_id`). Migración `004_agronomy.sql`.
 - Pantalla con el editor genérico: `web/app/backoffice/generic.jsx`; dominio `PlotCampaignAreaService.cs`.
+- Borrado (round-polish S8): `DELETE /<ruta>/{id}?revision=n` para `plot-campaign-areas`. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.

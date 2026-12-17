@@ -20,6 +20,15 @@ aviso**). Mientras se cargan datos, el aviso **Cargando…** se muestra en el ce
 hasta que termina. Cada listado tiene el selector **Vista**: **Lista** o **Tarjetas**, todas del mismo tamaño; también
 se guarda para tu usuario. Las elecciones se aplican al instante y te siguen en cualquier navegador.
 
+**Dar de baja, reactivar y eliminar** (revisado 2026-12-17). Al editar un registro, el pie del formulario muestra
+**Más acciones**, lejos de **Guardar cambios**. Clientes, firmas, campos, lotes, insumos, contratistas, labores, etapas,
+cultivos, campañas, proveedores, contactos, recetas y personal tienen **Dar de baja** (o **Reactivar**) y **Eliminar**;
+los análisis, cultivos por campaña, superficies, líneas de receta, comparaciones y presupuestos, solo **Eliminar**.
+Cada acción pide confirmar y Escape la cancela. Un registro dado de baja conserva su historia, no se ofrece al cargar
+datos nuevos y se oculta de su listado; **Mostrar dados de baja**, arriba del listado, lo muestra con la etiqueta
+**De baja** durante esta sesión del navegador. **Eliminar** no se deshace y solo funciona si nada usa el registro.
+Las órdenes de trabajo no se eliminan: se cancelan.
+
 | Clave | Título | Resumen |
 | --- | --- | --- |
 | [ordenes-de-trabajo](ordenes-de-trabajo.md) | Órdenes de trabajo | Alta, búsqueda, edición, cierre e impresión de las órdenes de trabajo (OT), numeradas por firma comercial. |

@@ -7,6 +7,8 @@ import { formFocus } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
+import { pickable, pickerLabel } from './lifecycle.mjs';
+import { RecordActions } from './record-actions.jsx';
 import { Busy, RecordDetail, SectionHeader, usePending } from './records.jsx';
 import {
   emptySeedAnalysis, formatNumber, fractions, searchSeeds, seedFromRecord, seedPayload, seedProblem, seedQuery, seedingRate, treatments,
@@ -16,7 +18,7 @@ import { displayDate } from './work-orders.mjs';
 const references = ['clients', 'crops', 'campaigns'];
 const nameOf = (rows, id) => rows.find(row => row.id === id)?.name;
 const percent = value => value == null ? null : `${formatNumber(Number(value), 2)} %`;
-const options = rows => rows.map(row => ({ value: row.id, label: row.name, detail: row.taxId ? `CUIT ${row.taxId}` : undefined }));
+const options = rows => rows.map(row => ({ value: row.id, label: pickerLabel(row.name, row), detail: row.taxId ? `CUIT ${row.taxId}` : undefined }));
 const title = (row, refs) => [nameOf(refs.crops, row.cropId) ?? 'Sin referencia', row.variety].filter(Boolean).join(' · ');
 
 // Native select, only for the calculator's fixed unit; entities use ComboField (S2).
@@ -34,8 +36,10 @@ function NumberInput({ id, label, value, onChange, hint, optional = true, min = 
       aria-describedby={hintId} onChange={event => onChange(event.target.value)} />}</Field>;
 }
 
-// Create or edit one seed analysis. Every measured value is optional; each treatment block adds up to at most 100 %.
-function SeedForm({ record, refs, labs, csrfToken, onSaved, onCancel }) {
+// Create or edit one seed analysis. Every measured value is optional; each treatment block adds up to at most 100 %. The
+// pickers offer active records plus the edited analysis's own; an edited analysis can be deleted from "Más acciones"
+// (round-polish S8), then `onRemoved(notice)` returns to the list.
+function SeedForm({ record, refs, labs, csrfToken, onSaved, onCancel, onRemoved }) {
   const [form, setForm] = useState(() => record ? seedFromRecord(record) : emptySeedAnalysis());
   const { dirty } = useDirtyState(form);
   const [error, setError] = useState('');
@@ -54,25 +58,26 @@ function SeedForm({ record, refs, labs, csrfToken, onSaved, onCancel }) {
     finally { setBusy(false); }
   }
 
-  const ready = refs.clients.length && refs.crops.length;
+  const ready = pickable(refs.clients).length && pickable(refs.crops).length;
+  const offered = (rows, key) => options(pickable(rows, record?.[key]));
   const title = record ? 'Editar análisis de semillas' : 'Nuevo análisis de semillas';
   return <section className="bo-editor bo-analysis-form"><h2>{title}</h2>
     <ValidatedForm onSubmit={save}>
       <FormTopBar id="bo-seed-form" title={title} dirty={dirty} onDiscard={onCancel} busy={busy} disabled={!ready}
         submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'} />
       <div className="bo-pair">
-        <ComboField id="bo-seed-client" label="Cliente" value={form.clientId} onChange={clientId => set({ clientId })} options={options(refs.clients)}
+        <ComboField id="bo-seed-client" label="Cliente" value={form.clientId} onChange={clientId => set({ clientId })} options={offered(refs.clients, 'clientId')}
           placeholder="Nombre o CUIT" hint="Productor de procedencia de la semilla." />
-        <ComboField id="bo-seed-crop" label="Cultivo" value={form.cropId} onChange={cropId => set({ cropId })} options={options(refs.crops)}
+        <ComboField id="bo-seed-crop" label="Cultivo" value={form.cropId} onChange={cropId => set({ cropId })} options={offered(refs.crops, 'cropId')}
           placeholder="Cultivo" />
         <Field id="bo-seed-variety" label="Variedad o híbrido" optional>
           <input id="bo-seed-variety" type="text" maxLength={200} value={form.variety} onChange={event => set({ variety: event.target.value })} /></Field>
         <ComboField id="bo-seed-campaign" label="Campaña" optional value={form.campaignId} onChange={campaignId => set({ campaignId })}
-          options={options(refs.campaigns)} none="Sin indicar" />
+          options={offered(refs.campaigns, 'campaignId')} none="Sin indicar" />
         <Field id="bo-seed-date" label="Fecha de análisis" noun="la fecha del análisis">
           <input id="bo-seed-date" type="date" required value={form.analyzedOn} onChange={event => set({ analyzedOn: event.target.value })} /></Field>
         <ComboField id="bo-seed-lab" label="Laboratorio" optional value={form.laboratoryId} onChange={laboratoryId => set({ laboratoryId })}
-          options={options(labs)} none="Sin indicar" hint={labs.length ? undefined : 'Aún no hay laboratorios de semillas en Proveedores.'} />
+          options={offered(labs, 'laboratoryId')} none="Sin indicar" hint={labs.length ? undefined : 'Aún no hay laboratorios de semillas en Proveedores.'} />
         {/* The API keeps the weight as numeric(10,4) and percentages with two decimals. */}
         <NumberInput id="bo-seed-weight" label="Peso de 1000 semillas (g)" min="0.0001" max="999999.9999" step="0.0001" value={form.thousandSeedWeightG}
           noun="el peso de 1000 semillas" onChange={thousandSeedWeightG => set({ thousandSeedWeightG })} />
@@ -93,7 +98,10 @@ function SeedForm({ record, refs, labs, csrfToken, onSaved, onCancel }) {
       {!ready && <p>Primero crea clientes y cultivos.</p>}
       <div className="bo-actions"><button type="submit" disabled={busy || !ready}>{busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'}</button>
         <button type="button" onClick={onCancel}>Cancelar</button></div>
-    </ValidatedForm></section>;
+    </ValidatedForm>
+    {record && onRemoved && <RecordActions entity="seed-analyses" record={record} csrfToken={csrfToken} disabled={busy}
+      name={`el análisis de semillas de ${nameOf(refs.crops, record.cropId) ?? 'Sin referencia'} del ${displayDate(record.analyzedOn)}`} onDone={(action, result, notice) => onRemoved(notice)} />}
+  </section>;
 }
 
 // Seeding rate from a target stand (S2). The formula is an assumption until the engineers confirm it (Q18).
@@ -212,7 +220,8 @@ export default function SeedAnalysesSection({ identity }) {
     {labError && <p className="bo-warning" role="status">No se pudieron cargar los laboratorios: {labError}</p>}
     {view.mode !== 'list' && <Busy ready={loaded.refs} busy={refsLoading} label="Cargando clientes, cultivos y laboratorios…">
       {view.mode === 'form' && <SeedForm key={view.record?.id ?? 'new'} record={view.record} refs={refs} labs={labs} csrfToken={identity.csrfToken}
-        onSaved={saved} onCancel={() => show(view.record ? { mode: 'detail', id: view.record.id } : { mode: 'list' })} />}
+        onSaved={saved} onCancel={() => show(view.record ? { mode: 'detail', id: view.record.id } : { mode: 'list' })}
+        onRemoved={notice => { show({ mode: 'list' }); setNotice(notice); loadRows(); }} />}
       {view.mode === 'detail' && <SeedDetail key={view.id} id={view.id} refs={refs} labs={labs}
         onBack={() => show({ mode: 'list' })} onEdit={record => { formFocus.request(); show({ mode: 'form', record }); }} />}
     </Busy>}

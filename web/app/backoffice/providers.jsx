@@ -6,6 +6,7 @@ import { ComboField, Field, optionNodes } from './field.jsx';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { PanelShowButton, usePanelLayout } from './layout-controls.jsx';
+import { isInactive, pickable, pickerLabel } from './lifecycle.mjs';
 import { Busy, RecordDetail, RecordForm, RecordList, SectionHeader, usePending } from './records.jsx';
 import {
   currencies, emptyPrice, filterProviders, formatMoney, latestPricesByProvider, priceFromRecord, pricePayload, providerChecks, providerKinds,
@@ -27,10 +28,15 @@ export function Select({ id, label, value, onChange, options, placeholder, optio
     </select>}</Field>;
 }
 
-/** A catalog input chosen in one search field (S2), by commercial name or active ingredient. */
+/**
+ * A catalog input chosen in one search field (S2), by commercial name or active ingredient. Only active inputs are offered,
+ * plus the one already chosen, marked "(de baja)" when it was deactivated (round-polish S8).
+ */
 export function InputPicker({ id, label, inputs, value, onChange }) {
   return <ComboField id={id} label={label} value={value} onChange={onChange} placeholder="Nombre o principio activo"
-    options={inputs.map(input => ({ value: input.id, label: `${input.commercialName} (${displayUnit(input.unit)})`, detail: input.activeIngredient ?? undefined }))} />;
+    options={pickable(inputs, value).map(input => ({
+      value: input.id, label: pickerLabel(`${input.commercialName} (${displayUnit(input.unit)})`, input), detail: input.activeIngredient ?? undefined,
+    }))} />;
 }
 
 /**
@@ -51,7 +57,8 @@ export function ClientProviderLinks({ side, ownerId, options, csrfToken, title, 
   useEffect(() => { load(); }, [load]);
 
   const linked = new Set(links.map(link => link[other]));
-  const available = options.filter(option => !linked.has(option.id));
+  // A deactivated client or provider is not offered for a new link (round-polish S8); its existing links stay listed.
+  const available = options.filter(option => !linked.has(option.id) && !isInactive(option));
   const label = id => {
     const record = options.find(option => option.id === id);
     return record ? describe(record) : 'Sin referencia';
@@ -210,6 +217,7 @@ export default function ProvidersSection({ identity }) {
   const [editor, setEditor] = useState(null);
   const [formKey, setFormKey] = useState(0);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   // S5: the list waits for providers and clients; a provider's detail waits for its contacts.
   const [loaded, setLoaded] = useState({ base: false, providerId: null });
   const [loading, track] = usePending();
@@ -229,12 +237,19 @@ export default function ProvidersSection({ identity }) {
   const panel = usePanelLayout('providers', { editing: editor });
 
   const provider = rows.find(row => row.id === providerId);
-  function open(entity, record = null) { setEditor({ entity, record }); setFormKey(key => key + 1); setError(''); }
-  function go(id) { setProviderId(id); setEditor(null); setFormKey(key => key + 1); setError(''); }
+  function open(entity, record = null) { setEditor({ entity, record }); setFormKey(key => key + 1); setError(''); setNotice(''); }
+  function go(id) { setProviderId(id); setEditor(null); setFormKey(key => key + 1); setError(''); setNotice(''); }
   const target = editor ?? { entity: provider ? 'provider-contacts' : 'providers', record: null };
   function saved() {
     if (target.entity === 'providers') load(); else loadContacts();
-    setEditor(null); setFormKey(key => key + 1);
+    setEditor(null); setFormKey(key => key + 1); setNotice('');
+  }
+  // round-polish S8: after "Dar de baja", "Reactivar" or "Eliminar"; a deleted provider that was open goes back to the list.
+  function changed(action, record, message) {
+    if (target.entity === 'providers') load(); else loadContacts();
+    if (action === 'delete' && target.entity === 'providers' && record.id === providerId) go(null);
+    else { setEditor(null); setFormKey(key => key + 1); }
+    setNotice(message);
   }
   const shown = filterProviders(rows, kind);
   const roleOrder = new Map(contactRoles.map((role, index) => [role.value, index]));
@@ -246,6 +261,7 @@ export default function ProvidersSection({ identity }) {
     {provider && <nav className="bo-breadcrumb" aria-label="Ubicación"><ol>
       <li><button type="button" onClick={() => go(null)}>Proveedores</button></li>
       <li><button type="button" aria-current="page" onClick={() => go(provider.id)}>{provider.name}</button></li></ol></nav>}
+    {notice && <p className="bo-notice" role="status">{notice}</p>}
     {error && <p className="bo-error" role="alert">{error}</p>}
     <Busy ready={ready} busy={loading} label={providerId ? 'Cargando proveedor…' : 'Cargando proveedores…'} className={panel.columns}><div className="bo-stack">
       {!provider && <RecordList entity="providers" rows={shown} searchable onRefresh={() => { setError(''); load(); }} selectedId={editor?.record?.id}
@@ -256,7 +272,7 @@ export default function ProvidersSection({ identity }) {
         </div>}
         empty={kind ? `No hay proveedores del tipo ${optionLabel(providerKinds, kind)}.` : 'Aún no hay proveedores. Crea el primero desde el formulario.'} />}
       {provider && <>
-        <RecordDetail title="Datos del proveedor" onEdit={() => open('providers', provider)} items={[
+        <RecordDetail title="Datos del proveedor" row={provider} onEdit={() => open('providers', provider)} items={[
           ['Nombre', provider.name], ['Tipo', optionLabel(providerKinds, provider.kind)], ['CUIT', provider.taxId], ['Sitio web', providerWebsite(provider)],
           ['Teléfono', provider.phone], ['Email', provider.email], ['Notas', provider.notes]]} />
         <RecordList entity="provider-contacts" rows={sortedContacts} onRefresh={() => { setError(''); loadContacts(); }} selectedId={editor?.record?.id}
@@ -272,7 +288,8 @@ export default function ProvidersSection({ identity }) {
         parent={{ providerId }} csrfToken={identity.csrfToken}
         checks={target.entity === 'providers' ? form => providerChecks(rows, form, target.record) : undefined}
         context={target.entity === 'provider-contacts' && !target.record ? `Se crea en el proveedor ${provider?.name}.` : undefined}
-        onCancel={editor ? () => { setEditor(null); setFormKey(key => key + 1); } : undefined} onSaved={saved} panel={panel} />
+        onCancel={editor ? () => { setEditor(null); setFormKey(key => key + 1); } : undefined} onSaved={saved} panel={panel}
+        onLifecycle={(action, result, message) => changed(action, target.record, message)} />
     </Busy>
   </>;
 }

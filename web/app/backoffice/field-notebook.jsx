@@ -8,6 +8,7 @@ import {
   plotIdFromSearch, plotStamp, searchWithPlot, unverifiedLabel,
 } from './field-notebook.mjs';
 import { HelpButton, HelpPanel } from './help-panel.jsx';
+import { plotImportsPath } from './lifecycle.mjs';
 import { Icon } from './icons.jsx';
 import { useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { PrintLink } from './orders.jsx';
@@ -260,11 +261,12 @@ export default function FieldNotebookSection() {
     const [clients, fields, plots] = await Promise.all([api('clients'), api('fields'), api('plots')]);
     return { clients, fields, plots };
   });
-  // The references and the import records, read once, when a plot first opens.
+  // The references, read once, when a plot first opens; the import records of the open plot only, since the API pages
+  // Procedencia (round-polish S12): the plot's own records carry its workbook rotation.
   const [needRefs, setNeedRefs] = useState(false);
   useEffect(() => { if (plotId) setNeedRefs(true); }, [plotId]);
   const refs = useRead(needRefs ? 'nb-refs' : null, readRefs);
-  const imports = useRead(needRefs ? 'nb-imports' : null, () => api('import-records'));
+  const imports = useRead(plotId ? `nb-imports-${plotId}` : null, () => api(plotImportsPath(plotId)));
   const index = useMemo(() => base.data ? plotSearchIndex(base.data) : [], [base.data]);
   const found = useMemo(() => searchPlots(index, term), [index, term]);
   const entry = plotId ? index.find(item => item.plot.id === plotId) : null;

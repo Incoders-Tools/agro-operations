@@ -8,6 +8,8 @@ import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { InputPicker, Select } from './providers.jsx';
 import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
+import { isInactive, pickable, pickerLabel } from './lifecycle.mjs';
+import { RecordActions } from './record-actions.jsx';
 import { Busy, RecordDetail, SectionHeader, usePending } from './records.jsx';
 import {
   comparisonPayload, comparisonQuery, comparisonStatuses, comparisonTable, currencies, decidePayload, emptyQuote, formatMoney, newQuoteLine,
@@ -18,12 +20,13 @@ import { displayUnit } from './units.mjs';
 import { displayDate, formatAmount, todayIso } from './work-orders.mjs';
 
 const nameOf = (rows, id) => rows.find(row => row.id === id)?.name ?? 'Sin referencia';
-const options = rows => rows.map(row => ({ value: row.id, label: row.name, detail: row.taxId ? `CUIT ${row.taxId}` : undefined }));
+const options = rows => rows.map(row => ({ value: row.id, label: pickerLabel(row.name, row), detail: row.taxId ? `CUIT ${row.taxId}` : undefined }));
 const lineModes = [{ value: 'input', label: 'Insumo del catálogo' }, { value: 'text', label: 'Texto libre' }];
 const Status = ({ status }) => <span className={`bo-status bo-status-${status}`}>{optionLabel(comparisonStatuses, status)}</span>;
 
-// Create a comparison for a client, or edit the title and request date of an open one.
-function ComparisonForm({ record, clients, clientId, csrfToken, onSaved, onCancel }) {
+// Create a comparison for a client (an active one, round-polish S8), or edit the title and request date of an open one,
+// which can also be deleted with its quotes from "Más acciones"; `onRemoved(notice)` then returns to the list.
+function ComparisonForm({ record, clients, clientId, csrfToken, onSaved, onCancel, onRemoved }) {
   const [form, setForm] = useState(() => ({
     clientId: record?.clientId ?? clientId ?? '', title: record?.title ?? '', requestedOn: record?.requestedOn ?? todayIso(),
   }));
@@ -47,7 +50,7 @@ function ComparisonForm({ record, clients, clientId, csrfToken, onSaved, onCance
         submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear comparación'} />
       <div className="bo-pair">
         {record ? <Field id="bo-cmp-client" label="Cliente"><output id="bo-cmp-client">{nameOf(clients, record.clientId)}</output></Field>
-          : <ComboField id="bo-cmp-client" label="Cliente" value={form.clientId} onChange={value => set({ clientId: value })} options={options(clients)}
+          : <ComboField id="bo-cmp-client" label="Cliente" value={form.clientId} onChange={value => set({ clientId: value })} options={options(pickable(clients))}
             placeholder="Nombre o CUIT" />}
         <Field id="bo-cmp-title" label="Título" hint="Qué se cotiza, por ejemplo “Herbicidas barbecho 2026”.">{hintId =>
           <input id="bo-cmp-title" type="text" required maxLength={200} value={form.title} aria-describedby={hintId}
@@ -59,11 +62,15 @@ function ComparisonForm({ record, clients, clientId, csrfToken, onSaved, onCance
       <div className="bo-actions"><button type="submit" disabled={busy || (!record && !clients.length)}>
         {busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear comparación'}</button>
         <button type="button" onClick={onCancel}>Cancelar</button></div>
-    </ValidatedForm></section>;
+    </ValidatedForm>
+    {record && onRemoved && <RecordActions entity="quote-comparisons" record={record} name={`la comparación ${record.title}`} csrfToken={csrfToken}
+      disabled={busy} onDone={(action, result, notice) => onRemoved(notice)} />}
+  </section>;
 }
 
-// Add or replace one quote with its lines. Totals follow the API: 4 decimals, rounded half away from zero.
-function QuoteForm({ comparison, record, providers, inputs, csrfToken, onSaved, onCancel }) {
+// Add or replace one quote with its lines. Totals follow the API: 4 decimals, rounded half away from zero. An edited quote
+// can be deleted from "Más acciones" while its comparison is open (round-polish S8); `onRemoved(notice)` refreshes the detail.
+function QuoteForm({ comparison, record, providers, inputs, csrfToken, onSaved, onCancel, onRemoved }) {
   const [form, setForm] = useState(() => record ? quoteFromRecord(record) : emptyQuote());
   const { dirty } = useDirtyState(form);
   const [error, setError] = useState('');
@@ -78,8 +85,8 @@ function QuoteForm({ comparison, record, providers, inputs, csrfToken, onSaved, 
     set({ lines: [...form.lines, line] });
     focusLater(line.mode === 'input' ? `bo-quote-line-${line.key}-input` : `bo-quote-line-${line.key}-mode`);
   }
-  // Suppliers of inputs, plus the quote's current provider if its kind changed since.
-  const choices = providers.filter(provider => provider.kind === 'insumos' || provider.id === record?.providerId);
+  // Active suppliers of inputs, plus the quote's current provider if its kind changed or it was deactivated since (S8).
+  const choices = providers.filter(provider => (provider.kind === 'insumos' && !isInactive(provider)) || provider.id === record?.providerId);
 
   async function save() {
     setBusy(true); setError('');
@@ -142,7 +149,10 @@ function QuoteForm({ comparison, record, providers, inputs, csrfToken, onSaved, 
       {error && <p className="bo-error" role="alert">{error}</p>}
       <div className="bo-actions"><button type="submit" disabled={busy || !choices.length}>{busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Agregar presupuesto'}</button>
         <button type="button" onClick={onCancel}>Cancelar</button></div>
-    </ValidatedForm></section>;
+    </ValidatedForm>
+    {record && onRemoved && <RecordActions entity="quotes" record={record} name={`el presupuesto de ${nameOf(providers, record.providerId)}`} csrfToken={csrfToken}
+      disabled={busy} onDone={(action, result, notice) => onRemoved(notice)} />}
+  </section>;
 }
 
 // One row per product, one column per quote; the cheapest offer per currency comes from the API (cheapestQuoteIdByCurrency).
@@ -204,7 +214,7 @@ function DecideForm({ detail, providers, csrfToken, onSaved }) {
     </ValidatedForm></section>;
 }
 
-function ComparisonDetail({ id, refs, csrfToken, onBack, onChanged }) {
+function ComparisonDetail({ id, refs, csrfToken, onBack, onChanged, onRemoved }) {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -247,7 +257,7 @@ function ComparisonDetail({ id, refs, csrfToken, onBack, onChanged }) {
     ]} />
     {open && chosen && <p className="bo-context">Decisión anterior: {chosenLabel}. Motivo: {comparison.decisionReason}</p>}
     {editing?.kind === 'comparison' && <ComparisonForm record={comparison} clients={refs.clients} csrfToken={csrfToken}
-      onCancel={() => setEditing(null)} onSaved={() => changed('Comparación actualizada.')} />}
+      onCancel={() => setEditing(null)} onSaved={() => changed('Comparación actualizada.')} onRemoved={onRemoved} />}
     <section className="bo-list" aria-label="Presupuestos recibidos">
       <div className="bo-section-head"><h2>Presupuestos</h2><div>
         {open && <button type="button" onClick={() => { formFocus.request(); setNotice(''); setEditing({ kind: 'quote', record: null }); }}>Agregar presupuesto</button>}</div></div>
@@ -265,7 +275,7 @@ function ComparisonDetail({ id, refs, csrfToken, onBack, onChanged }) {
     </section>
     {editing?.kind === 'quote' && <QuoteForm key={editing.record?.id ?? 'new'} comparison={comparison} record={editing.record} providers={refs.providers}
       inputs={refs.inputs} csrfToken={csrfToken} onCancel={() => setEditing(null)}
-      onSaved={edited => changed(edited ? 'Presupuesto actualizado.' : 'Presupuesto agregado.')} />}
+      onSaved={edited => changed(edited ? 'Presupuesto actualizado.' : 'Presupuesto agregado.')} onRemoved={changed} />}
     <section className="bo-list" aria-label="Comparación por producto"><h2>Comparación por producto</h2>
       <ComparisonTable detail={detail} providers={refs.providers} /></section>
     {open && quotes.length > 0 && <DecideForm key={comparison.revision} detail={detail} providers={refs.providers} csrfToken={csrfToken}
@@ -341,7 +351,8 @@ export default function QuoteComparisonsSection({ identity, initial = {} }) {
       {view.mode === 'new' && <ComparisonForm clients={refs.clients} clientId={filters.clientId} csrfToken={identity.csrfToken}
         onCancel={() => show({ mode: 'list' })} onSaved={saved => { loadRows(); show({ mode: 'detail', id: saved.id }); setNotice('Comparación creada. Agrega los presupuestos recibidos.'); }} />}
       {view.mode === 'detail' && <ComparisonDetail key={view.id} id={view.id} refs={refs} csrfToken={identity.csrfToken}
-        onBack={() => show({ mode: 'list' })} onChanged={loadRows} />}
+        onBack={() => show({ mode: 'list' })} onChanged={loadRows}
+        onRemoved={notice => { show({ mode: 'list' }); setNotice(notice); loadRows(); }} />}
     </Busy>}
     {view.mode === 'list' && <section className="bo-list" aria-label="Listado de comparaciones de presupuestos">
       <div className="bo-section-head"><h2>Comparaciones</h2><div>

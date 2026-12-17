@@ -13,7 +13,7 @@ export function staffQuery({ role, active } = {}) {
   return query ? `staff?${query}` : 'staff';
 }
 
-/** One staff row: title, role, licence and phone, and "Inactivo" for a member who left. */
+/** One staff row: title, role, licence and phone; a member who left shows the list's "De baja" pill (round-polish S8). */
 export const staffDetail = row => [
-  row.title, optionLabel(staffRoles, row.role), row.licenseNumber && `Matrícula ${row.licenseNumber}`, row.phone, !row.active && 'Inactivo',
+  row.title, optionLabel(staffRoles, row.role), row.licenseNumber && `Matrícula ${row.licenseNumber}`, row.phone,
 ].filter(Boolean).join(' · ');

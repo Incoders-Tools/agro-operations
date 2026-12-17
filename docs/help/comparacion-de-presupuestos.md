@@ -3,7 +3,7 @@ screen: comparacion-de-presupuestos
 title: Comparación de presupuestos
 summary: Compara presupuestos de varios proveedores para un cliente, producto por producto, y registra cuál conviene y por qué.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [clientes, proveedores, insumos]
 ---
 
@@ -79,6 +79,13 @@ antes. Las monedas nunca se convierten: si hay presupuestos en ARS y USD, la pan
 
 1. Filtra por **Cliente** y **Estado** en el listado, o entra desde la ficha del cliente.
 
+**Eliminar una comparación o un presupuesto**
+
+1. Pulsa **Editar** en la comparación abierta (botón **Editar** del detalle) o en el presupuesto.
+2. Al pie del formulario, en **Más acciones**, pulsa **Eliminar** y confirma ("¿Eliminar ...? Esta acción no se puede
+   deshacer."). **Cancelar** o Escape cierran la confirmación sin cambiar nada. El listado se actualiza y aparece
+   "Se eliminó ...".
+
 ## Reglas y validaciones
 
 | Situación | Mensaje |
@@ -96,6 +103,12 @@ antes. Las monedas nunca se convierten: si hay presupuestos en ARS y USD, la pan
 - Las líneas totalmente vacías se ignoran al guardar.
 - Un presupuesto decidido queda de solo lectura hasta reabrir la comparación.
 
+- **Eliminar** no se puede deshacer; pide confirmar antes.
+- Solo se elimina un presupuesto de una comparación abierta; en una decidida el aviso dice "Esta comparación ya está
+  decidida. Reábrela para cambiarla." Eliminar una comparación elimina también sus presupuestos.
+- Para una comparación nueva solo se ofrecen clientes activos, y para un presupuesto, proveedores de insumos activos e
+  insumos activos; al editar, los que ya tenía se ven con "(de baja)".
+
 ## Preguntas abiertas
 
 - Q19: si se compara con o sin IVA, en ARS o USD, y si hace falta el tipo de cambio del día para comparar monedas
@@ -110,3 +123,4 @@ antes. Las monedas nunca se convierten: si hay presupuestos en ARS y USD, la pan
 - Clave de producto: `input:<inputId>` o `text:<texto en minúsculas>`.
 - Tablas: `quote_comparisons`, `quotes`, `quote_lines`. Migración `011_providers_and_quotes.sql`.
 - Código: `web/app/backoffice/quotes.jsx`, `providers.mjs` (`comparisonTable`); dominio `QuoteComparisonService.cs`.
+- Borrado (round-polish S8): `DELETE /<ruta>/{id}?revision=n` para `quote-comparisons`, `quotes`. Pantalla: `record-actions.jsx` y `lifecycle.mjs`.

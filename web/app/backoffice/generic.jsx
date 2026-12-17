@@ -9,12 +9,16 @@ import { formFocus } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { PanelShowButton, PanelToggle, usePanelLayout } from './layout-controls.jsx';
+import { pickable, pickerLabel } from './lifecycle.mjs';
+import { RecordActions } from './record-actions.jsx';
 import { Busy, RecordList, SectionHeader, usePending } from './records.jsx';
 import { entityPickerWidth, optionLabel, recipeStages, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 
-// Planning and provenance sections that keep the earlier generic editor. `note` shows that engineer note at the top of
-// the form (round-density S15: Recetas and Líneas de receta share Q24 and its answers).
+// Planning sections that keep the earlier generic editor (Procedencia has its own, provenance.jsx). `note` shows that
+// engineer note at the top of the form (round-density S15: Recetas and Líneas de receta share Q24 and its answers). An
+// edited record shows "Más acciones" (round-polish S8): a recipe can be deactivated, reactivated or deleted; an area or a
+// recipe line deleted. The parent pickers of a new record offer active records only.
 export const genericGroups = {
   'plot-campaign-areas': {
     title: 'Superficie por campaña', singular: 'registro de superficie', area: true,
@@ -35,11 +39,6 @@ export const genericGroups = {
     parents: [{ group: 'recipes', key: 'recipeId', label: 'Receta' }],
     primaryLabel: row => `${row.productName} · ${row.doseValue} ${displayUnit(row.doseUnit)}`,
   },
-  'import-records': {
-    title: 'Procedencia', singular: 'registro de procedencia', readOnly: true, parents: [],
-    primaryLabel: row => `${row.entityType} · ${row.sourceReference}`,
-    secondaryLabel: row => row.verified ? 'Verificado' : 'Importado, sin verificar',
-  },
 };
 const emptyForm = { parents: {}, area: '', stage: 'presiembra', targetUse: '', responsibleEngineer: '', productName: '', doseValue: '', doseUnit: '' };
 const labelOf = (group, row) => genericGroups[group]?.primaryLabel(row) ?? rowLabel(group, row);
@@ -50,6 +49,7 @@ export default function GenericSection({ group, identity }) {
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loading, track] = usePending();
@@ -67,7 +67,7 @@ export default function GenericSection({ group, identity }) {
     finally { setLoaded(true); }
   })()), [group, meta, track]);
   useEffect(() => { refresh(); }, [refresh]);
-  // round-polish S9: the form can be pinned or hidden; editing a record opens a hidden one. Procedencia has no form.
+  // round-polish S9: the form can be pinned or hidden; editing a record opens a hidden one.
   const panel = usePanelLayout(group, { editing });
   const newTitle = `${meta.feminine ? 'Nueva' : 'Nuevo'} ${meta.singular}`;
 
@@ -82,7 +82,7 @@ export default function GenericSection({ group, identity }) {
       doseValue: meta.dose ? String(row.doseValue) : '',
       doseUnit: meta.dose ? row.doseUnit : '',
     }, row);
-    setError('');
+    setError(''); setNotice('');
   }
   async function save() {
     setBusy(true); setError('');
@@ -92,6 +92,7 @@ export default function GenericSection({ group, identity }) {
     if (meta.dose) { value.productName = form.productName.trim(); value.doseValue = Number(form.doseValue); value.doseUnit = form.doseUnit.trim(); }
     if (!editing) for (const parent of meta.parents) value[parent.key] = form.parents[parent.key];
     if (editing) value.revision = editing.revision;
+    setNotice('');
     try {
       await send(editing ? `${group}/${editing.id}` : group, editing ? 'PUT' : 'POST', value, identity.csrfToken);
       if (!editing) formFocus.request();
@@ -107,18 +108,26 @@ export default function GenericSection({ group, identity }) {
     const match = rows[parent.group]?.find(row => row.id === id);
     return match ? labelOf(parent.group, match) : 'Sin referencia';
   };
-  const parentsReady = meta.parents.every(parent => rows[parent.group]?.length);
+  const parentsReady = meta.parents.every(parent => pickable(rows[parent.group]).length);
+  // After "Dar de baja", "Reactivar" or "Eliminar" (S8): the list refreshes and the form starts a new record.
+  async function changed(message) {
+    setNotice(message);
+    await refresh();
+    start(emptyForm, null);
+  }
+  const recordName = record => `${meta.feminine ? 'la' : 'el'} ${meta.singular} ${meta.primaryLabel(record)}`;
   const text = (id, label, key, props = {}, words = {}) => <Field id={id} label={label} {...words}>
     <input id={id} value={form[key]} onChange={event => setForm({ ...form, [key]: event.target.value })} required {...props} /></Field>;
   return <>
     <SectionHeader identity={identity} title={meta.title} description={sectionDescriptions[group]} count={loaded ? list.length : undefined} />
+    {notice && <p className="bo-notice" role="status">{notice}</p>}
     {error && <p className="bo-error" role="alert">{error}</p>}
-    <Busy ready={loaded} busy={loading} label={`Cargando ${meta.title.toLowerCase()}…`} className={meta.readOnly ? 'bo-columns' : panel.columns}>
+    <Busy ready={loaded} busy={loading} label={`Cargando ${meta.title.toLowerCase()}…`} className={panel.columns}>
       <RecordList entity={group} title="Registros" rows={list} onRefresh={refresh} label={meta.primaryLabel} selectedId={editing?.id}
-        actions={meta.readOnly ? undefined : <PanelShowButton panel={panel} label={newTitle} />}
-        detail={meta.secondaryLabel ?? (row => `${meta.parents.map(parent => parentName(parent, row[parent.key])).join(' · ')} · Revisión ${row.revision}`)}
-        onEdit={meta.readOnly ? undefined : edit} empty={`Aún no hay ${meta.title.toLowerCase()}. Crea el primer registro desde el formulario.`} />
-      {!meta.readOnly && <section className="bo-editor"><h2>{editing ? `Editar ${meta.singular}` : newTitle}</h2>
+        actions={<PanelShowButton panel={panel} label={newTitle} />}
+        detail={row => `${meta.parents.map(parent => parentName(parent, row[parent.key])).join(' · ')} · Revisión ${row.revision}`}
+        onEdit={edit} empty={`Aún no hay ${meta.title.toLowerCase()}. Crea el primer registro desde el formulario.`} />
+      <section className="bo-editor"><h2>{editing ? `Editar ${meta.singular}` : newTitle}</h2>
         <ValidatedForm key={round} onSubmit={save}>
           <FormTopBar id={`bo-${group}-form`} title={editing ? `Editar ${meta.singular}` : newTitle} panelToggle={<PanelToggle panel={panel} />}
             dirty={dirty} canDiscard={Boolean(editing)} onDiscard={() => { start(emptyForm, null); setError(''); panel.settle(); }} busy={busy}
@@ -126,7 +135,7 @@ export default function GenericSection({ group, identity }) {
           {meta.note && <EngineerNote questionKey={meta.note} csrfToken={identity.csrfToken} />}
           {!editing && meta.parents.map(parent => <ComboField key={parent.key} id={`bo-parent-${parent.key}`} label={parent.label}
             width={entityPickerWidth(parent.group)} value={form.parents[parent.key] ?? ''} placeholder="Elige un registro"
-            options={(rows[parent.group] ?? []).map(option => ({ value: option.id, label: labelOf(parent.group, option) }))}
+            options={pickable(rows[parent.group]).map(option => ({ value: option.id, label: pickerLabel(labelOf(parent.group, option), option) }))}
             onChange={value => setForm(current => ({ ...current, parents: { ...current.parents, [parent.key]: value } }))} />)}
           {meta.area && text('bo-area', 'Superficie (ha)', 'area', { type: 'number', min: '0.0001', max: '99999999.9999', step: '0.0001' })}
           {meta.stage && <>
@@ -143,7 +152,10 @@ export default function GenericSection({ group, identity }) {
           <div className="bo-actions"><button type="submit" disabled={busy || (!editing && !parentsReady)}>{busy ? 'Guardando…' : editing ? 'Guardar cambios' : `Crear ${meta.singular}`}</button>
             {editing && <button type="button" onClick={() => { start(emptyForm, null); panel.settle(); }}>Cancelar</button>}</div>
           {!editing && !parentsReady && <p>Primero crea los registros relacionados: {meta.parents.map(parent => parent.label.toLowerCase()).join(', ')}.</p>}
-        </ValidatedForm></section>}
+        </ValidatedForm>
+        {editing && <RecordActions key={`${editing.id}-${editing.revision}`} entity={group} record={editing} name={recordName(editing)} csrfToken={identity.csrfToken}
+          disabled={busy} onDone={(action, result, message) => { panel.settle(); changed(message); }} />}
+      </section>
     </Busy>
   </>;
 }
