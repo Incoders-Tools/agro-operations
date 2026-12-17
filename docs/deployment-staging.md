@@ -9,11 +9,33 @@ variables (new secrets) and migrations. Secrets live only in Railway variables, 
 | Service | Source | Exposure | Notes |
 |---|---|---|---|
 | `Postgres` | Railway PostgreSQL template | Private network only (no TCP proxy) | Volume backups from the Railway dashboard or MCP. |
-| `api` | `Dockerfile` at the repository root, branch `main` | Private network only (no public domain) | Pre-deploy `dotnet AgroOperations.Api.dll migrate`; healthcheck `/api/v1/health`. |
-| `web` | `web/Dockerfile`, build context = repository root, branch `main` | Public Railway domain | Healthcheck `/backoffice`; proxies only `/api/v1` to the API. |
+| `api` | `Dockerfile` at the repository root, branch `staging` | Private network only (no public domain) | Pre-deploy `dotnet AgroOperations.Api.dll migrate`; healthcheck `/api/v1/health`. |
+| `web` | `web/Dockerfile`, build context = repository root, branch `staging` | Public Railway domain | Healthcheck `/backoffice`; proxies only `/api/v1` to the API. |
 
 The API must never get a public domain: it trusts the `X-Forwarded-For` value that the web proxy sets from Railway's
 edge `X-Real-IP` for login rate limits.
+
+## Branches and delivery
+
+Two long-lived branches, both protected on GitHub (no force push, no deletion, linear history):
+
+- `staging`: Railway `api` and `web` (environment `staging`) deploy every push to this branch automatically.
+- `main`: the default branch and the future production source. It always follows `staging`, so production starts
+  from the same history without a large catch-up.
+
+Delivery of a change:
+
+1. Work on a feature branch from `staging`; commit work units with their tests and docs.
+2. Before a migration that touches stored data, take a Railway volume backup of `Postgres` (and a local dump).
+3. Check that `origin/staging` is an ancestor of the branch, then fast-forward `staging` and push it:
+   `git switch staging && git merge --ff-only <branch> && git push origin staging`. Railway builds `api` (pre-deploy
+   `migrate`) and `web` from that commit.
+4. Confirm both deployments reach SUCCESS on that commit and that the served web carries the change.
+5. Fast-forward `main` to the same commit and push it: `git switch main && git merge --ff-only staging && git push
+   origin main`. `main` and `staging` point to the same commit after every delivery.
+
+Never force-push either branch. A manual redeploy by commit (`railway redeploy` with an explicit commit) is only a
+fallback when the automatic deployment cannot run.
 
 ## Variables
 
