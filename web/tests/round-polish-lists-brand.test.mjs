@@ -41,7 +41,7 @@ test('S10 one status pill helper: an imported order shows only "Importada, sin v
 test('S10 the order list, its cards and the detail render that one pill; no badge next to the status', () => {
   assert.match(orders, /export function OrderStatus\(\{ status \}\) \{\s*const pill = orderStatusPill\(status\);\s*return <span className=\{pill\.className\}>\{pill\.label\}<\/span>;/);
   assert.doesNotMatch(orders, /bo-imported-badge/);
-  assert.match(orders, /<td data-label="Estado"><OrderStatus status=\{order\.status\} \/><\/td>/);
+  assert.match(orders, /<td data-label="Estado" className="bo-nowrap"><OrderStatus status=\{order\.status\} \/><\/td>/);
 });
 
 test('S10 the notebook history and "Última orden" render that one pill', () => {

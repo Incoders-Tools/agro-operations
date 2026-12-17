@@ -27,8 +27,9 @@ const nameOf = (rows, id) => byId(rows, id)?.name;
 const printHref = id => `/backoffice/work-orders/${encodeURIComponent(id)}/print`;
 
 // Opens the print view in a new tab, so the list or detail keeps its state. Buscar lote uses it too (S8).
-export function PrintLink({ id, label }) {
-  return <a className="bo-print-link" href={printHref(id)} target="_blank" rel="noopener" aria-label={label}>Imprimir / PDF</a>;
+export function PrintLink({ id, label, compact = false }) {
+  return <a className="bo-print-link" href={printHref(id)} target="_blank" rel="noopener" aria-label={label}
+    title={compact ? 'Imprimir / PDF' : undefined}>{compact ? 'PDF' : 'Imprimir / PDF'}</a>;
 }
 
 /** The one status pill of an order (round-polish S10): an imported one shows only "Importada, sin verificar". */
@@ -533,7 +534,7 @@ export default function WorkOrdersSection({ identity, navigate }) {
         onOpenStaff={navigate && (() => navigate('staff'))} /></Busy>}
     {view.mode === 'detail' && <OrderDetail key={view.id} id={view.id} refs={refs} csrfToken={identity.csrfToken}
       onBack={() => show({ mode: 'list' })} onEdit={record => { formFocus.request(); show({ mode: 'form', record }); }} onChanged={loadOrders} />}
-    {view.mode === 'list' && <section className="bo-list" aria-label="Listado de órdenes de trabajo">
+    {view.mode === 'list' && <section className="bo-list bo-wo-list" aria-label="Listado de órdenes de trabajo">
       <div className="bo-section-head"><h2>Órdenes</h2><div>
         <button type="button" disabled={!refsReady} onClick={() => { formFocus.request(); show({ mode: 'form', record: null }); }}>Nueva orden</button>
         <button type="button" disabled={refsLoading || ordersLoading} onClick={() => { setNotice(''); loadOrders(); loadRefs(); }}>Actualizar</button>
@@ -562,12 +563,12 @@ export default function WorkOrdersSection({ identity, navigate }) {
             const firm = byId(refs['commercial-firms'], order.firmId);
             return <tr key={order.id}>
               <td data-label="Nº"><button type="button" className="bo-link" onClick={() => show({ mode: 'detail', id: order.id })}><Breakable text={orderLabel(firm, order.number)} /></button></td>
-              <td data-label="Fecha">{displayDate(order.issuedOn)}</td>
+              <td data-label="Fecha" className="bo-nowrap">{displayDate(order.issuedOn)}</td>
               <td data-label="Firma">{firm ? <Breakable text={firm.name} /> : 'Sin referencia'}</td>
               <td data-label="Labor">{laborLabel(byId(refs['labor-types'], order.laborTypeId))}</td>
               <td data-label="Campos">{fieldNames(refs.fields, order.fieldIds)}</td>
-              <td data-label="Estado"><OrderStatus status={order.status} /></td>
-              <td data-label="PDF"><PrintLink id={order.id} label={`Imprimir o guardar en PDF la orden ${orderLabel(firm, order.number)}`} /></td>
+              <td data-label="Estado" className="bo-nowrap"><OrderStatus status={order.status} /></td>
+              <td data-label="PDF"><PrintLink compact id={order.id} label={`Imprimir o guardar en PDF la orden ${orderLabel(firm, order.number)}`} /></td>
             </tr>;
           })}</tbody></table>}
       {orders.length > 0 && <div className="bo-wo-paging" id="bo-wo-paging">

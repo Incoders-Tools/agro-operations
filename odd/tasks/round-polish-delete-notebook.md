@@ -143,4 +143,10 @@ overflow, labels on one line, list and form side by side without page scroll at 
   theme-color. Found and fixed: React warned about an unstable server snapshot in the blocking overlay (32aa01e,
   guard test), Nuevo from a hidden panel did not focus the first field, Procedencia had the big header and a narrow
   column (both fixed and re-measured: focus on the first field, 1132 of 1180 px, 30 px title).
+- L5 (owner, 2026-12-17, verbatim): "Existen fechas dentro del listado de OT que estan haciendo saltos de lineas.
+  Deberiamos corregir eso y aprovechar el espacio. Si colapso el menu lateral se reacomoda, pero no deberia pasar
+  esto. Siempre deberia verse completo el valor. [captura] en tal caso reducimos el campo estado o la columna de
+  impresion PDF si es posible para ganar espacio." Done: OT list dates and the state pill never wrap, the print
+  column says "PDF" (full name kept for screen readers and as a tooltip), and the OT list uses the full width with the
+  compact header; checked at 1280, 1440 and 1920 with the menu open (no wrap, no page overflow).
 

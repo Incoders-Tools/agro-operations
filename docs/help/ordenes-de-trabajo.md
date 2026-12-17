@@ -135,7 +135,7 @@ El detalle muestra al **Ingeniero responsable** con su nombre, título y matríc
 
 **Imprimir o guardar en PDF**
 
-1. Pulsa **Imprimir / PDF** en el listado o en el detalle. Se abre en otra pestaña.
+1. Pulsa **PDF** en el listado (o **Imprimir / PDF** en el detalle). Se abre en otra pestaña.
 2. Sigue los pasos de la ayuda "Impresión de la OT".
 
 ## Reglas y validaciones
