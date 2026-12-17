@@ -86,3 +86,22 @@ export function focusFirstField(form) {
   field?.focus();
   return field;
 }
+
+/**
+ * Puts the cursor in the first field of the form `findForm()` returns, once it can take it: a side panel that just
+ * opened may render or slide in over the next frames, so the attempt repeats on `schedule` (a frame) up to `tries`
+ * times until the field holds the focus. Returns a function that cancels the pending attempt.
+ */
+export function focusFormWhenReady(findForm, { schedule, cancel, tries = 10 }) {
+  let pending = null;
+  let left = tries;
+  const attempt = () => {
+    pending = null;
+    const form = findForm();
+    const field = focusFirstField(form);
+    if (field && form.ownerDocument.activeElement === field) return;
+    if (--left > 0) pending = schedule(attempt);
+  };
+  attempt();
+  return () => { if (pending !== null) cancel(pending); pending = null; };
+}

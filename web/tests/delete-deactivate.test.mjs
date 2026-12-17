@@ -181,6 +181,16 @@ test('S12 Procedencia is its own full-width section with search, entity filter a
   assert.doesNotMatch(read('app/backoffice/generic.jsx'), /'import-records'/);
 });
 
+test('S12 Procedencia uses the whole main area with the compact header of the CRUD screens', () => {
+  const style = read('app/backoffice/style.css');
+  assert.match(style, /@media\(min-width:951px\)\{\.bo-main:has\(>\.bo-provenance\)\{padding:16px 24px 20px\}\}/);
+  // The same compact header rules (no kicker, 30 px title, two-line description) as the list-and-form sections.
+  const compact = '.bo-main:is(:has(>.bo-busy-zone>.bo-columns),:has(>.bo-provenance))>header';
+  for (const rule of ['{padding-bottom:10px;margin-bottom:12px;align-items:center}', ' .bo-kicker{display:none}', ' h1{font-size:30px}', ' p:last-child{margin-top:4px;font-size:13px']) {
+    assert.ok(style.includes(compact + rule), rule);
+  }
+});
+
 // Notebook import records
 
 test('the notebook reads only the open plot\'s import records', () => {

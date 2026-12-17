@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createBlocking } from '../app/backoffice/blocking.mjs';
-import { createFocusRequests, firstEditableId } from '../app/backoffice/focus-flow.mjs';
+import { createFocusRequests, firstEditableId, focusFormWhenReady } from '../app/backoffice/focus-flow.mjs';
 import {
   createLayoutPreference, emptyLayout, panelButtons, panelState, panelStep, readLayout, sectionLayout,
 } from '../app/backoffice/layout-preference.mjs';
@@ -130,6 +130,69 @@ test('S2 Nuevo, Editar, Descartar and a create ask for the focus; the top bar ta
   for (const file of ['users.jsx', 'soil-analyses.jsx', 'seed-analyses.jsx', 'quotes.jsx', 'orders.jsx']) {
     assert.match(read(`app/backoffice/${file}`), /formFocus\.request\(\)/, file);
   }
+});
+
+// A form stand-in: `fields` are { id, focusable } (a field that cannot take the focus yet ignores focus()).
+function fakeForm(fields) {
+  const document = { activeElement: null };
+  const elements = fields.map(field => ({
+    id: field.id, disabled: false, readOnly: false, closest: () => null, getClientRects: () => [{}],
+    focus() { if (field.focusable()) document.activeElement = this; },
+  }));
+  return { document, form: { ownerDocument: document, querySelectorAll: () => elements } };
+}
+function frames() {
+  const queue = [];
+  return {
+    schedule: run => queue.push(run), cancel: () => queue.splice(0),
+    flush(count = Infinity) { while (queue.length && count-- > 0) queue.shift()(); },
+    get pending() { return queue.length; },
+  };
+}
+
+test('S2 a panel that opens from hidden gets the cursor in its first field once its form can take it', () => {
+  const { document, form } = fakeForm([{ id: 'bo-contractors-name', focusable: () => true }, { id: 'other', focusable: () => true }]);
+  const clock = frames();
+  let mounted = false;
+  focusFormWhenReady(() => (mounted ? form : null), clock);
+  assert.equal(document.activeElement, null, 'nothing to focus before the panel renders');
+  mounted = true;
+  clock.flush();
+  assert.equal(document.activeElement?.id, 'bo-contractors-name');
+  assert.equal(clock.pending, 0, 'stops once the field has the focus');
+});
+
+test('S2 a field still sliding in (not focusable yet) is tried again; the attempts stop after a few frames or on cancel', () => {
+  let ready = false;
+  const { document, form } = fakeForm([{ id: 'first', focusable: () => ready }]);
+  const clock = frames();
+  focusFormWhenReady(() => form, clock);
+  clock.flush(2);
+  assert.equal(document.activeElement, null);
+  ready = true;
+  clock.flush();
+  assert.equal(document.activeElement?.id, 'first');
+
+  const never = fakeForm([{ id: 'first', focusable: () => false }]);
+  const limited = frames();
+  focusFormWhenReady(() => never.form, { ...limited, tries: 5 });
+  limited.flush(100);
+  assert.equal(limited.pending, 0, 'gives up');
+
+  const later = fakeForm([{ id: 'first', focusable: () => true }]);
+  const cancelled = frames();
+  let found = false;
+  const stop = focusFormWhenReady(() => (found ? later.form : null), cancelled);
+  stop();
+  found = true;
+  cancelled.flush();
+  assert.equal(later.document.activeElement, null, 'a cancelled attempt never moves the focus');
+});
+
+test('S2 opening the panel (Nuevo of a hidden panel) takes the focus request for the form already mounted in it', () => {
+  const controls = read('app/backoffice/layout-controls.jsx');
+  assert.match(controls, /formFocus\.take\(\)/, 'the panel takes the request when it opens');
+  assert.match(controls, /focusFormWhenReady\(/);
 });
 
 // S3: the notice under the top bar

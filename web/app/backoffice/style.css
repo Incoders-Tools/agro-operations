@@ -418,13 +418,13 @@
 @media(min-width:1200px){
   .bo-main:has(>.bo-busy-zone>.bo-columns){height:calc(var(--bo-vh) - var(--bo-topbar-h));display:flex;flex-direction:column;padding:16px 24px 20px}
   .bo-main:has(>.bo-busy-zone>.bo-columns)>*{flex:none}
-  .bo-main:has(>.bo-busy-zone>.bo-columns)>header{padding-bottom:10px;margin-bottom:12px;align-items:center}
-  .bo-main:has(>.bo-busy-zone>.bo-columns)>header .bo-kicker{display:none}
-  .bo-main:has(>.bo-busy-zone>.bo-columns)>header h1{font-size:30px}
-  .bo-main:has(>.bo-busy-zone>.bo-columns)>header p:last-child{margin-top:4px;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;
+  .bo-main:is(:has(>.bo-busy-zone>.bo-columns),:has(>.bo-provenance))>header{padding-bottom:10px;margin-bottom:12px;align-items:center}
+  .bo-main:is(:has(>.bo-busy-zone>.bo-columns),:has(>.bo-provenance))>header .bo-kicker{display:none}
+  .bo-main:is(:has(>.bo-busy-zone>.bo-columns),:has(>.bo-provenance))>header h1{font-size:30px}
+  .bo-main:is(:has(>.bo-busy-zone>.bo-columns),:has(>.bo-provenance))>header p:last-child{margin-top:4px;font-size:13px;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;
     -webkit-line-clamp:2;overflow:hidden}
   .bo-main:has(>.bo-busy-zone>.bo-columns)>.bo-breadcrumb ol{margin-bottom:12px}
-  .bo-main:has(>.bo-busy-zone>.bo-columns)>:is(.bo-notice,.bo-error){margin:0 0 12px}
+  .bo-main:is(:has(>.bo-busy-zone>.bo-columns),:has(>.bo-provenance))>:is(.bo-notice,.bo-error){margin:0 0 12px}
   .bo-main:has(>.bo-busy-zone>.bo-columns)>.bo-busy-zone{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
   .bo-busy-zone>.bo-columns{flex:1 1 auto;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:minmax(0,1fr);gap:24px;align-items:stretch}
   .bo-columns .bo-list,.bo-columns>.bo-editor,.bo-columns>.bo-side>.bo-editor{padding:18px 20px}
@@ -854,7 +854,9 @@
 .bo-show-inactive{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .bo-show-inactive input{width:18px;height:18px;margin:0;accent-color:var(--brand-primary)}
 .bo-app .bo-editor .bo-show-inactive input{margin:0}
-/* S12: Procedencia on the full width; the list rows read on one line, the cards fill the width. */
+/* S12: Procedencia on the full width, with the compact padding and header (S6 fit round, above) of the CRUD screens;
+   the list rows read on one line, the cards fill the width. */
+@media(min-width:951px){.bo-main:has(>.bo-provenance){padding:16px 24px 20px}}
 .bo-provenance-filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 @media(max-width:560px){.bo-provenance-filters{grid-template-columns:1fr}}
 .bo-provenance ul.bo-provenance-list:not(.bo-cards)>li{padding:10px 0}

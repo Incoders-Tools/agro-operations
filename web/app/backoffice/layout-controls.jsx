@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from './icons.jsx';
-import { formFocus } from './focus-flow.mjs';
+import { focusFormWhenReady, formFocus } from './focus-flow.mjs';
 import {
   createLayoutPreference, emptyLayout, panelButtons, panelColumnsClass, panelState, panelStep, sectionLayout, viewOptions,
 } from './layout-preference.mjs';
@@ -61,14 +61,21 @@ export function usePanelLayout(section, { editing } = {}) {
     if (next.stored !== stored) setPanel(next.stored);
     setOpen(next.open);
   };
-  // A panel that closes with the focus inside it hands the focus to "Nuevo ..." in the list header.
+  // A panel that opens on "Nuevo ..." keeps its new-record form mounted, so the form's top bar never takes the focus
+  // request: the panel takes it and puts the cursor in the first field once the form shows (S2). A panel that closes
+  // with the focus inside it hands the focus to "Nuevo ..." in the list header.
   const previous = useRef(state);
   useEffect(() => {
+    const opened = previous.current === 'hidden' && state !== 'hidden';
     const closed = previous.current !== 'hidden' && state === 'hidden';
     previous.current = state;
-    if (!closed) return;
+    if (opened && formFocus.take()) {
+      return focusFormWhenReady(() => panelForm(section), { schedule: requestAnimationFrame, cancel: cancelAnimationFrame });
+    }
+    if (!closed) return undefined;
     const active = document.activeElement;
     if (!active || active === document.body || active.closest('.bo-panel-hidden')) document.getElementById(`bo-panel-${section}-show`)?.focus();
+    return undefined;
   }, [state, section]);
   const visible = state !== 'hidden';
   return {
@@ -76,6 +83,9 @@ export function usePanelLayout(section, { editing } = {}) {
     open: () => step('open'), pin: () => step('pin'), unpin: () => step('unpin'), hide: () => step('hide'), settle: () => step('settle'),
   };
 }
+
+// The form of a visible panel: the one whose top bar carries the panel's own controls (PanelToggle).
+const panelForm = section => document.querySelector(`#bo-panel-${section}-pin, #bo-panel-${section}-unpin`)?.closest('form') ?? null;
 
 /**
  * The panel's own controls, in its top bar (FormTopBar `panelToggle`): "Fijar formulario" and "Ocultar formulario"
