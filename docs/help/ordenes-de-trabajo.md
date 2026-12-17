@@ -3,7 +3,7 @@ screen: ordenes-de-trabajo
 title: Órdenes de trabajo
 summary: Alta, búsqueda, edición, cierre e impresión de las órdenes de trabajo (OT), numeradas por firma comercial.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [impresion-ot, clientes, lotes, labores, etapas, contratistas, insumos, personal, campanas, cultivos]
 ---
 
@@ -46,7 +46,7 @@ los lotes de la OT.
 | Emitida | Recién emitida. Es el único estado que se puede editar, marcar realizada o cancelar. |
 | Realizada | La labor se hizo. Ya no se puede editar. |
 | Cancelada | Anulada con un motivo. Conserva su número y sigue en el listado; el PDF dice ANULADA. |
-| Importada | Copia de una orden de la planilla de registros, con su número original. Lleva la marca **Importada, sin verificar**: nadie la revisó todavía. No se puede editar, marcar realizada ni cancelar, y no cuenta como pendiente. |
+| Importada | Copia de una orden de la planilla de registros, con su número original. Su etiqueta dice **Importada, sin verificar** (una sola etiqueta): nadie la revisó todavía. No se puede editar, marcar realizada ni cancelar, y no cuenta como pendiente. |
 
 **Numeración por firma**: cada firma comercial numera sus OT en forma consecutiva. Un número nunca se reutiliza ni se
 saltea, aunque la OT se cancele. El próximo número de cada firma se ve y se ajusta en Clientes (firma comercial,
@@ -108,7 +108,9 @@ acepta se reemplazan por `-`.
    cambiar el orden el listado vuelve a empezar desde el principio. Sin elegir nada, el listado va de la más nueva a
    la más antigua.
 3. Con **Vista** puedes ver las órdenes como **Lista** (tabla) o como **Tarjetas**. En tarjetas no hay encabezados:
-   ordena con **Ordenar por**, que ofrece las mismas columnas en los dos sentidos. Tu elección de vista se guarda
+   ordena con **Ordenar por**, que ofrece las mismas columnas en los dos sentidos. Cada tarjeta muestra los nombres
+   de los datos en una columna y los valores, también el estado, alineados en la otra; un nombre largo pasa a la línea
+   siguiente entre palabras o después de un guion bajo, nunca en medio de una palabra. Tu elección de vista se guarda
    para tu usuario.
 
 **Editar una OT emitida**

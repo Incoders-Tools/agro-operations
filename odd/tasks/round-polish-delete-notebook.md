@@ -74,7 +74,7 @@ overflow, labels on one line, list and form side by side without page scroll at 
 - T1 (S8 API, S12 API): migration 018 (active flags), delete and deactivate routes, import-records paging. worker | done
 - T2 (S1, S2, S3, S5, S9, S13): shell and form behaviour. worker | done
 - T3 (S8 web, S12 web): delete, deactivate and reactivate UI; Procedencia paging. worker | done
-- T4 (S4, S10, S11, S14): lists, pills, cards, brand mark. worker
+- T4 (S4, S10, S11, S14): lists, pills, cards, brand mark. worker | done
 - T5 (S6): dashboard layout. worker
 - T6 (S7): notebook density, collapsible explorer, view modes, notes. worker
 - T7: verify API, browser check, backups, push, deploy api and web by commit, staging check.

@@ -10,7 +10,7 @@
 .ot-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--brand-primary);padding-bottom:10px}
 .ot-head h1{font-family:var(--brand-font);font-size:26px;letter-spacing:.04em;margin:0;color:var(--brand-ink)}
 .ot-mark{margin:0;font-family:var(--brand-font);font-size:12px;letter-spacing:.12em;color:var(--brand-primary)}
-.ot-mark span{color:var(--brand-accent);font-size:18px}
+.ot-mark .bo-brand-mark{display:inline-block;color:var(--brand-accent);font-size:18px;vertical-align:-.2em}
 .ot-void{margin:0;border:3px solid var(--brand-danger);color:var(--brand-danger);padding:10px 14px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 .ot-void strong{font-family:var(--brand-font);font-size:24px;letter-spacing:.2em}
 .ot-cancelled::after{content:'ANULADA';position:absolute;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);font-family:var(--brand-font);font-size:clamp(48px,14vw,110px);letter-spacing:.15em;color:var(--brand-danger);opacity:.13;pointer-events:none;white-space:nowrap}

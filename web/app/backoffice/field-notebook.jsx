@@ -1,10 +1,12 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeToggle, UserMenu } from './account.jsx';
 import { api } from './api.mjs';
+import { BrandMark } from './brand-mark.jsx';
+import { Breakable } from './breakable.jsx';
 import {
-  breakParts, currentState, entryTypes, importedRotations, notebookPlotRow, notebookPlotsSection, notebookTimeline, orderEntry, orderStatusSummary,
+  currentState, entryTypes, importedRotations, notebookPlotRow, notebookPlotsSection, notebookTimeline, orderEntry, orderStatusPill, orderStatusSummary,
   plotIdFromSearch, plotStamp, searchWithPlot, unverifiedLabel,
 } from './field-notebook.mjs';
 import { HelpButton, HelpPanel } from './help-panel.jsx';
@@ -34,11 +36,6 @@ const emptyHistory = {
 
 const locationWith = plotId => `${window.location.pathname}${searchWithPlot(window.location.search, plotId)}${window.location.hash}`;
 
-/** A name that wraps at its spaces and after its underscores, hyphens and slashes, never inside a word (S3). */
-function Breakable({ text }) {
-  const parts = breakParts(text);
-  return parts.map((part, n) => <Fragment key={n}>{part}{n < parts.length - 1 && <wbr />}</Fragment>);
-}
 
 /** The references every plot page uses, read once when the first plot opens. */
 async function readRefs() {
@@ -47,9 +44,11 @@ async function readRefs() {
   return { firms, campaigns, crops, labors, stages, contractors, inputs, labs };
 }
 
-// The status pill of an order and, for an imported one, the "Importada, sin verificar" badge (S3).
-const StatusPill = ({ entry }) => <><span className={`bo-status bo-status-${entry.status}`}>{entry.statusLabel}</span>
-  {entry.badge && <> <span className="bo-nb-unverified">{entry.badge}</span></>}</>;
+// The one status pill of an order (round-polish S10): an imported one shows only "Importada, sin verificar".
+const StatusPill = ({ entry }) => {
+  const pill = orderStatusPill(entry.status);
+  return <span className={pill.className}>{pill.label}</span>;
+};
 
 // One card under the order paper: its title and its content, a loader while its data arrives.
 function StateCard({ id, title, ready, label, children }) {
@@ -185,11 +184,11 @@ function PlotPage({ entry, refs, imports, onBack, focusOnOpen }) {
           <span aria-hidden="true"> · </span>{!refsReady && !refsFailed ? 'Firma: cargando…' : firms.length ? <>Firma: <Breakable text={firms.join(', ')} /></> : 'Sin firma'}</p>
       </div>
       <p className="bo-nb-stamp" id="bo-nb-stamp">
-        {!cropReady ? <span aria-hidden="true">✳</span> : <>
+        {!cropReady ? <span aria-hidden="true"><BrandMark /></span> : <>
           <span className="bo-nb-stamp-label">{stamp.campaign ? 'Campaña' : 'Sin campaña'}</span>
           {stamp.campaign && <span className="bo-nb-stamp-campaign">{stamp.campaign}</span>}
           {stamp.note && <span className="bo-nb-stamp-note">{stamp.note}</span>}
-          <span aria-hidden="true">✳</span></>}
+          <span aria-hidden="true"><BrandMark /></span></>}
       </p>
     </div>
     <dl className="bo-nb-facts" id="bo-nb-facts">
@@ -362,7 +361,7 @@ export default function FieldNotebookSection() {
 export function FieldNotebookApp({ identity, busy, onAccount, onLogout, notices = [] }) {
   return <div className="bo-nbapp">
     <header className="bo-nb-topbar">
-      <a className="bo-nb-brand" href="/cuaderno"><span className="bo-nb-brandmark" aria-hidden="true">✳</span>
+      <a className="bo-nb-brand" href="/cuaderno"><span className="bo-nb-brandmark" aria-hidden="true"><BrandMark /></span>
         <span className="bo-nb-brand-text"><span>CUADERNO</span> <strong>DE CAMPO</strong></span></a>
       <div className="bo-nb-topbar-actions">
         <a className="bo-nb-exit" id="bo-nb-exit" href="/backoffice" title="Volver al sistema"><Icon name="back" size={18} /><span>Volver al sistema</span></a>

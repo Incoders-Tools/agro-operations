@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, sessionEndedMessage } from './api.mjs';
 import { brandName, brandTagline } from './brand.mjs';
+import { BrandMark } from './brand-mark.jsx';
 import { HelpButton, HelpPanel, HelpProvider } from './help-panel.jsx';
 import { displayUnit } from './units.mjs';
 import { cropLabel, displayDate, documentTitle, formatAmount, importedBadge, isImported, printResponsible, productLabel } from './work-orders.mjs';
@@ -44,7 +45,7 @@ export default function WorkOrderPrint({ id }) {
   const responsible = printResponsible(order);
   return <HelpProvider sectionKey="impresion-ot"><main className="ot-page">{toolbar}
     <article className={cancelled ? 'ot-sheet ot-cancelled' : 'ot-sheet'} aria-label={`Orden de trabajo Nº ${order.number}`}>
-      <header className="ot-head"><p className="ot-mark"><span aria-hidden="true">✳</span> {brandName} · {brandTagline}</p><h1>ORDEN DE TRABAJO</h1></header>
+      <header className="ot-head"><p className="ot-mark"><BrandMark /> {brandName} · {brandTagline}</p><h1>ORDEN DE TRABAJO</h1></header>
       {cancelled && <p className="ot-void" role="note"><strong>ANULADA</strong>{order.cancelReason && <span>Motivo: {order.cancelReason}</span>}</p>}
       {isImported(order.status) && <p className="ot-note" role="note" id="ot-imported">{importedBadge}: copia de la planilla de registros.</p>}
 

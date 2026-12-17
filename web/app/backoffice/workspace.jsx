@@ -5,6 +5,7 @@ import { AccountSection, ThemeToggle, UserMenu, useThemeConnection } from './acc
 import { canManageAccounts, loginMode, loginPayload } from './accounts.mjs';
 import { api, passwordChangeEvent, sessionEndedMessage, sessionGate } from './api.mjs';
 import { brandName, brandTagline } from './brand.mjs';
+import { BrandMark } from './brand-mark.jsx';
 import { BusinessDocSection } from './business-doc.jsx';
 import { businessDocs } from './business/document.mjs';
 import CatalogSection from './catalogs.jsx';
@@ -151,7 +152,7 @@ function MenuDrawer({ open, onClose, children }) {
     <div className="bo-drawer-backdrop" aria-hidden="true" onClick={onClose} />
     <div ref={panel} id="bo-drawer" className="bo-sidebar bo-drawer" role="dialog" aria-modal="true" aria-label="Menú" onKeyDown={onKeyDown}>
       <div className="bo-sidebar-head">
-        <div className="bo-mark"><span aria-hidden="true">✳</span><strong>{brandName}</strong><small>{brandTagline}</small></div>
+        <div className="bo-mark"><span aria-hidden="true"><BrandMark /></span><strong>{brandName}</strong><small>{brandTagline}</small></div>
         <button type="button" id="bo-drawer-close" className="bo-drawer-close" aria-label="Cerrar menú" title="Cerrar menú" onClick={onClose}>
           <Icon name="close" /></button>
       </div>
@@ -308,7 +309,7 @@ export default function Backoffice({ entry }) {
   const accounts = mode === 'accounts';
   // The login screen keeps its own basic help (ingresar, S4) as a link under the form.
   if (!identity) return <HelpProvider sectionKey={loginHelpKey}><main className="bo-login">
-    <div className="bo-login-panel"><span className="bo-symbol" aria-hidden="true">✳</span><p className="bo-kicker">{brandName} · {brandTagline}</p>
+    <div className="bo-login-panel"><span className="bo-symbol" aria-hidden="true"><BrandMark /></span><p className="bo-kicker">{brandName} · {brandTagline}</p>
       <h1>Tu espacio de trabajo</h1>
       <p>{accounts ? 'Este registro es privado. Ingresa con el email y la contraseña de tu cuenta.'
         : 'Este registro es privado. Usa el administrador local temporal para consultar o cargar información.'}</p>
@@ -327,7 +328,7 @@ export default function Backoffice({ entry }) {
 
   // railway-staging S2: a temporary password is changed before anything else opens.
   if (identity.mustChangePassword) return <HelpProvider sectionKey={loginHelpKey}><main className="bo-login">
-    <div className="bo-login-panel"><span className="bo-symbol" aria-hidden="true">✳</span><p className="bo-kicker">{brandName} · {identity.email}</p>
+    <div className="bo-login-panel"><span className="bo-symbol" aria-hidden="true"><BrandMark /></span><p className="bo-kicker">{brandName} · {identity.email}</p>
       <h1>Cambia tu contraseña temporal</h1>
       <p>Ingresaste con una contraseña temporal. Elige una propia para entrar al backoffice; la temporal deja de servir.</p>
       <PasswordChangeForm identity={identity} idPrefix="bo-forced-password" currentLabel="Contraseña temporal" submitLabel="Cambiar y entrar"
@@ -350,7 +351,7 @@ export default function Backoffice({ entry }) {
   return <HelpProvider sectionKey={helpKeyFor(section)}><div className={rail ? 'bo-app bo-rail' : 'bo-app'}>
     <aside className="bo-sidebar">
       <div className="bo-sidebar-head">
-        <div className="bo-mark"><span aria-hidden="true">✳</span><strong>{brandName}</strong><small>{brandTagline}</small></div>
+        <div className="bo-mark"><span aria-hidden="true"><BrandMark /></span><strong>{brandName}</strong><small>{brandTagline}</small></div>
         <button type="button" id="bo-rail-toggle" className="bo-rail-toggle" aria-controls="bo-nav" aria-expanded={!rail} aria-label={menuLabel}
           title={menuLabel} onClick={() => { setRail(!rail); setFlyout(null); }}><Icon name={rail ? 'menu-expand' : 'menu-collapse'} /></button>
       </div>
@@ -371,7 +372,7 @@ export default function Backoffice({ entry }) {
       <header className="bo-topbar" aria-label="Ayuda y cuenta">
         <button ref={menuButton} type="button" id="bo-menu-button" className="bo-menu-button" aria-label="Abrir menú" title="Abrir menú"
           aria-expanded={drawer} aria-controls="bo-drawer" aria-haspopup="dialog" onClick={() => setDrawer(true)}><Icon name="menu" size={22} /></button>
-        <p className="bo-topbar-brand"><span aria-hidden="true">✳</span>{brandName}</p>
+        <p className="bo-topbar-brand"><span aria-hidden="true"><BrandMark /></span>{brandName}</p>
         <p className="bo-topbar-context">{activeGroup && <span>{navigationGroups.find(group => group.key === activeGroup).title}</span>}{titleOf(section)}</p>
         <div className="bo-topbar-actions">
           <HelpButton />

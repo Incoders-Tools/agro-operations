@@ -3,7 +3,7 @@ screen: cuaderno-de-campo
 title: Cuaderno de campo
 summary: El estado actual y el historial de cada lote (órdenes, cultivos, análisis de suelo y rotaciones importadas), pensado para consultarlo desde el celular en el campo.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [buscar-lote, lotes, ordenes-de-trabajo, impresion-ot, analisis-de-suelo, procedencia]
 ---
 
@@ -40,7 +40,7 @@ Tipos de entrada del **Historial**:
 
 | Entrada | Qué significa |
 | --- | --- |
-| Orden de trabajo | Una orden que incluye el lote: fecha, número, labor, etapa, contratista, estado, ha trabajadas en este lote y los productos con su dosis por ha y su total en el lote (y en la orden, si tiene varios lotes). Incluye **Imprimir / PDF**. Una orden copiada de la planilla de registros tiene el estado **Importada** y la marca **Importada, sin verificar**. |
+| Orden de trabajo | Una orden que incluye el lote: fecha, número, labor, etapa, contratista, estado, ha trabajadas en este lote y los productos con su dosis por ha y su total en el lote (y en la orden, si tiene varios lotes). Incluye **Imprimir / PDF**. Una orden copiada de la planilla de registros muestra una sola etiqueta de estado: **Importada, sin verificar**. |
 | Cultivo | Un cultivo cargado para el lote en una campaña: posición, uso (renta o servicio), variedad y rendimientos. Se ubica al final de su campaña. |
 | Análisis de suelo | Un análisis del lote: fecha de muestreo, laboratorio, campaña, método y sus resultados. |
 | Rotación importada | El texto de la columna de campaña de la planilla importada (por ejemplo "TRIGO/SOJA" en "CAMPAÑA 22-23"). Lleva la marca **Importado, sin verificar**: nadie lo revisó todavía. |

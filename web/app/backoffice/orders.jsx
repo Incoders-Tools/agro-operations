@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { api, apiPage, send } from './api.mjs';
+import { Breakable } from './breakable.jsx';
 import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx';
 import { focusNextEmpty, formFocus, submitButton } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
@@ -9,13 +10,13 @@ import { ValidatedForm } from './form-validation.jsx';
 import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { pickable, pickerLabel } from './lifecycle.mjs';
 import { Busy, Loading, SectionHeader, usePending } from './records.jsx';
-import { fieldPlotCount, optionLabel, rowLabel } from './schema.mjs';
+import { fieldPlotCount, rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 import {
-  clientFirms, costTotals, defaultOrderSort, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, importedBadge, isImported,
+  clientFirms, costTotals, defaultOrderSort, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, isImported,
   laborLabel, laborOptionGroups, lineCost, lineTotal, newLine, nextOrderSort, orderFromRecord, orderLabel, orderPageSize, orderPagesIdle, orderPagesReducer,
-  orderPagesView, orderPayload, orderQuery, orderSortColumns, orderSortOptions, plotCropPrefill, plotGroups, readOrderSortOption, responsibleLabel,
-  responsibleNote, sortState, statusFilters, statuses, workedTotal, formatAmount } from './work-orders.mjs';
+  orderPagesView, orderPayload, orderQuery, orderSortColumns, orderStatusPill, orderSortOptions, plotCropPrefill, plotGroups, readOrderSortOption, responsibleLabel,
+  responsibleNote, sortState, statusFilters, workedTotal, formatAmount } from './work-orders.mjs';
 
 // Catalogs the list, form and detail resolve ids against; firms come back with their next work order number. The
 // responsible engineer is chosen among the active engineers of the staff (S3).
@@ -30,10 +31,10 @@ export function PrintLink({ id, label }) {
   return <a className="bo-print-link" href={printHref(id)} target="_blank" rel="noopener" aria-label={label}>Imprimir / PDF</a>;
 }
 
-/** The status pill, followed by the "Importada, sin verificar" badge for an imported order (S3). Cuaderno and Buscar lote use it too. */
+/** The one status pill of an order (round-polish S10): an imported one shows only "Importada, sin verificar". */
 export function OrderStatus({ status }) {
-  return <><span className={`bo-status bo-status-${status}`}>{optionLabel(statuses, status)}</span>
-    {isImported(status) && <> <span className="bo-imported-badge">{importedBadge}</span></>}</>;
+  const pill = orderStatusPill(status);
+  return <span className={pill.className}>{pill.label}</span>;
 }
 
 function Readout({ label, children }) {
@@ -560,9 +561,9 @@ export default function WorkOrdersSection({ identity, navigate }) {
           <tbody>{orders.map(order => {
             const firm = byId(refs['commercial-firms'], order.firmId);
             return <tr key={order.id}>
-              <td data-label="Nº"><button type="button" className="bo-link" onClick={() => show({ mode: 'detail', id: order.id })}>{orderLabel(firm, order.number)}</button></td>
+              <td data-label="Nº"><button type="button" className="bo-link" onClick={() => show({ mode: 'detail', id: order.id })}><Breakable text={orderLabel(firm, order.number)} /></button></td>
               <td data-label="Fecha">{displayDate(order.issuedOn)}</td>
-              <td data-label="Firma">{firm?.name ?? 'Sin referencia'}</td>
+              <td data-label="Firma">{firm ? <Breakable text={firm.name} /> : 'Sin referencia'}</td>
               <td data-label="Labor">{laborLabel(byId(refs['labor-types'], order.laborTypeId))}</td>
               <td data-label="Campos">{fieldNames(refs.fields, order.fieldIds)}</td>
               <td data-label="Estado"><OrderStatus status={order.status} /></td>

@@ -1,6 +1,6 @@
 // Pure work order (OT) helpers: form state, request payloads and the live totals shown before the server stores them.
 
-import { fold, laborGroups } from './schema.mjs';
+import { fold, laborGroups, optionLabel } from './schema.mjs';
 
 export const statuses = [
   { value: 'emitida', label: 'Emitida' },
@@ -23,6 +23,14 @@ export const statusFilters = [
  */
 export const importedBadge = 'Importada, sin verificar';
 export const isImported = status => status === 'importada';
+
+/**
+ * round-density S2, round-polish S10: the one status pill of an order wherever it shows (list, cards, detail, Buscar lote,
+ * notebook): an imported order shows only "Importada, sin verificar" (its status says the same), any other status its
+ * own label.
+ */
+export const orderStatusPill = status => isImported(status) ? { label: importedBadge, className: 'bo-imported-badge' }
+  : { label: optionLabel(statuses, status), className: `bo-status bo-status-${status}` };
 /** Only an emitida order can be edited, completed or cancelled; the API answers 409 for any other. */
 export const editableOrder = status => status === 'emitida';
 

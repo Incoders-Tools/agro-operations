@@ -6,7 +6,7 @@ import { formatNumber, samplingMethods } from './analyses.mjs';
 import { plotAreaLabel, soilHighlights } from './plot-search.mjs';
 import { fold, optionLabel, roles } from './schema.mjs';
 import { displayUnit } from './units.mjs';
-import { displayDate, formatAmount, importedBadge, isImported, laborLabel, lineTotal, orderLabel, productLabel, statuses } from './work-orders.mjs';
+import { displayDate, formatAmount, importedBadge, isImported, laborLabel, lineTotal, orderLabel, orderStatusPill, productLabel, statuses } from './work-orders.mjs';
 
 const text = value => value == null ? '' : String(value);
 const byId = (rows, id) => (rows ?? []).find(row => row.id === id);
@@ -117,12 +117,8 @@ export function orderEntry(order, plotId, refs) {
 /** round-density S2: the Nº of an order listing, the number first: "Nº 12 · FIRM" ("Nº 12" without a firm). */
 export const orderNumberLabel = (firm, number) => firm?.name ? `Nº ${number} · ${firm.name}` : `Nº ${number}`;
 
-/**
- * round-density S2: the one status pill of an order listing: an imported order shows only "Importada, sin verificar"
- * (its status says the same), any other status its own label.
- */
-export const orderStatusPill = status => isImported(status) ? { label: importedBadge, className: 'bo-imported-badge' }
-  : { label: optionLabel(statuses, status), className: `bo-status bo-status-${status}` };
+/** round-density S2: the one status pill of an order listing lives in work-orders.mjs (round-polish S10). */
+export { orderStatusPill };
 
 /**
  * round-density S2: an order's products (orderEntry) in one short line, the first `max` with their dose and "+N" for the

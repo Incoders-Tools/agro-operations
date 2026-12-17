@@ -162,9 +162,9 @@ test('S5 the notebook rows keep the code, name, field · client, area and arrow 
 test('S2 S5 S19 the help of Buscar lote and Cuaderno de campo describe the new listings', () => {
   const help = file => read(`../docs/help/${file}`);
   const lot = help('buscar-lote.md');
-  assert.match(lot, /^reviewed: 2026-12-16$/m);
+  assert.match(lot, /^reviewed: 2026-12-17$/m, 'reviewed again by round-polish T4');
   for (const words of ['Insumos', 'Cargar más', '**Vista**', '**Lista**', '**Tarjetas**', '+2']) assert.ok(lot.includes(words), words);
   const notebook = help('cuaderno-de-campo.md');
-  assert.match(notebook, /^reviewed: 2026-12-16$/m);
+  assert.match(notebook, /^reviewed: 2026-12-17$/m, 'reviewed again by round-polish T4');
   for (const words of ['**Vista**', '**Lista**', '**Tarjetas**', 'superficie']) assert.ok(notebook.includes(words), words);
 });

@@ -69,6 +69,10 @@
 /* import-historical-orders S3: an imported order, plus the "Importada, sin verificar" badge (outlined, so it never reads as a second status). */
 .bo-status-importada{background:var(--brand-warning-bg);color:var(--brand-warning-ink)}
 .bo-imported-badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap;color:var(--brand-warning-ink);border:1px dashed var(--brand-warning-line)}
+/* round-polish S10: an order shows one pill; pills that do sit side by side keep an 8 px gap. */
+:is(.bo-status,.bo-imported-badge,.bo-nb-unverified,.bo-badge)+:is(.bo-status,.bo-imported-badge,.bo-nb-unverified,.bo-badge){margin-left:8px}
+/* round-polish S14: the brand mark (brand-mark.jsx), 1em square, sits on the text like the glyph it replaces. */
+.bo-brand-mark{display:inline-block;flex:none;vertical-align:-.125em}
 @media(max-width:950px){.bo-line{grid-template-columns:repeat(2,minmax(0,1fr))}.bo-line>.bo-field:first-child{grid-column:1/-1}}
 @media(max-width:560px){.bo-line{grid-template-columns:1fr;border:1px solid var(--brand-line-soft);padding:14px;background:var(--brand-paper)}.bo-line>*{grid-column:1/-1}
 .bo-group{padding:14px}.bo-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -645,8 +649,11 @@
 .bo-table.bo-table-cards,.bo-table.bo-table-cards tbody{display:block}
 .bo-table.bo-table-cards thead{display:none}
 .bo-app .bo-table.bo-table-cards tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));grid-auto-rows:1fr;gap:12px}
-.bo-table.bo-table-cards tr{display:grid;align-content:start;gap:6px;min-width:0;padding:14px;border:1px solid var(--brand-line);border-radius:6px;background:var(--brand-paper)}
-.bo-table.bo-table-cards td{display:grid;grid-template-columns:minmax(80px,max-content) minmax(0,1fr);gap:8px;padding:0;border:0;text-align:left;white-space:normal}
+.bo-table.bo-table-cards tr{display:grid;grid-template-columns:minmax(80px,max-content) minmax(0,1fr);align-content:start;gap:6px 8px;min-width:0;padding:14px;border:1px solid var(--brand-line);border-radius:6px;background:var(--brand-paper)}
+/* round-polish S11: every row of a card shares the card's two columns (subgrid), so labels and values line up; a value
+   wraps at word boundaries (names offer a break after each underscore, Breakable), never inside a word. */
+.bo-table.bo-table-cards td{display:grid;grid-template-columns:minmax(80px,max-content) minmax(0,1fr);grid-column:1/-1;grid-template-columns:subgrid;gap:8px;padding:0;border:0;text-align:left;white-space:normal;overflow-wrap:break-word;word-break:normal}
+.bo-table.bo-table-cards td>:is(.bo-status,.bo-imported-badge,.bo-lot-pills){grid-column:2;justify-self:start;align-self:start;max-width:100%}
 .bo-table.bo-table-cards td::before{content:attr(data-label);font-size:12px;font-weight:700;color:var(--brand-label)}
 /* S17: the OT column headers are buttons; the sorted one carries its arrow (and aria-sort on the th). */
 .bo-app .bo-table th .bo-sort{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:700;
@@ -680,10 +687,13 @@
 .bo-lot-bar .bo-lot-count{margin:0}
 .bo-app .bo-lot-results.bo-lot-list{grid-template-columns:minmax(0,1fr);gap:6px}
 .bo-lot-list .bo-lot-card{min-height:52px;padding:8px 14px}
+/* round-polish S4: from 700 px every row shares the list's three columns (subgrid through the item and its button), so
+   field · client starts and ends at the same x on every row and reads centred in its column. */
 @media(min-width:700px){
-  .bo-app .bo-lot-results.bo-lot-list{grid-template-columns:minmax(0,1fr)}
-  .bo-lot-list .bo-lot-card{grid-template-columns:minmax(0,2fr) minmax(0,2fr) auto}
-  .bo-lot-list .bo-lot-card small{grid-column:2;grid-row:1}
+  .bo-app .bo-lot-results.bo-lot-list{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;column-gap:0}
+  .bo-app .bo-lot-list>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid}
+  .bo-lot-list .bo-lot-card{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 8em;grid-column:1/-1;grid-template-columns:subgrid;column-gap:16px}
+  .bo-lot-list .bo-lot-card small{grid-column:2;grid-row:1;text-align:center}
   .bo-lot-list .bo-lot-area{grid-column:3;grid-row:1}
 }
 /* round-density T4 S2 (odd/tasks/round-density-notes-dashboard.md): the plot detail of Buscar lote. Data, crops and soil
@@ -714,7 +724,7 @@
 .bo-lot-orders-table td{overflow-wrap:normal;word-break:normal;min-width:0}
 .bo-lot-clip{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* One status pill per order ("Importada, sin verificar" alone for an imported one), so every row is one line. */
-.bo-lot-pills{display:flex;flex-wrap:nowrap;gap:4px;min-width:0}
+.bo-lot-pills{display:flex;flex-wrap:nowrap;gap:8px;min-width:0}
 .bo-lot-pills>span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 /* The Nº: the number first and bold, then the firm, muted, the only part cut with an ellipsis (table and cards). */
 .bo-lot-number{display:flex;align-items:baseline;min-width:0;white-space:nowrap}

@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { brandName, brandTagline } from './brand.mjs';
+import { BrandMark } from './brand-mark.jsx';
 import { activeHeading, businessDocs, nearestScrollTop, plainText, tableOfContents, tocTrail } from './business/document.mjs';
 import { parseFrontMatter, parseMarkdown } from './markdown.mjs';
 import { renderMarkdown } from './markdown-render.mjs';
@@ -182,7 +183,7 @@ export function BusinessDocPrint({ docKey }) {
         : doc.status === 'missing' ? <p role="alert">El documento todavía no está disponible.</p>
           : <p role="alert">No se pudo cargar el documento. Actualiza la página e intenta de nuevo.</p>}</div>
       : <article className="ot-sheet bd-sheet" aria-label={title}>
-        <header className="ot-head"><p className="ot-mark"><span aria-hidden="true">✳</span> {brandName} · {brandTagline}</p><p className="bd-sheet-kind">DOCUMENTACIÓN</p></header>
+        <header className="ot-head"><p className="ot-mark"><BrandMark /> {brandName} · {brandTagline}</p><p className="bd-sheet-kind">DOCUMENTACIÓN</p></header>
         <section className="bd-cover" aria-label="Portada">
           <h1>{title}</h1>
           {meta.summary && <p className="bd-cover-summary">{meta.summary}</p>}
