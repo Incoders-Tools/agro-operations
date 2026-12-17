@@ -293,7 +293,7 @@ test('S22 tablero.md follows the help format, explains the period rule and the u
   const { meta, body } = parseFrontMatter(readFileSync(file, 'utf8'));
   assert.equal(meta.screen, 'tablero');
   assert.equal(meta.title, 'Tablero');
-  assert.equal(meta.reviewed, '2026-12-16');
+  assert.equal(meta.reviewed, '2026-12-17');
   for (const words of ['dato de ejemplo', '1 de julio', '30 de junio', 'Período A', 'Período B', 'Otros', 'Ver datos', 'L', 'kg']) assert.ok(body.includes(words), words);
   assert.match(readFileSync(path.join(helpDir, 'README.md'), 'utf8'), /\| `dashboard` \| `tablero` \|/);
   assert.match(readFileSync(path.join(helpDir, 'index.md'), 'utf8'), /\| \[tablero\]\(tablero\.md\) \| Tablero \|/);

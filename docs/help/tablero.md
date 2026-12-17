@@ -3,7 +3,7 @@ screen: tablero
 title: Tablero
 summary: Gráficos de un lote que comparan dos campañas o dos rangos de fechas: insumos, labores, rendimientos y promedios; parte de los datos son de ejemplo.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [cuaderno-de-campo, buscar-lote, lotes, ordenes-de-trabajo, campanas]
 ---
 
@@ -21,13 +21,19 @@ con valores de ejemplo donde todavía no hay registros, para mostrar qué análi
 
 | Elemento | Qué muestra |
 | --- | --- |
-| Lote | Obligatorio para ver los gráficos. Cada opción muestra lote · campo · cliente; escribe parte de cualquiera de los tres. |
-| Período A y Período B | Cada uno es una **Campaña** o un rango de **Fechas** (Desde y Hasta), elegido con el selector de cada período. Todo se compara A frente a B. |
+| Lote | Obligatorio para ver los gráficos. Se elige en **Buscar lote**: cada opción muestra lote · campo · cliente; escribe parte de cualquiera de los tres. |
+| Período A y Período B | Cada uno es una **Campaña** o un rango de **Fechas** (Desde y Hasta), elegido con los botones Campaña y Fechas del encabezado de su tarjeta. El encabezado muestra el color del período (A verde azulado, B ocre), su nombre y un resumen, por ejemplo "2022-23 · 1 orden". Todo se compara A frente a B. |
 | Indicadores | Labores realizadas, hectáreas tratadas e insumos distintos de A y de B con la variación de A frente a B; rendimiento promedio de grano y biomasa de forraje promedio del lote y de cada período. |
 | Insumos utilizados | Un par de tortas (A y B) por unidad: una en L y otra en kg cuando hay de los dos. |
 | Labores por tipo | Barras de A y B por labor, la más frecuente primero. |
-| Rendimiento por campaña y cultivo | Barras de grano y de biomasa de forraje de cada campaña del lote; las campañas de A y B están resaltadas con su letra. |
+| Rendimiento por campaña y cultivo | Una fila por campaña y cultivo: a la izquierda la campaña y el cultivo, en el centro una barra de grano y otra de biomasa de forraje, y a la derecha su valor. Si un cultivo no tiene uno de los dos valores, esa barra no se dibuja. Las campañas de A y B están resaltadas con su letra. |
 | dato de ejemplo | Valor ilustrativo, no registrado. En las barras se dibuja rayado y en las tablas dice "dato de ejemplo". Un valor vacío se muestra solo como "—", sin esa marca. |
+
+**Cómo se ordena la pantalla.** Arriba, tres tarjetas en una misma línea: Lote, Período A y Período B. Debajo, los
+indicadores en una fila. Desde 1280 px de ancho, **Insumos utilizados** y **Rendimiento por campaña y cultivo** quedan
+lado a lado, y **Labores por tipo** va al lado de la segunda torta de insumos o, si hay una sola, en la fila siguiente a
+todo el ancho. En pantallas más angostas cada gráfico ocupa todo el ancho, uno debajo del otro. En las tortas, un nombre
+largo ocupa hasta dos líneas; si la torta es angosta, la lista de productos va debajo.
 
 **A qué período pertenece una orden.** Las órdenes canceladas no se cuentan.
 

@@ -4,9 +4,9 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { formatNumber, soilPlotOptions } from './analyses.mjs';
 import { api, apiPage } from './api.mjs';
 import {
-  averageYield, campaignRange, campaignsNewestFirst, dashboardBanner, defaultPeriods, deltaLabel, exampleLabel, inPeriod, inputUsage, laborCounts,
-  mapLimit, orderCropsByCampaign, orderCampaign, orderFacts, percentDelta, periodCampaignIds, periodFromForm, periodLabel, periodSummary, pieGeometry,
-  pieSlices, readAllPages, sliceColors, slicePath, usageByUnit, yieldRows, yieldValue,
+  averageYield, boardSlots, campaignRange, campaignsNewestFirst, dashboardBanner, defaultPeriods, deltaLabel, exampleLabel, inPeriod, inputUsage,
+  laborCounts, mapLimit, orderCropsByCampaign, orderCampaign, orderFacts, percentDelta, periodCampaignIds, periodFromForm, periodHeading, periodSummary,
+  pieGeometry, pieSlices, readAllPages, shownSeries, sliceColors, slicePath, usageByUnit, yieldRows, yieldValue,
 } from './dashboard.mjs';
 import { ComboField, Field } from './field.jsx';
 import { Loading } from './records.jsx';
@@ -67,8 +67,10 @@ function Retry({ id, error, onRetry }) {
     <button type="button" className="bo-dash-retry" onClick={onRetry}>Reintentar</button></div>;
 }
 
-// Period A or B: a campaign or a date range, chosen with a small segmented control.
-function PeriodField({ side, form, onChange, campaignOptions, campaigns, problem }) {
+// The filter row (round-polish S6): three cards on one top line, each with a header (title, summary, controls) and one
+// field row below, so the labels and the controls line up. A section with a heading groups each card (no fieldset legend).
+// Period A or B: a campaign or a date range, chosen with a small segmented control in the card header.
+function PeriodField({ side, form, onChange, campaignOptions, campaigns, problem, summary }) {
   const id = `bo-dash-period-${side}`;
   function mode(next) {
     if (next === form.mode) return;
@@ -77,11 +79,16 @@ function PeriodField({ side, form, onChange, campaignOptions, campaigns, problem
       onChange({ ...form, mode: next, from: range?.from ?? '', to: range?.to ?? '' });
     } else onChange({ ...form, mode: next });
   }
-  return <fieldset className={`bo-dash-period bo-dash-period-${side}`} id={id}>
-    <legend><span className={`bo-dash-swatch bo-dash-swatch-${side}`} aria-hidden="true" />{sideTitle[side]}</legend>
-    <div className="bo-view-toggle bo-dash-mode" role="group" aria-label={`Tipo de ${sideTitle[side]}`}>
-      {[['campaign', 'Campaña'], ['range', 'Fechas']].map(([value, label]) => <button key={value} type="button" id={`${id}-mode-${value}`}
-        aria-pressed={form.mode === value} onClick={() => mode(value)}><span>{label}</span></button>)}
+  const controls = <div className="bo-view-toggle bo-dash-mode" role="group" aria-label={`Tipo de ${sideTitle[side]}`}>
+    {[['campaign', 'Campaña'], ['range', 'Fechas']].map(([value, label]) => <button key={value} type="button" id={`${id}-mode-${value}`}
+      aria-pressed={form.mode === value} onClick={() => mode(value)}><span>{label}</span></button>)}
+  </div>;
+  return <section className={`bo-dash-filter bo-dash-period bo-dash-period-${side}`} id={id} role="group" aria-labelledby={`${id}-title`}>
+    <div className="bo-dash-filter-head">
+      <h2 className="bo-dash-filter-title" id={`${id}-title`}><span className={`bo-dash-swatch bo-dash-swatch-${side}`} aria-hidden="true" />
+        <span className="bo-dash-filter-name">{sideTitle[side]}</span>
+        {summary && <span className="bo-dash-filter-summary" title={summary}>{summary}</span>}</h2>
+      {controls}
     </div>
     {form.mode === 'range' ? <div className="bo-dash-dates">
       <Field id={`${id}-from`} label="Desde"><input id={`${id}-from`} type="date" value={form.from} max={form.to || undefined}
@@ -91,13 +98,13 @@ function PeriodField({ side, form, onChange, campaignOptions, campaigns, problem
     </div> : <ComboField id={`${id}-campaign`} label="Campaña" required={false} value={form.campaignId} options={campaignOptions}
       placeholder="Elige una campaña" onChange={campaignId => onChange({ ...form, campaignId })} />}
     {problem && <p className="bo-warning-inline" id={`${id}-problem`}>{problem}</p>}
-  </fieldset>;
+  </section>;
 }
 
 // A chart card: its title, the chart as one image with a spoken summary, and its data table behind "Ver datos".
-function ChartCard({ id, title, note, summary, table, children, wide }) {
+function ChartCard({ id, title, note, summary, table, children, span }) {
   const [open, setOpen] = useState(false);
-  return <section className={wide ? 'bo-dash-card bo-dash-wide' : 'bo-dash-card'} id={id} aria-labelledby={`${id}-title`}>
+  return <section className={`bo-dash-card bo-dash-span-${span}`} id={id} aria-labelledby={`${id}-title`}>
     <div className="bo-dash-card-head"><h2 id={`${id}-title`}>{title}</h2>
       <button type="button" className="bo-dash-data-toggle" id={`${id}-toggle`} aria-expanded={open} aria-controls={`${id}-data`}
         onClick={() => setOpen(!open)}>{open ? 'Ocultar datos' : 'Ver datos'}</button></div>
@@ -119,15 +126,18 @@ function Pie({ side, slices, colors, unit }) {
   const angles = pieGeometry(slices.map(slice => slice.quantity));
   if (!slices.length) return <div className="bo-dash-pie"><p className="bo-dash-pie-title">{sideTitle[side]}</p>
     <p className="bo-dash-empty">Sin cantidades en {unit} en este período.</p></div>;
+  // The body puts the legend beside the pie when the pie is wide enough, else below it (a container query in dashboard.css).
   return <div className="bo-dash-pie"><p className="bo-dash-pie-title">{sideTitle[side]}</p>
-    <svg viewBox="0 0 200 200" className="bo-dash-pie-svg" aria-hidden="true" focusable="false">
-      {slices.map((slice, index) => <path key={slice.key} d={slicePath(100, 100, 92, angles[index].start, angles[index].end)}
-        style={{ fill: sliceFill(colors.get(slice.key)) }} className="bo-dash-slice" />)}
-    </svg>
-    <ul className="bo-dash-legend">{slices.map(slice => <li key={slice.key}>
-      <span className="bo-dash-swatch" style={{ background: sliceFill(colors.get(slice.key)) }} aria-hidden="true" />
-      <span className="bo-dash-legend-name" title={slice.name}>{slice.other ? `Otros (${slice.count})` : slice.name}</span>
-      <span className="bo-dash-legend-value">{amount(slice.quantity)} {unit} · {percent(slice.share)}</span></li>)}</ul>
+    <div className="bo-dash-pie-body">
+      <svg viewBox="0 0 200 200" className="bo-dash-pie-svg" aria-hidden="true" focusable="false">
+        {slices.map((slice, index) => <path key={slice.key} d={slicePath(100, 100, 92, angles[index].start, angles[index].end)}
+          style={{ fill: sliceFill(colors.get(slice.key)) }} className="bo-dash-slice" />)}
+      </svg>
+      <ul className="bo-dash-legend">{slices.map(slice => <li key={slice.key}>
+        <span className="bo-dash-swatch" style={{ background: sliceFill(colors.get(slice.key)) }} aria-hidden="true" />
+        <span className="bo-dash-legend-name" title={slice.name}>{slice.other ? `Otros (${slice.count})` : slice.name}</span>
+        <span className="bo-dash-legend-value">{amount(slice.quantity)} {unit} · {percent(slice.share)}</span></li>)}</ul>
+    </div>
   </div>;
 }
 
@@ -135,46 +145,48 @@ const spokenPie = (side, slices, unit) => slices.length
   ? `${sideTitle[side]}: ${slices.map(slice => `${slice.name} ${amount(slice.quantity)} ${unit} (${percent(slice.share)})`).join('; ')}.`
   : `${sideTitle[side]}: sin cantidades en ${unit}.`;
 
-// One pie per period for each unit family: litres and kilograms never add up, so each family has its own pair.
-function InputPies({ usageA, usageB }) {
-  const families = usageByUnit([...usageA, ...usageB]).map(group => group.unit);
-  if (!families.length) return <section className="bo-dash-card bo-dash-wide" id="bo-dash-inputs" aria-labelledby="bo-dash-inputs-title">
+// One pie per period for each unit family: litres and kilograms never add up, so each family has its own pair. A null
+// unit is the card of a board without inputs.
+function InputPies({ unit, usageA, usageB, span }) {
+  if (unit === null) return <section className={`bo-dash-card bo-dash-span-${span}`} id="bo-dash-inputs" aria-labelledby="bo-dash-inputs-title">
     <div className="bo-dash-card-head"><h2 id="bo-dash-inputs-title">Insumos utilizados</h2></div>
     <p className="bo-dash-empty">Ninguna orden de los dos períodos tiene insumos.</p></section>;
-  return families.map(unit => {
-    const a = pieSlices(usageA.filter(row => row.unit === unit));
-    const b = pieSlices(usageB.filter(row => row.unit === unit));
-    const colors = sliceColors(a, b);
-    const products = [...new Set([...usageA, ...usageB].filter(row => row.unit === unit).map(row => row.inputId))];
-    const find = (usage, inputId) => usage.find(row => row.unit === unit && row.inputId === inputId);
-    const id = `bo-dash-inputs-${unit.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
-    return <ChartCard key={unit} id={id} title={`Insumos utilizados (${unit})`} wide
-      note="Cantidad = dosis × ha trabajadas del lote. Las 6 mayores y el resto en «Otros»."
-      summary={`${spokenPie('a', a, unit)} ${spokenPie('b', b, unit)}`}
-      table={<table className="bo-table bo-dash-table"><thead><tr><th>Producto</th><th>Período A ({unit})</th><th>Aplic. A</th>
-        <th>Período B ({unit})</th><th>Aplic. B</th></tr></thead>
-        <tbody>{products.map(inputId => {
-          const rowA = find(usageA, inputId);
-          const rowB = find(usageB, inputId);
-          return <tr key={inputId}><td data-label="Producto">{(rowA ?? rowB).name}</td>
-            <td data-label={`Período A (${unit})`}>{rowA ? amount(rowA.quantity) : '—'}</td><td data-label="Aplic. A">{rowA?.applications ?? 0}</td>
-            <td data-label={`Período B (${unit})`}>{rowB ? amount(rowB.quantity) : '—'}</td><td data-label="Aplic. B">{rowB?.applications ?? 0}</td></tr>;
-        })}</tbody></table>}>
-      <div className="bo-dash-pies"><Pie side="a" slices={a} colors={colors} unit={unit} /><Pie side="b" slices={b} colors={colors} unit={unit} /></div>
-    </ChartCard>;
-  });
+  const a = pieSlices(usageA.filter(row => row.unit === unit));
+  const b = pieSlices(usageB.filter(row => row.unit === unit));
+  const colors = sliceColors(a, b);
+  const products = [...new Set([...usageA, ...usageB].filter(row => row.unit === unit).map(row => row.inputId))];
+  const find = (usage, inputId) => usage.find(row => row.unit === unit && row.inputId === inputId);
+  const id = `bo-dash-inputs-${unit.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+  return <ChartCard id={id} title={`Insumos utilizados (${unit})`} span={span}
+    note="Cantidad = dosis × ha trabajadas del lote. Las 6 mayores y el resto en «Otros»."
+    summary={`${spokenPie('a', a, unit)} ${spokenPie('b', b, unit)}`}
+    table={<table className="bo-table bo-dash-table"><thead><tr><th>Producto</th><th>Período A ({unit})</th><th>Aplic. A</th>
+      <th>Período B ({unit})</th><th>Aplic. B</th></tr></thead>
+      <tbody>{products.map(inputId => {
+        const rowA = find(usageA, inputId);
+        const rowB = find(usageB, inputId);
+        return <tr key={inputId}><td data-label="Producto">{(rowA ?? rowB).name}</td>
+          <td data-label={`Período A (${unit})`}>{rowA ? amount(rowA.quantity) : '—'}</td><td data-label="Aplic. A">{rowA?.applications ?? 0}</td>
+          <td data-label={`Período B (${unit})`}>{rowB ? amount(rowB.quantity) : '—'}</td><td data-label="Aplic. B">{rowB?.applications ?? 0}</td></tr>;
+      })}</tbody></table>}>
+    <div className="bo-dash-pies"><Pie side="a" slices={a} colors={colors} unit={unit} /><Pie side="b" slices={b} colors={colors} unit={unit} /></div>
+  </ChartCard>;
 }
 
 /**
- * Horizontal bars, one row per item, one bar per series; they stack under their label on narrow screens. `rows` are
- * { key, label, tag, values: { [series]: { value, example } } }.
+ * Horizontal bars, one row per item: its label, then one line per series with a flexible track and a fixed value column
+ * (round-polish S6). A series without a value is left out of its row (shownSeries). In a narrow card the label goes on
+ * its own line above the bars (a container query in dashboard.css). `rows` are
+ * { key, label, sub, tag, values: { [series]: { value, example } } }.
  */
 function BarRows({ rows, series, unit }) {
   const hatch = `h${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const max = Math.max(0, ...rows.flatMap(row => series.map(item => row.values[item.key]?.value ?? 0)));
   return <ul className="bo-dash-bars">{rows.map(row => <li key={row.key} className={row.tag ? 'bo-dash-bar-row bo-dash-highlight' : 'bo-dash-bar-row'}>
-    <span className="bo-dash-bar-label" title={row.label}>{row.tag && <span className="bo-dash-tag">{row.tag}</span>}{row.label}</span>
-    <span className="bo-dash-bar-set">{series.map(item => {
+    <span className="bo-dash-bar-label">{row.tag && <span className="bo-dash-tag">{row.tag}</span>}
+      <span className="bo-dash-bar-name" title={row.label}>{row.label}</span>
+      {row.sub && <span className="bo-dash-bar-sub" title={row.sub}>{row.sub}</span>}</span>
+    <span className="bo-dash-bar-set">{shownSeries(row.values, series).map(item => {
       const cell = row.values[item.key];
       const value = cell?.value ?? null;
       const width = max > 0 && value ? Math.max((value / max) * 100, 0.5) : 0;
@@ -183,8 +195,8 @@ function BarRows({ rows, series, unit }) {
         <svg className="bo-dash-bar-svg" width="100%" height="14" aria-hidden="true" focusable="false">
           {cell?.example && <Hatch id={pattern} color={item.color} />}
           <rect x="0" y="0" width={`${width}%`} height="14" rx="2" style={{ fill: cell?.example ? `url(#${pattern})` : item.color }} /></svg>
-        <span className="bo-dash-bar-value">{value === null ? '—' : `${formatNumber(value, 0)}${unit ? ` ${unit}` : ''}`}
-          {cell?.example && <em className="bo-dash-example"> · {exampleLabel}</em>}</span>
+        <span className="bo-dash-bar-value"><span>{value === null ? '—' : `${formatNumber(value, 0)}${unit ? ` ${unit}` : ''}`}</span>
+          {cell?.example && <em className="bo-dash-example">{exampleLabel}</em>}</span>
       </span>;
     })}</span></li>)}</ul>;
 }
@@ -224,7 +236,6 @@ function Board({ plotId, catalogs, data, periods }) {
   const summaryB = periodSummary(factsB);
   const usageA = inputUsage(factsA, inputs);
   const usageB = inputUsage(factsB, inputs);
-  const labels = { a: periodLabel(a, campaigns), b: periodLabel(b, campaigns) };
   const campaignsA = periodCampaignIds(a, campaigns);
   const campaignsB = periodCampaignIds(b, campaigns);
   const withOrders = facts.map(fact => orderCampaign(fact, campaigns)).filter(Boolean);
@@ -233,12 +244,32 @@ function Board({ plotId, catalogs, data, periods }) {
   const yieldsOf = ids => yields.filter(row => ids.includes(row.campaignId));
   const labor = laborCounts(factsA, factsB, labors);
   const tag = campaignId => [campaignsA.includes(campaignId) && 'A', campaignsB.includes(campaignId) && 'B'].filter(Boolean).join(' · ');
+  const units = usageByUnit([...usageA, ...usageB]).map(group => group.unit);
 
+  const laborCard = span => <ChartCard key="labors" id="bo-dash-labors" title="Labores por tipo" span={span}
+    summary={labor.length ? `Órdenes por labor, A frente a B: ${labor.map(row => `${row.name} ${row.a} y ${row.b}`).join('; ')}.` : 'Sin labores en los dos períodos.'}
+    table={<table className="bo-table bo-dash-table"><thead><tr><th>Labor</th><th>Período A</th><th>Período B</th></tr></thead>
+      <tbody>{labor.map(row => <tr key={row.id}><td data-label="Labor">{row.name}</td><td data-label="Período A">{row.a}</td>
+        <td data-label="Período B">{row.b}</td></tr>)}</tbody></table>}>
+    {labor.length ? <><Legend series={periodSeries} />
+      <BarRows series={periodSeries} rows={labor.map(row => ({ key: row.id, label: row.name, values: { a: { value: row.a }, b: { value: row.b } } }))} /></>
+      : <p className="bo-dash-empty">Sin labores en los dos períodos.</p>}
+  </ChartCard>;
+  const yieldCard = span => <ChartCard key="yields" id="bo-dash-yields" title="Rendimiento por campaña y cultivo" span={span}
+    note="Las campañas de los períodos A y B están resaltadas."
+    summary={`Rendimientos del lote: ${yields.map(row => `${row.campaign} ${row.crop}: grano ${kg(row.grain)}, biomasa ${kg(row.forage)}${row.example ? `, ${exampleLabel}` : ''}`).join('; ')}.`}
+    table={<table className="bo-table bo-dash-table"><thead><tr><th>Campaña</th><th>Cultivo</th><th>Grano</th><th>Biomasa de forraje</th><th>Origen</th></tr></thead>
+      <tbody>{yields.map(row => <tr key={row.key}><td data-label="Campaña">{row.campaign}{tag(row.campaignId) && ` (${tag(row.campaignId)})`}</td>
+        <td data-label="Cultivo">{row.crop}</td><td data-label="Grano">{kg(row.grain)}</td><td data-label="Biomasa de forraje">{kg(row.forage)}</td>
+        <td data-label="Origen">{row.example ? <em className="bo-dash-example">{exampleLabel}</em> : 'Registrado'}</td></tr>)}</tbody></table>}>
+    {yields.length ? <><Legend series={yieldSeries} example={yields.some(row => row.example)} />
+      <BarRows series={yieldSeries} unit="kg/ha" rows={yields.map(row => ({ key: row.key, label: row.campaign, sub: row.crop, tag: tag(row.campaignId),
+        values: { grain: yieldValue(row.grain, row.example), forage: yieldValue(row.forage, row.example) } }))} /></>
+      : <p className="bo-dash-empty">Este lote no tiene campañas para mostrar.</p>}
+  </ChartCard>;
+
+  // The period names and order counts are in the period card headers (DashboardSection); the cards follow boardSlots.
   return <>
-    <p className="bo-dash-periods" id="bo-dash-periods"><span><span className="bo-dash-swatch bo-dash-swatch-a" aria-hidden="true" />A: <strong>{labels.a}</strong> ·
-      {` ${factsA.length} ${factsA.length === 1 ? 'orden' : 'órdenes'}`}</span>
-      <span><span className="bo-dash-swatch bo-dash-swatch-b" aria-hidden="true" />B: <strong>{labels.b}</strong> ·
-      {` ${factsB.length} ${factsB.length === 1 ? 'orden' : 'órdenes'}`}</span></p>
     {!facts.length && <p className="bo-notice" id="bo-dash-no-orders" role="status">Este lote no tiene órdenes de trabajo (sin contar las canceladas).
       Los rendimientos se muestran igual, con {exampleLabel} donde no hay registros.</p>}
     {partial > 0 && <p className="bo-warning" role="status">{partial === 1 ? '1 orden no se pudo leer completa' : `${partial} órdenes no se pudieron leer completas`}:
@@ -257,28 +288,12 @@ function Board({ plotId, catalogs, data, periods }) {
         a={averageYield(yieldsOf(campaignsA), 'forage')} b={averageYield(yieldsOf(campaignsB), 'forage')} />
     </div>
 
-    <div className="bo-dash-grid">
-      <InputPies usageA={usageA} usageB={usageB} />
-      <ChartCard id="bo-dash-labors" title="Labores por tipo"
-        summary={labor.length ? `Órdenes por labor, A frente a B: ${labor.map(row => `${row.name} ${row.a} y ${row.b}`).join('; ')}.` : 'Sin labores en los dos períodos.'}
-        table={<table className="bo-table bo-dash-table"><thead><tr><th>Labor</th><th>Período A</th><th>Período B</th></tr></thead>
-          <tbody>{labor.map(row => <tr key={row.id}><td data-label="Labor">{row.name}</td><td data-label="Período A">{row.a}</td>
-            <td data-label="Período B">{row.b}</td></tr>)}</tbody></table>}>
-        {labor.length ? <><Legend series={periodSeries} />
-          <BarRows series={periodSeries} rows={labor.map(row => ({ key: row.id, label: row.name, values: { a: { value: row.a }, b: { value: row.b } } }))} /></>
-          : <p className="bo-dash-empty">Sin labores en los dos períodos.</p>}
-      </ChartCard>
-      <ChartCard id="bo-dash-yields" title="Rendimiento por campaña y cultivo" note="Las campañas de los períodos A y B están resaltadas."
-        summary={`Rendimientos del lote: ${yields.map(row => `${row.campaign} ${row.crop}: grano ${kg(row.grain)}, biomasa ${kg(row.forage)}${row.example ? `, ${exampleLabel}` : ''}`).join('; ')}.`}
-        table={<table className="bo-table bo-dash-table"><thead><tr><th>Campaña</th><th>Cultivo</th><th>Grano</th><th>Biomasa de forraje</th><th>Origen</th></tr></thead>
-          <tbody>{yields.map(row => <tr key={row.key}><td data-label="Campaña">{row.campaign}{tag(row.campaignId) && ` (${tag(row.campaignId)})`}</td>
-            <td data-label="Cultivo">{row.crop}</td><td data-label="Grano">{kg(row.grain)}</td><td data-label="Biomasa de forraje">{kg(row.forage)}</td>
-            <td data-label="Origen">{row.example ? <em className="bo-dash-example">{exampleLabel}</em> : 'Registrado'}</td></tr>)}</tbody></table>}>
-        {yields.length ? <><Legend series={yieldSeries} example={yields.some(row => row.example)} />
-          <BarRows series={yieldSeries} unit="kg/ha" rows={yields.map(row => ({ key: row.key, label: `${row.campaign} · ${row.crop}`, tag: tag(row.campaignId),
-            values: { grain: yieldValue(row.grain, row.example), forage: yieldValue(row.forage, row.example) } }))} /></>
-          : <p className="bo-dash-empty">Este lote no tiene campañas para mostrar.</p>}
-      </ChartCard>
+    <div className="bo-dash-grid" id="bo-dash-grid">
+      {boardSlots(units).map(slot => {
+        if (slot.kind === 'yields') return yieldCard(slot.span);
+        if (slot.kind === 'labors') return laborCard(slot.span);
+        return <InputPies key={`inputs-${slot.unit}`} unit={slot.unit} usageA={usageA} usageB={usageB} span={slot.span} />;
+      })}
     </div>
   </>;
 }
@@ -319,9 +334,13 @@ export default function DashboardSection() {
       <p>Rendimientos, insumos y labores de un lote, comparando dos campañas o dos rangos de fechas.</p></div>
     <p className="bo-dash-banner" id="bo-dash-banner" role="note">{dashboardBanner}</p>
     <div className="bo-filters bo-dash-filters">
-      <ComboField id="bo-dash-plot" label="Lote" required={false} width="wide" value={plotId} options={plotOptions} placeholder="Lote, campo o cliente"
-        hint="Cada opción muestra lote · campo · cliente." disabled={catalogs.status !== 'ready'} onChange={setPlotId} />
+      <section className="bo-dash-filter bo-dash-lote" id="bo-dash-lote" role="group" aria-labelledby="bo-dash-lote-title">
+        <div className="bo-dash-filter-head"><h2 className="bo-dash-filter-title" id="bo-dash-lote-title"><span className="bo-dash-filter-name">Lote</span></h2></div>
+        <ComboField id="bo-dash-plot" label="Buscar lote" required={false} value={plotId} options={plotOptions} placeholder="Lote, campo o cliente"
+          hint="Cada opción muestra lote · campo · cliente." disabled={catalogs.status !== 'ready'} onChange={setPlotId} />
+      </section>
       {current && ['a', 'b'].map(side => <PeriodField key={side} side={side} form={current[side]} onChange={setPeriod(side)} problem={problems[side]}
+        summary={plot.data ? periodHeading(current[side], plot.data.facts, catalogs.data.campaigns) : null}
         campaignOptions={campaignOptions} campaigns={catalogs.data.campaigns} />)}
     </div>
     {body}

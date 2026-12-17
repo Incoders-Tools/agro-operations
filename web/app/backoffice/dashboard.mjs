@@ -85,6 +85,14 @@ export function periodLabel(period, campaigns) {
   return byId(campaigns, period.campaignId)?.name ?? 'Campaña sin referencia';
 }
 
+/** The summary of a period card header, "2022-23 · 1 orden": its title and its orders; null while the period is incomplete. */
+export function periodHeading(form, facts, campaigns) {
+  const { period } = periodFromForm(form);
+  if (!period) return null;
+  const count = facts.filter(fact => inPeriod(fact, period, campaigns)).length;
+  return `${periodLabel(period, campaigns)} · ${count} ${count === 1 ? 'orden' : 'órdenes'}`;
+}
+
 /** The campaigns of a period, oldest first: its own campaign, or every campaign whose dates overlap the range. */
 export function periodCampaignIds(period, campaigns) {
   if (!period) return [];
@@ -210,6 +218,25 @@ export function sliceColors(...pies) {
   const colors = new Map([...totals].sort((a, b) => b[1] - a[1]).map(([key], index) => [key, (index % 6) + 1]));
   colors.set('other', 'other');
   return colors;
+}
+
+// Board layout (round-polish S6). From 1280 px the cards share a 12-column grid: the first unit family of Insumos
+// utilizados (7) beside Rendimiento (5), the second family beside Labores por tipo; with one family Labores takes the
+// next full row, and any further family a full row of its own. Below 1280 px every card is one column.
+
+/** The cards of the board in order, each with its column span: { kind: 'inputs', unit } | { kind: 'yields' | 'labors' }. */
+export function boardSlots(units) {
+  const [first = null, second, ...rest] = units;
+  const slots = [{ kind: 'inputs', unit: first, span: 7 }, { kind: 'yields', span: 5 }];
+  if (second === undefined) slots.push({ kind: 'labors', span: 12 });
+  else slots.push({ kind: 'inputs', unit: second, span: 7 }, { kind: 'labors', span: 5 });
+  return [...slots, ...rest.map(unit => ({ kind: 'inputs', unit, span: 12 }))];
+}
+
+/** The series a bar row draws: those with a value (zero counts); a row without any draws the first one, as "—". */
+export function shownSeries(values, series) {
+  const shown = series.filter(item => values[item.key]?.value !== null && values[item.key]?.value !== undefined);
+  return shown.length ? shown : series.slice(0, 1);
 }
 
 // Labors and KPIs
