@@ -76,7 +76,7 @@ overflow, labels on one line, list and form side by side without page scroll at 
 - T3 (S8 web, S12 web): delete, deactivate and reactivate UI; Procedencia paging. worker | done
 - T4 (S4, S10, S11, S14): lists, pills, cards, brand mark. worker | done
 - T5 (S6): dashboard layout. worker | done
-- T6 (S7): notebook density, collapsible explorer, view modes, notes. worker
+- T6 (S7): notebook density, collapsible explorer, view modes, notes. worker | done
 - T7: verify API, browser check, backups, push, deploy api and web by commit, staging check.
 
 ## Log

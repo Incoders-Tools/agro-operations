@@ -35,6 +35,19 @@
 .bo-nb{display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
 .bo-nb-index{min-width:0;display:flex;flex-direction:column;padding:28px 16px 24px;
   background:color-mix(in srgb,var(--brand-canvas) 93%,var(--brand-ink))}
+/* round-polish S7 b: "Ocultar explorador" beside "Explorar" and the rail of a collapsed explorer, both from 950 px only;
+   phones keep the index flow (the index or the plot page). */
+.bo-nb-index-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bo-nb-explorer-hide{display:none;align-items:center;gap:6px;min-height:36px;padding:4px 10px;border:1px solid var(--brand-line-strong);border-radius:18px;
+  background:transparent;color:var(--brand-text-soft);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.bo-nb-explorer-hide:hover{background:var(--brand-tint);color:var(--brand-primary)}
+.bo-nb-rail{display:none;flex-direction:column;align-items:center;gap:14px;width:100%;min-height:100%;padding:12px 0;border:0;background:transparent;
+  color:var(--brand-text-soft);font:inherit;cursor:pointer}
+.bo-nb-rail:hover{background:color-mix(in srgb,var(--brand-primary) 10%,transparent);color:var(--brand-primary)}
+.bo-nb-rail-label,.bo-nb-rail-code{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+.bo-nb-rail-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.bo-nb-rail-code{max-height:16rem;overflow:hidden;text-overflow:ellipsis;font-family:var(--brand-font);font-size:16px;color:var(--brand-primary)}
+.bo-nbapp .bo-nb-rail:focus-visible,.bo-nbapp .bo-nb-explorer-hide:focus-visible{outline:3px solid var(--brand-accent);outline-offset:-3px}
 .bo-nb-index-head h1{font-family:var(--brand-font);font-size:30px;letter-spacing:-.04em;line-height:1.1;margin:14px 0 10px}
 .bo-nb-total{font-size:12px;color:var(--brand-kicker);vertical-align:top;margin-left:10px;letter-spacing:0;line-height:1}
 .bo-nb-index-head p:last-child{margin:0 0 22px;font-size:13px;line-height:1.7;color:var(--brand-muted);max-width:300px}
@@ -115,32 +128,45 @@
   background:var(--brand-surface);color:var(--brand-ink);cursor:pointer}
 .bo-nb-placeholder{padding:24px 0;color:var(--brand-text-note)}
 .bo-nb-placeholder p:last-child{font-size:15px;line-height:1.6}
-.bo-nb-detail-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 15px}
+.bo-nb-page{container:nb-sheet/inline-size}
+/* round-polish S7 a: one tight top row (eyebrow, folio, the note and the view switch), then the name with its code on one
+   line and client / field · firm under it, and the facts in one short row: the history starts on the first screen. */
+.bo-nb-detail-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 15px}
+.bo-nb-sheet-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.bo-nb-note-toggle{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 12px 4px 6px;border:1px solid #e6cf5c;border-radius:18px;
+  background:#fff3a6;color:#3d3200;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.bo-nb-note-toggle>span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#3d3200;color:#fff3a6;font-size:12px}
+.bo-nb-note-toggle[aria-expanded=true]{box-shadow:inset 0 0 0 1px #3d3200}
+[data-theme=dark] .bo-nb-note-toggle{border-color:#8a6d1c;background:#4a3b10;color:#fbe9ad}
+[data-theme=dark] .bo-nb-note-toggle>span{background:#f2c94c;color:#2a1f00}
+.bo-nb-note-region{max-width:680px;margin:10px 0 0 auto}
+.bo-nb-note-region[hidden]{display:none}
 .bo-nb-folio{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--brand-subtle)}
-.bo-nb-hero{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:70px 0 55px;border-bottom:1px solid var(--brand-line)}
+.bo-nb-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:14px 0 12px;border-bottom:1px solid var(--brand-line)}
 .bo-nb-hero-text{min-width:0}
-.bo-nb-overline{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;line-height:1.7;text-transform:uppercase;color:var(--brand-kicker);overflow-wrap:break-word}
-.bo-nb-overline>span{color:var(--brand-accent);padding:0 8px}
-.bo-nb-hero h2{font-family:var(--brand-font);font-size:clamp(48px,7vw,105px);letter-spacing:-.06em;line-height:.98;margin:17px 0;overflow-wrap:break-word}
+.bo-nb-overline{margin:6px 0 0;font-size:11px;font-weight:700;letter-spacing:.14em;line-height:1.7;text-transform:uppercase;color:var(--brand-kicker);overflow-wrap:break-word}
+.bo-nb-overline>span[aria-hidden]{color:var(--brand-accent);padding:0 8px}
+.bo-nb-hero-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px;min-width:0}
+.bo-nb-hero h2{min-width:0;font-family:var(--brand-font);font-size:clamp(28px,3vw,44px);letter-spacing:-.04em;line-height:1.05;margin:0;overflow-wrap:break-word}
 .bo-nb-hero h2:focus{outline:none}
 .bo-nb-hero h2:focus-visible{outline:3px solid var(--brand-accent);outline-offset:3px}
-.bo-nb-hero-code{margin:0;font-size:15px;line-height:1.6;color:var(--brand-muted);overflow-wrap:break-word}
-.bo-nb-stamp{flex:none;width:122px;height:122px;margin:0;padding:12px;border:1px solid var(--brand-accent);border-radius:50%;color:var(--brand-symbol);
-  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;text-align:center;font-size:10px;font-weight:700;letter-spacing:.12em;
+.bo-nb-hero-code{font-size:14px;font-weight:700;line-height:1.4;color:var(--brand-muted);overflow-wrap:break-word}
+.bo-nb-stamp{flex:none;width:84px;height:84px;margin:0;padding:8px;border:1px solid var(--brand-accent);border-radius:50%;color:var(--brand-symbol);
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;text-align:center;font-size:8px;font-weight:700;letter-spacing:.12em;
   line-height:1.25;text-transform:uppercase;transform:rotate(10deg)}
-.bo-nb-stamp-campaign{font-family:var(--brand-font);font-size:24px;letter-spacing:.02em;line-height:1}
-.bo-nb-stamp-note{font-size:8.5px;letter-spacing:.1em}
+.bo-nb-stamp-campaign{font-family:var(--brand-font);font-size:17px;letter-spacing:.02em;line-height:1}
+.bo-nb-stamp-note{font-size:7px;letter-spacing:.06em}
 .bo-nb-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-bottom:1px solid var(--brand-line)}
-.bo-nb-facts>div{padding:25px 10px 27px 0;min-width:0}
-.bo-nb-facts>div+div{border-left:1px solid var(--brand-line-soft);padding-left:25px}
-.bo-nb-facts dt{margin-bottom:11px;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--brand-subtle)}
-.bo-nb-facts dd{margin:0;font-size:15px;font-weight:700;line-height:1.4;overflow-wrap:break-word}
-.bo-nb-facts dd small{display:block;margin:4px 0 6px;font-size:13px;font-weight:400;color:var(--brand-text-faint)}
+.bo-nb-facts>div{padding:10px 10px 11px 0;min-width:0}
+.bo-nb-facts>div+div{border-left:1px solid var(--brand-line-soft);padding-left:18px}
+.bo-nb-facts dt{margin-bottom:4px;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--brand-subtle)}
+.bo-nb-facts dd{margin:0;font-size:14px;font-weight:700;line-height:1.35;overflow-wrap:break-word}
+.bo-nb-facts dd small{display:block;margin:2px 0 4px;font-size:12px;font-weight:400;color:var(--brand-text-faint)}
 .bo-nb-unverified{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;background:var(--brand-warning-bg);
   color:var(--brand-warning-ink);border:1px solid var(--brand-warning-line)}
-.bo-nb-sections{display:grid;grid-template-columns:minmax(0,1fr);gap:44px;padding-top:44px}
+.bo-nb-sections{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;padding-top:20px}
 .bo-nb-block{min-width:0}
-.bo-nb-heading h3{font-family:var(--brand-font);font-size:27px;letter-spacing:-.04em;margin:10px 0 22px}
+.bo-nb-heading h3{font-family:var(--brand-font);font-size:22px;letter-spacing:-.04em;margin:4px 0 12px}
 
 /* 02 / Órdenes: the order paper and the cards under it */
 .bo-nb-paper{min-height:160px;padding:26px;border-left:3px solid var(--brand-accent);background:color-mix(in srgb,var(--brand-accent) 14%,var(--brand-tint));
@@ -163,7 +189,7 @@
 .bo-nb-none{margin:0;font-size:14px;line-height:1.5;color:var(--brand-text-note)}
 
 /* 01 / Bitácora: the history */
-.bo-nb-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.bo-nb-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .bo-nb-chip{min-height:44px;padding:8px 14px;font:inherit;font-size:14px;border:1px solid var(--brand-line-strong);border-radius:22px;background:var(--brand-paper);
   color:var(--brand-ink);cursor:pointer}
 .bo-nb-chip[aria-pressed=true]{background:var(--brand-primary);border-color:var(--brand-primary);color:var(--brand-on-primary);font-weight:700}
@@ -192,6 +218,85 @@
   cursor:pointer}
 .bo-nb-more button:disabled{opacity:.6;cursor:progress}
 
+/* round-polish S7 e: the informative message, a calm banner with an icon and a close button (closed for the session). */
+.bo-nb-info{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:6px 6px 6px 12px;border:1px solid var(--brand-notice-line);border-left-width:3px;
+  border-radius:4px;background:var(--brand-notice-bg);color:var(--brand-notice-ink);font-size:13px;line-height:1.45}
+.bo-nb-info p{flex:1;min-width:0;margin:0}
+.bo-nb-info-icon{flex:none}
+.bo-nb-info-close{flex:none;display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;
+  cursor:pointer}
+.bo-nb-info-close:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.bo-nbapp .bo-nb-info-close:focus-visible,.bo-nbapp .bo-nb-note-toggle:focus-visible{outline:3px solid var(--brand-accent);outline-offset:2px}
+
+/* round-polish S7 d: the engineer note's text rules are scoped to the backoffice shell (.bo-app, style.css); the same here,
+   on the notebook's own page. */
+.bo-nbapp .bo-engineer-note p{margin:0;color:inherit;font-size:13px;line-height:1.45}
+.bo-nbapp .bo-engineer-note .bo-note-title{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.bo-nbapp .bo-engineer-note .bo-note-toggle{padding:4px 6px;border:0;background:transparent;color:var(--bo-note-ink);font:inherit;font-size:12px;
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.bo-nbapp .bo-engineer-note .bo-note-question{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.bo-nbapp .bo-engineer-note .bo-note-status{color:var(--bo-note-soft)}
+.bo-nbapp .bo-engineer-note .bo-note-meta{display:flex;flex-wrap:wrap;gap:0 8px;font-size:12px}
+.bo-nbapp .bo-engineer-note .bo-note-text{white-space:pre-line;overflow-wrap:anywhere}
+.bo-nbapp .bo-engineer-note .bo-note-reply label{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:700}
+.bo-nbapp .bo-engineer-note textarea{width:100%;min-height:40px;height:40px;margin:0;padding:8px 10px;resize:vertical;font:inherit;font-size:13px;
+  border:1px solid var(--bo-note-line);border-radius:3px;background:var(--bo-note-field);color:var(--bo-note-ink)}
+.bo-nbapp .bo-engineer-note .bo-note-send{min-height:40px;padding:8px 14px;border:0;border-radius:3px;background:var(--bo-note-button);color:var(--bo-note-button-ink);
+  font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.bo-nbapp .bo-engineer-note .bo-note-send:disabled{opacity:.5;cursor:not-allowed}
+.bo-nbapp .bo-engineer-note .bo-note-error{color:var(--brand-danger);font-weight:600}
+[data-theme=dark] .bo-nbapp .bo-engineer-note .bo-note-error{color:#ffb4a8}
+
+/* round-polish S7 c: Ancho completo and Lista use one column. Ancho completo shows 02 as a strip of cards (the order
+   paper, Otras órdenes emitidas, Última orden, Último análisis) above 01, whose entries go in two columns on a wide sheet. */
+.bo-nb-sheet-wide .bo-nb-sections,.bo-nb-sheet-list .bo-nb-sections{grid-template-columns:minmax(0,1fr);gap:24px}
+.bo-nb-sheet-wide .bo-nb-orders-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;align-items:stretch}
+.bo-nb-sheet-wide .bo-nb-state{display:contents}
+.bo-nb-sheet-wide .bo-nb-paper{min-height:0;padding:14px 16px;gap:6px;align-content:start}
+.bo-nb-sheet-wide .bo-nb-paper-title{font-size:18px}
+.bo-nb-paper-heading{margin:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--brand-label)}
+@container nb-sheet (min-width:1000px){
+  .bo-nb-sheet-wide .bo-nb-timeline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-items:start}
+}
+/* Lista: one dense row per entry. A mid-width sheet hides the Tipo column and shows the type under the date; a narrow one
+   (phones) shows each row as labelled stacked lines without its empty cells. The wrapper scrolls only if a long word
+   still does not fit, never the page. */
+.bo-nb-table-wrap{max-width:100%;overflow-x:auto}
+.bo-nb-table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.35}
+.bo-nb-table th{padding:6px 6px 8px;border-bottom:1px solid var(--brand-line-strong);font-size:10px;font-weight:700;letter-spacing:.06em;text-align:left;
+  text-transform:uppercase;white-space:nowrap;color:var(--brand-subtle)}
+.bo-nb-table td{padding:7px 6px;border-bottom:1px solid var(--brand-line-soft);vertical-align:top;overflow-wrap:break-word}
+.bo-nb-table tbody tr:hover{background:color-mix(in srgb,var(--brand-primary) 7%,transparent)}
+.bo-nb-table td:first-child{border-left:3px solid var(--brand-line-strong);font-weight:700;white-space:nowrap}
+.bo-nb-table .bo-nb-row-order td:first-child{border-left-color:var(--brand-primary)}
+.bo-nb-table .bo-nb-row-crop td:first-child{border-left-color:var(--brand-notice-line)}
+.bo-nb-table .bo-nb-row-soil td:first-child{border-left-color:var(--brand-accent)}
+.bo-nb-table .bo-nb-row-rotation td:first-child{border-left-color:var(--brand-warning-line);border-left-style:dashed}
+.bo-nb-table .bo-nb-tag{white-space:nowrap}
+.bo-nb-cell-type{display:none;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-kicker)}
+.bo-nb-cell-clip{display:block;max-width:18ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bo-nb-table .bo-print-link{white-space:nowrap}
+@container nb-sheet (min-width:820px) and (max-width:1099px){
+  .bo-nb-table :is(th,td):nth-child(2){display:none}
+  .bo-nb-cell-type{display:block}
+  .bo-nb-table .bo-print-link{white-space:normal}
+}
+@container nb-sheet (max-width:819px){
+  .bo-nb-table,.bo-nb-table tbody,.bo-nb-table tr,.bo-nb-table td{display:block}
+  .bo-nb-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .bo-nb-table tr{padding:8px 0 8px 12px;border-bottom:1px solid var(--brand-line-soft);border-left:3px solid var(--brand-line-strong)}
+  .bo-nb-table .bo-nb-row-order{border-left-color:var(--brand-primary)}
+  .bo-nb-table .bo-nb-row-crop{border-left-color:var(--brand-notice-line)}
+  .bo-nb-table .bo-nb-row-soil{border-left-color:var(--brand-accent)}
+  .bo-nb-table .bo-nb-row-rotation{border-left-color:var(--brand-warning-line);border-left-style:dashed}
+  .bo-nb-table td,.bo-nb-table td:first-child{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:8px;align-items:baseline;padding:2px 0;border:0;
+    white-space:normal}
+  .bo-nb-table td::before{content:attr(data-label);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-subtle)}
+  .bo-nb-table .bo-nb-cell-empty{display:none}
+  .bo-nb-cell-clip{max-width:none;white-space:normal}
+  .bo-nb-table td .bo-print-link{display:inline-flex;align-items:center;min-height:44px}
+}
+
 /* Phones and tablets: the plot page replaces the index; the back button returns to it. */
 @media(max-width:949px){
   .bo-nb-open .bo-nb-index,.bo-nb:not(.bo-nb-open) .bo-nb-detail{display:none}
@@ -202,17 +307,25 @@
 }
 /* Wide: the index at the left with its own scroll, the plot page at the right; history and orders side by side. */
 @media(min-width:950px){
-  .bo-nb{grid-template-columns:minmax(315px,390px) minmax(0,1fr)}
+  .bo-nb{grid-template-columns:clamp(315px,33vw,390px) minmax(0,1fr)}
   .bo-nb-index{position:sticky;top:var(--bo-topbar-h);align-self:start;height:calc(var(--bo-vh,100vh) - var(--bo-topbar-h));overflow:auto;
     overscroll-behavior:contain;padding:44px 25px 25px;border-right:1px solid var(--brand-line)}
   .bo-nb-index .bo-nb-query{top:0}
-  .bo-nb-detail{padding:45px clamp(25px,5vw,85px) 48px}
+  .bo-nb-detail{padding:20px clamp(20px,3vw,48px) 40px}
+  /* round-polish S7 b: the collapsed explorer is a 3.5rem rail with "Mostrar explorador" and the open plot's code; the
+     sheet takes the width. The track sizes are lengths, so the width slides (.bo-nb-motion, after the first paint). */
+  .bo-nb.bo-nb-explorer-collapsed{grid-template-columns:3.5rem minmax(0,1fr)}
+  .bo-nb-explorer-collapsed .bo-nb-index{padding:0;overflow:hidden}
+  .bo-nb-explorer-collapsed .bo-nb-index-body{display:none}
+  .bo-nb-explorer-collapsed .bo-nb-rail{display:flex}
+  .bo-nb-explorer-hide{display:inline-flex}
   .bo-nb-page-bar{display:none}
-  .bo-nb-placeholder{padding-top:80px}
+  .bo-nb-placeholder{padding-top:40px}
   /* Inside the backoffice shell (a fallback): the index sticks under the shell's top bar. */
   .bo-main .bo-nb-index{max-height:calc(var(--bo-vh,100vh) - var(--bo-topbar-h) - 24px);height:auto}
 }
-@media(min-width:1180px){.bo-nb-sections{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:55px;padding-top:52px}}
+@media(prefers-reduced-motion:no-preference) and (min-width:950px){.bo-nb.bo-nb-motion{transition:grid-template-columns .22s ease}}
+@media(min-width:1180px){.bo-nb-sections{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;padding-top:24px}}
 /* round-density S5, browser check at 1440: from 1200 px the index is wide enough for the whole code beside the name; on a
    wide screen (TV) it grows until each plot fits on one line. */
 @media(min-width:1200px){.bo-nb{grid-template-columns:clamp(420px,34vw,620px) minmax(0,1fr)}}
@@ -232,16 +345,17 @@
   .bo-nb-topbar-actions{gap:6px}
   .bo-nb-exit{width:44px;padding:0;justify-content:center;border-radius:50%}
   .bo-nb-exit>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .bo-nb-hero{padding:32px 0 28px;align-items:flex-start;gap:12px}
-  .bo-nb-hero h2{font-size:clamp(36px,11vw,56px);margin:12px 0}
-  .bo-nb-stamp{width:96px;height:96px;padding:8px;font-size:8px;gap:2px}
+  .bo-nb-hero{padding:12px 0;align-items:flex-start;gap:12px}
+  .bo-nb-hero h2{font-size:clamp(28px,9vw,40px)}
+  .bo-nb-stamp{width:72px;height:72px;padding:6px;font-size:7px;gap:2px}
   .bo-nb-stamp>span:last-child:not(:first-child){display:none}
-  .bo-nb-stamp-campaign{font-size:18px}
-  .bo-nb-stamp-note{font-size:7.5px;letter-spacing:.06em}
+  .bo-nb-stamp-campaign{font-size:15px}
+  .bo-nb-stamp-note{display:none}
   .bo-nb-facts{grid-template-columns:minmax(0,1fr)}
-  .bo-nb-facts>div,.bo-nb-facts>div+div{border-left:0;border-bottom:1px solid var(--brand-line-soft);padding:16px 0}
+  .bo-nb-facts>div,.bo-nb-facts>div+div{border-left:0;border-bottom:1px solid var(--brand-line-soft);padding:8px 0}
   .bo-nb-facts>div:last-child{border-bottom:0}
-  .bo-nb-sections{gap:36px;padding-top:32px}
+  .bo-nb-sections{gap:28px;padding-top:18px}
+  .bo-nb-note-region{margin-left:0}
   .bo-nb-paper{padding:20px 18px}
 }
 @media(prefers-reduced-motion:reduce){.bo-nbapp *{scroll-behavior:auto!important;transition:none!important}}

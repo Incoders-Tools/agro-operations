@@ -29,7 +29,7 @@ export function useSectionLayout(section, defaults) {
 }
 
 /** False on the first render and true after it painted, so a stored hidden panel starts hidden without sliding. */
-function useMotionReady() {
+export function useMotionReady() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setReady(true));
@@ -98,15 +98,19 @@ export function PanelShowButton({ panel, label }) {
 }
 
 const viewIcons = { list: 'view-list', cards: 'view-cards' };
+// An option's own `icon` wins (null for none); else the List and Cards icons.
+const iconOf = option => ('icon' in option ? option.icon : viewIcons[option.value]);
 
 /**
- * S16: the List/Cards switch of a list header, a segmented control (a group of two pressed-state buttons). `id` prefixes
- * the button ids; `onChange(view)` receives 'list' or 'cards'.
+ * S16: the List/Cards switch of a list header, a segmented control (a group of pressed-state buttons). `id` prefixes
+ * the button ids; `onChange(view)` receives the chosen option's value. `options` ({ value, label }) are List and Cards
+ * unless a screen has its own views (round-polish S7: the notebook sheet); an option with `icon: null` shows its label only.
  */
-export function ViewToggle({ id, view, onChange, label = 'Vista' }) {
+export function ViewToggle({ id, view, onChange, label = 'Vista', options = viewOptions }) {
   return <div className="bo-view-toggle" role="group" aria-label={label} id={id}>
-    {viewOptions.map(option => <button key={option.value} type="button" id={id && `${id}-${option.value}`} aria-pressed={view === option.value}
-      title={option.label} onClick={() => onChange(option.value)}><Icon name={viewIcons[option.value]} size={16} /><span>{option.label}</span></button>)}
+    {options.map(option => <button key={option.value} type="button" id={id && `${id}-${option.value}`} aria-pressed={view === option.value}
+      title={option.label} onClick={() => onChange(option.value)}>{iconOf(option) && <Icon name={iconOf(option)} size={16} />}
+      <span>{option.label}</span></button>)}
   </div>;
 }
 

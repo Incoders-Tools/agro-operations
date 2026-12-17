@@ -5,14 +5,17 @@ import { ThemeToggle, UserMenu } from './account.jsx';
 import { api } from './api.mjs';
 import { BrandMark } from './brand-mark.jsx';
 import { Breakable } from './breakable.jsx';
+import { EngineerNote } from './engineer-note.jsx';
 import {
-  currentState, entryTypes, importedRotations, notebookPlotRow, notebookPlotsSection, notebookTimeline, orderEntry, orderStatusPill, orderStatusSummary,
-  plotIdFromSearch, plotStamp, searchWithPlot, unverifiedLabel,
+  currentState, entryTypes, explorerChoice, explorerCollapsed, explorerLabels, importedRotations, notebookExplorerSection, notebookListRows, notebookNotice,
+  notebookPlotRow, notebookPlotsSection, notebookTimeline, orderEntry, orderStatusPill, orderStatusSummary, plotIdFromSearch, plotStamp,
+  readNoticeDismissed, searchWithPlot, sheetViewChoices, sheetViewClass, sheetViewDefaults, sheetViewOf, sheetViewOptions, sheetViewSections,
+  unverifiedLabel, writeNoticeDismissed,
 } from './field-notebook.mjs';
 import { HelpButton, HelpPanel } from './help-panel.jsx';
 import { plotImportsPath } from './lifecycle.mjs';
 import { Icon } from './icons.jsx';
-import { useSectionLayout, ViewToggle } from './layout-controls.jsx';
+import { useMotionReady, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { PrintLink } from './orders.jsx';
 import { plotAreaLabel, plotSearchIndex, searchLimit, searchPlots, soilHighlights } from './plot-search.mjs';
 import { usePlotOrders, useRead } from './plot-search.jsx';
@@ -35,6 +38,9 @@ const emptyHistory = {
 };
 
 const locationWith = plotId => `${window.location.pathname}${searchWithPlot(window.location.search, plotId)}${window.location.hash}`;
+// round-polish S7 c: the sheet views as text buttons (no icon).
+const sheetToggleOptions = sheetViewOptions.map(option => ({ ...option, icon: null }));
+const sessionStore = () => { try { return globalThis.sessionStorage; } catch { return undefined; } };
 
 
 /** The references every plot page uses, read once when the first plot opens. */
@@ -97,9 +103,52 @@ function HistoryEntry({ entry }) {
   </li>;
 }
 
-// "02 / Órdenes": the newest issued order as the order paper of the local notebook, with its print link.
-function OrderPaper({ entry, ready, empty }) {
+/**
+ * round-polish S7 c: the Lista view, one dense row per history entry (the chips still filter it): Fecha, Tipo, Nº, Labor,
+ * Etapa, Contratista, Superficie, Insumos, Estado (one pill) and Imprimir. A narrow sheet shows each row as labelled
+ * stacked lines (field-notebook.css), without the empty cells.
+ */
+function ListTable({ entries }) {
+  const rows = notebookListRows(entries);
+  const cell = (label, value, extra = {}) => <td data-label={label} className={value === '—' ? 'bo-nb-cell-empty' : undefined} {...extra}>{value}</td>;
+  return <div className="bo-nb-table-wrap"><table className="bo-nb-table" id="bo-nb-list-table" aria-label="Historial del lote en lista">
+    <thead><tr>{['Fecha', 'Tipo', 'Nº', 'Labor', 'Etapa', 'Contratista', 'Superficie', 'Insumos', 'Estado', 'Imprimir']
+      .map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+    <tbody>{rows.map(row => <tr key={`${row.type}:${row.id}`} className={`bo-nb-row-${row.type}`}>
+      {/* The type also shows under the date while a mid-width sheet hides the Tipo column; one of both is visible. */}
+      <td data-label="Fecha" className="bo-nb-cell-date">{row.date}<span className="bo-nb-cell-type">{row.typeLabel}</span></td>
+      <td data-label="Tipo"><span className="bo-nb-tag">{row.typeLabel}</span></td>
+      {cell('Nº', row.number, { title: row.numberTitle || undefined })}
+      <td data-label={row.laborLabel} className="bo-nb-cell-labor"><Breakable text={row.labor} /></td>
+      {cell('Etapa', row.stage)}
+      {cell('Contratista', row.contractor)}
+      {cell('Superficie', row.area)}
+      <td data-label="Insumos" className={row.inputs === '—' ? 'bo-nb-cell-empty' : undefined} title={row.inputsTitle || undefined}>
+        <span className="bo-nb-cell-clip">{row.inputs}</span></td>
+      <td data-label="Estado" className={row.pill ? undefined : 'bo-nb-cell-empty'}>{row.pill ? <span className={row.pill.className}>{row.pill.label}</span> : '—'}</td>
+      <td data-label="Imprimir" className={row.printId ? undefined : 'bo-nb-cell-empty'}>{row.printId ? <PrintLink id={row.printId} label={row.printLabel} /> : '—'}</td>
+    </tr>)}</tbody>
+  </table></div>;
+}
+
+// round-polish S7 e: the informative message (not a question), a calm banner closed for the browser session.
+function NotebookNotice() {
+  const [closed, setClosed] = useState(() => readNoticeDismissed(sessionStore()));
+  if (closed) return null;
+  return <div className="bo-nb-info" id="bo-nb-info" role="note">
+    <svg className="bo-nb-info-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5h.01" /></svg>
+    <p>{notebookNotice}</p>
+    <button type="button" className="bo-nb-info-close" aria-label="Cerrar mensaje" title="Cerrar mensaje"
+      onClick={() => { writeNoticeDismissed(sessionStore()); setClosed(true); }}><Icon name="close" size={16} /></button>
+  </div>;
+}
+
+// "02 / Órdenes": the newest issued order as the order paper of the local notebook, with its print link. In Ancho completo
+// (round-polish S7 c) the paper is the first card of the strip and carries its own title.
+function OrderPaper({ entry, ready, empty, title }) {
   return <div className="bo-nb-paper" id="bo-nb-paper">
+    {title && <h4 className="bo-nb-paper-heading">{title}</h4>}
     {!ready ? <Loading label="Cargando órdenes…" /> : !entry ? <p className="bo-nb-none">{empty}</p> : <>
       <p className="bo-nb-paper-stamp">{entry.statusLabel} · {entry.date}</p>
       <p className="bo-nb-paper-title"><Breakable text={entry.title} /></p>
@@ -114,7 +163,7 @@ function OrderPaper({ entry, ready, empty }) {
 const backButton = onBack => <div className="bo-nb-page-bar">
   <button type="button" id="bo-nb-back" className="bo-nb-back" onClick={onBack}><span aria-hidden="true">←</span> Índice de lotes</button></div>;
 
-function PlotPage({ entry, refs, imports, onBack, focusOnOpen }) {
+function PlotPage({ entry, refs, imports, onBack, focusOnOpen, view, onView, note }) {
   const { plot, field, client } = entry;
   const heading = useRef(null);
   const [filter, setFilter] = useState('all');
@@ -169,19 +218,81 @@ function PlotPage({ entry, refs, imports, onBack, focusOnOpen }) {
   const status = !ordersSettled ? 'Cargando…' : noOrders ? 'Sin datos de órdenes'
     : orderStatusSummary({ pending: now.pending.length, lastDone: lastDone?.date ?? null, lastLabel: lastDone?.statusLabel.toLowerCase() });
 
-  return <article className="bo-nb-page" aria-labelledby="bo-nb-title">
+  // round-polish S7 c: Dos columnas keeps 01 and 02 side by side; Ancho completo puts 02 as a strip of cards above 01;
+  // Lista reports every entry as a dense table (the orders' state is in its rows, so 02 is left out).
+  const historyBlock = <section className="bo-nb-block bo-nb-history" aria-labelledby="bo-nb-history-title">
+    <div className="bo-nb-heading"><p className="bo-nb-eyebrow">01 / Bitácora</p><h3 id="bo-nb-history-title">Historial</h3></div>
+    <div className="bo-nb-chips" role="group" aria-label="Filtrar el historial por tipo">
+      {[{ key: 'all', plural: 'Todo' }, ...entryTypes].map(type => <button key={type.key} type="button" id={`bo-nb-chip-${type.key}`} className="bo-nb-chip"
+        aria-pressed={filter === type.key} onClick={() => setFilter(type.key)}>
+        {type.plural} <span className="bo-nb-chip-count">{type.key === 'all' ? allCount : count(type.key)}</span></button>)}
+    </div>
+    {errors.map(message => <p key={message} className="bo-error" role="alert">{message}</p>)}
+    {pendingSources.map(source => <Loading key={source.key} label={source.label} />)}
+    {shown.length ? view === 'list' ? <ListTable entries={shown} />
+      : <ol className="bo-nb-timeline" id="bo-nb-timeline">{shown.map(item => <HistoryEntry key={`${item.type}:${item.id}`} entry={item} />)}</ol>
+      : !pendingSources.length && <p className="bo-empty">{emptyHistory[filter]}{(filter === 'all' || filter === 'order') && orderNote}</p>}
+    {(filter === 'all' || filter === 'order') && unchecked > 0 && <div className="bo-nb-more">
+      <p className="bo-list-note">Se muestran {loadedOrders} de {orders.total} órdenes de este lote, de la más nueva a la más antigua.</p>
+      <button type="button" id="bo-nb-more" disabled={orders.busy} onClick={orders.more}>{orders.busy ? 'Cargando…' : 'Ver más'}</button>
+    </div>}
+    {(filter === 'all' || filter === 'order') && older > 0 && <p className="bo-list-note" id="bo-nb-older">
+      Las {older} órdenes más antiguas de este lote están en Órdenes de trabajo.</p>}
+  </section>;
+
+  const wide = view === 'wide';
+  const ordersBlock = <section className="bo-nb-block bo-nb-orders" aria-labelledby="bo-nb-orders-title">
+    <div className="bo-nb-heading"><p className="bo-nb-eyebrow">02 / Órdenes</p><h3 id="bo-nb-orders-title">{wide ? 'Órdenes' : 'Orden vigente'}</h3></div>
+    <div className="bo-nb-orders-body">
+      <OrderPaper entry={current} ready={ordersSettled} title={wide ? 'Orden vigente' : undefined}
+        empty={noOrders ? 'Sin datos de órdenes.' : 'No hay órdenes emitidas pendientes.'} />
+      <div className="bo-nb-state" id="bo-nb-state">
+        {otherPending.length > 0 && <StateCard id="bo-nb-state-pending" title="Otras órdenes emitidas" ready label="">
+          <ul className="bo-nb-state-list">{otherPending.map(pending => <li key={pending.id}>{pending.date} · {pending.title} · {pending.labor}</li>)}</ul>
+        </StateCard>}
+        <StateCard id="bo-nb-state-done" title="Última orden" ready={ordersSettled} label="Cargando órdenes…">
+          {!lastDone ? <p className="bo-nb-none">{noOrders ? 'Sin datos de órdenes.' : 'Sin órdenes realizadas ni importadas.'}</p> : <>
+            <p className="bo-nb-state-value">{lastDone.date} <StatusPill entry={lastDone} /></p>
+            <p className="bo-nb-entry-meta">{lastDone.title} · {lastDone.labor}</p>
+            {lastDone.products.length > 0 && <p className="bo-nb-entry-meta">{lastDone.products.map(product => product.name).join(', ')}</p>}</>}
+        </StateCard>
+        <StateCard id="bo-nb-state-soil" title="Último análisis de suelo" ready={(refsReady || refsFailed) && (soil.data !== undefined || Boolean(soil.error))} label="Cargando análisis…">
+          {!now.soil ? <p className="bo-nb-none">{soil.error ? 'Sin datos de análisis.' : 'Sin análisis de suelo.'}</p> : (() => {
+            const latest = byEntryId.get(now.soil.id);
+            const highlights = soilHighlights(now.soil);
+            return <>
+              <p className="bo-nb-state-value">{latest.date}</p>
+              <p className="bo-nb-entry-meta">{[latest.title, latest.method].join(' · ')}</p>
+              {highlights.length > 0 && <ul className="bo-lot-chips" aria-label="Parámetros principales">{highlights.map((text, n) => <li key={n}>{text}</li>)}</ul>}</>;
+          })()}
+        </StateCard>
+      </div>
+    </div>
+  </section>;
+
+  return <article className={sheetViewClass(view)} aria-labelledby="bo-nb-title">
     {backButton(onBack)}
     <div className="bo-nb-detail-top">
       <p className="bo-nb-eyebrow">Ficha de lote{plot.code && <> — <Breakable text={plot.code} /></>}</p>
       <p className="bo-nb-folio">Cuaderno / {stamp.campaign ?? 'sin campaña'}</p>
+      <div className="bo-nb-sheet-tools">
+        <button type="button" id="bo-nb-note-toggle" className="bo-nb-note-toggle" aria-expanded={note.open} aria-controls="bo-nb-note-region"
+          onClick={note.toggle}><span aria-hidden="true">?</span>Pregunta para los ingenieros</button>
+        <ViewToggle id="bo-view-notebook-sheet" view={view} onChange={onView} label="Vista de la ficha" options={sheetToggleOptions} />
+      </div>
     </div>
+    {/* round-polish S7 d: the Q26 note stays closed until asked for, so it never pushes the sheet down. */}
+    <div id="bo-nb-note-region" className="bo-nb-note-region" hidden={!note.open}>
+      {note.open && <EngineerNote questionKey="notebook-filters" csrfToken={note.csrfToken} />}</div>
     <div className="bo-nb-hero">
       <div className="bo-nb-hero-text">
+        <div className="bo-nb-hero-line">
+          <h2 id="bo-nb-title" ref={heading} tabIndex={-1}><Breakable text={plot.name} /></h2>
+          <span className="bo-nb-hero-code">{plot.code ? <>Código <Breakable text={plot.code} /></> : 'Sin código'}</span>
+        </div>
         <p className="bo-nb-overline"><Breakable text={client?.name ?? 'Cliente sin referencia'} /><span aria-hidden="true"> / </span>
-          <Breakable text={field?.name ?? 'Campo sin referencia'} /></p>
-        <h2 id="bo-nb-title" ref={heading} tabIndex={-1}><Breakable text={plot.name} /></h2>
-        <p className="bo-nb-hero-code">{plot.code ? <>Código <Breakable text={plot.code} /></> : 'Sin código'}
-          <span aria-hidden="true"> · </span>{!refsReady && !refsFailed ? 'Firma: cargando…' : firms.length ? <>Firma: <Breakable text={firms.join(', ')} /></> : 'Sin firma'}</p>
+          <Breakable text={field?.name ?? 'Campo sin referencia'} /><span aria-hidden="true"> · </span>
+          {!refsReady && !refsFailed ? 'Firma: cargando…' : firms.length ? <>Firma: <Breakable text={firms.join(', ')} /></> : 'Sin firma'}</p>
       </div>
       <p className="bo-nb-stamp" id="bo-nb-stamp">
         {!cropReady ? <span aria-hidden="true"><BrandMark /></span> : <>
@@ -201,56 +312,20 @@ function PlotPage({ entry, refs, imports, onBack, focusOnOpen }) {
     </dl>
 
     <div className="bo-nb-sections">
-      <section className="bo-nb-block bo-nb-history" aria-labelledby="bo-nb-history-title">
-        <div className="bo-nb-heading"><p className="bo-nb-eyebrow">01 / Bitácora</p><h3 id="bo-nb-history-title">Historial</h3></div>
-        <div className="bo-nb-chips" role="group" aria-label="Filtrar el historial por tipo">
-          {[{ key: 'all', plural: 'Todo' }, ...entryTypes].map(type => <button key={type.key} type="button" id={`bo-nb-chip-${type.key}`} className="bo-nb-chip"
-            aria-pressed={filter === type.key} onClick={() => setFilter(type.key)}>
-            {type.plural} <span className="bo-nb-chip-count">{type.key === 'all' ? allCount : count(type.key)}</span></button>)}
-        </div>
-        {errors.map(message => <p key={message} className="bo-error" role="alert">{message}</p>)}
-        {pendingSources.map(source => <Loading key={source.key} label={source.label} />)}
-        {shown.length ? <ol className="bo-nb-timeline" id="bo-nb-timeline">{shown.map(item => <HistoryEntry key={`${item.type}:${item.id}`} entry={item} />)}</ol>
-          : !pendingSources.length && <p className="bo-empty">{emptyHistory[filter]}{(filter === 'all' || filter === 'order') && orderNote}</p>}
-        {(filter === 'all' || filter === 'order') && unchecked > 0 && <div className="bo-nb-more">
-          <p className="bo-list-note">Se muestran {loadedOrders} de {orders.total} órdenes de este lote, de la más nueva a la más antigua.</p>
-          <button type="button" id="bo-nb-more" disabled={orders.busy} onClick={orders.more}>{orders.busy ? 'Cargando…' : 'Ver más'}</button>
-        </div>}
-        {(filter === 'all' || filter === 'order') && older > 0 && <p className="bo-list-note" id="bo-nb-older">
-          Las {older} órdenes más antiguas de este lote están en Órdenes de trabajo.</p>}
-      </section>
-
-      <section className="bo-nb-block bo-nb-orders" aria-labelledby="bo-nb-orders-title">
-        <div className="bo-nb-heading"><p className="bo-nb-eyebrow">02 / Órdenes</p><h3 id="bo-nb-orders-title">Orden vigente</h3></div>
-        <OrderPaper entry={current} ready={ordersSettled}
-          empty={noOrders ? 'Sin datos de órdenes.' : 'No hay órdenes emitidas pendientes.'} />
-        <div className="bo-nb-state" id="bo-nb-state">
-          {otherPending.length > 0 && <StateCard id="bo-nb-state-pending" title="Otras órdenes emitidas" ready label="">
-            <ul className="bo-nb-state-list">{otherPending.map(pending => <li key={pending.id}>{pending.date} · {pending.title} · {pending.labor}</li>)}</ul>
-          </StateCard>}
-          <StateCard id="bo-nb-state-done" title="Última orden" ready={ordersSettled} label="Cargando órdenes…">
-            {!lastDone ? <p className="bo-nb-none">{noOrders ? 'Sin datos de órdenes.' : 'Sin órdenes realizadas ni importadas.'}</p> : <>
-              <p className="bo-nb-state-value">{lastDone.date} <StatusPill entry={lastDone} /></p>
-              <p className="bo-nb-entry-meta">{lastDone.title} · {lastDone.labor}</p>
-              {lastDone.products.length > 0 && <p className="bo-nb-entry-meta">{lastDone.products.map(product => product.name).join(', ')}</p>}</>}
-          </StateCard>
-          <StateCard id="bo-nb-state-soil" title="Último análisis de suelo" ready={(refsReady || refsFailed) && (soil.data !== undefined || Boolean(soil.error))} label="Cargando análisis…">
-            {!now.soil ? <p className="bo-nb-none">{soil.error ? 'Sin datos de análisis.' : 'Sin análisis de suelo.'}</p> : (() => {
-              const latest = byEntryId.get(now.soil.id);
-              const highlights = soilHighlights(now.soil);
-              return <>
-                <p className="bo-nb-state-value">{latest.date}</p>
-                <p className="bo-nb-entry-meta">{[latest.title, latest.method].join(' · ')}</p>
-                {highlights.length > 0 && <ul className="bo-lot-chips" aria-label="Parámetros principales">{highlights.map((text, n) => <li key={n}>{text}</li>)}</ul>}</>;
-            })()}
-          </StateCard>
-        </div>
-      </section>
+      {view === 'list' ? historyBlock : wide ? <>{ordersBlock}{historyBlock}</> : <>{historyBlock}{ordersBlock}</>}
     </div>
   </article>;
 }
 
-export default function FieldNotebookSection() {
+/** The three sheet views (round-polish S7 c) stored as two list/cards sections (field-notebook.mjs sheetViewChoices). */
+function useSheetView() {
+  const dense = useSectionLayout(sheetViewSections.dense, sheetViewDefaults);
+  const width = useSectionLayout(sheetViewSections.width, sheetViewDefaults);
+  const setters = { [sheetViewSections.dense]: dense.setView, [sheetViewSections.width]: width.setView };
+  return [sheetViewOf({ dense: dense.view, width: width.view }), mode => sheetViewChoices(mode).forEach(choice => setters[choice.section](choice.view))];
+}
+
+export default function FieldNotebookSection({ csrfToken }) {
   const [term, setTerm] = useState('');
   // The open plot follows the URL (?lote=), set on mount and on every back or forward step.
   const [plotId, setPlotId] = useState(null);
@@ -271,6 +346,21 @@ export default function FieldNotebookSection() {
   const entry = plotId ? index.find(item => item.plot.id === plotId) : null;
   // round-density S5, S16: the index as aligned one-line rows (the default) or as cards of one size, the user's choice.
   const { view, setView } = useSectionLayout(notebookPlotsSection);
+  const [sheetView, setSheetView] = useSheetView();
+  const [noteOpen, setNoteOpen] = useState(false);
+  const note = { open: noteOpen, toggle: () => setNoteOpen(open => !open), csrfToken };
+  // round-polish S7 b: the explorer collapses to a rail from 950 px, remembered per user (expanded by default). The
+  // width slides only after the first paint, so a stored choice never moves; the focus follows the button pressed.
+  const explorer = useSectionLayout(notebookExplorerSection);
+  const collapsed = explorerCollapsed(explorer.panel);
+  const motion = useMotionReady();
+  const explorerFocus = useRef(null);
+  const toggleExplorer = next => { explorerFocus.current = next ? 'show' : 'hide'; explorer.setPanel(explorerChoice(next)); };
+  useEffect(() => {
+    const target = explorerFocus.current;
+    explorerFocus.current = null;
+    if (target) document.getElementById(`bo-nb-explorer-${target}`)?.focus();
+  }, [collapsed]);
 
   useEffect(() => {
     setPlotId(plotIdFromSearch(window.location.search));
@@ -306,44 +396,59 @@ export default function FieldNotebookSection() {
   }
 
   const total = index.length;
-  return <div className={plotId ? 'bo-nb bo-nb-open' : 'bo-nb'}>
+  const railCode = entry?.plot.code?.trim();
+  const classes = ['bo-nb', plotId && 'bo-nb-open', collapsed && 'bo-nb-explorer-collapsed', motion && 'bo-nb-motion'].filter(Boolean).join(' ');
+  return <div className={classes}>
     <aside className="bo-nb-index" aria-label="Índice de lotes">
-      <div className="bo-nb-index-head">
-        <p className="bo-nb-eyebrow">Explorar</p>
-        <h1>Lotes{base.data !== undefined && !base.error && <sup className="bo-nb-total">{String(total).padStart(2, '0')}</sup>}</h1>
-        <p>El estado actual y el historial de cada lote.</p>
-      </div>
-      <div className="bo-nb-query">
-        <label htmlFor="bo-nb-search">Buscar lote</label>
-        <div className="bo-nb-search"><span aria-hidden="true">⌕</span>
-          <input id="bo-nb-search" type="search" inputMode="search" enterKeyHint="search" autoComplete="off" spellCheck={false}
-            placeholder="Código, lote, campo o cliente" value={term} onChange={event => setTerm(event.target.value)} aria-describedby="bo-nb-count" /></div>
-      </div>
-      {base.error ? <p className="bo-error" role="alert">{base.error}</p> : base.data === undefined ? <Loading label="Cargando lotes…" /> : <>
-        <div className="bo-nb-count-bar">
-          <p id="bo-nb-count" className="bo-lot-count" role="status">
-            {!total ? 'Aún no hay lotes cargados.' : term.trim() ? `${found.total} de ${total} lotes` : `${total} lotes`}
-            {found.more && <> · Se muestran {searchLimit}: refina la búsqueda.</>}</p>
-          <ViewToggle id="bo-view-notebook-plots" view={view} onChange={setView} label="Vista de los lotes" />
+      <button type="button" id="bo-nb-explorer-show" className="bo-nb-rail" aria-expanded="false" aria-controls="bo-nb-index-body"
+        aria-label={railCode ? `${explorerLabels.show} (lote ${railCode})` : explorerLabels.show} title={explorerLabels.show} onClick={() => toggleExplorer(false)}>
+        <Icon name="menu-expand" size={18} /><span className="bo-nb-rail-label">{explorerLabels.show}</span>
+        {railCode && <span className="bo-nb-rail-code">{railCode}</span>}
+      </button>
+      <div className="bo-nb-index-body" id="bo-nb-index-body">
+        <div className="bo-nb-index-head">
+          <div className="bo-nb-index-top">
+            <p className="bo-nb-eyebrow">Explorar</p>
+            <button type="button" id="bo-nb-explorer-hide" className="bo-nb-explorer-hide" aria-expanded="true" aria-controls="bo-nb-index-body"
+              title={explorerLabels.hide} onClick={() => toggleExplorer(true)}><Icon name="menu-collapse" size={16} /><span>{explorerLabels.hide}</span></button>
+          </div>
+          <h1>Lotes{base.data !== undefined && !base.error && <sup className="bo-nb-total">{String(total).padStart(2, '0')}</sup>}</h1>
+          <p>El estado actual y el historial de cada lote.</p>
         </div>
-        {total > 0 && !found.total ? <p className="bo-empty">Sin lotes para “{term.trim()}”. Prueba con parte del código o del nombre.</p> :
-          // Each part is one line cut with an ellipsis; the button's tooltip reads the whole row.
-          <nav aria-label="Lotes"><ul className={view === 'cards' ? 'bo-nb-list bo-nb-cards' : 'bo-nb-list'} id="bo-nb-list">{found.results.map(item => {
-            const row = notebookPlotRow(item);
-            return <li key={row.id}>
-              <button type="button" id={`bo-nb-item-${row.id}`} className="bo-nb-item" aria-current={row.id === plotId ? 'page' : undefined}
-                title={row.title} onClick={() => open(row.id)}>
-                <span className="bo-nb-item-code">{row.code}</span>
-                <span className="bo-nb-item-name">{row.name}</span>
-                <span className="bo-nb-item-place">{row.place}</span>
-                <span className="bo-nb-item-area">{row.area}</span>
-                <span className="bo-nb-item-arrow" aria-hidden="true">↗</span>
-              </button></li>;
-          })}</ul></nav>}
-      </>}
+        <div className="bo-nb-query">
+          <label htmlFor="bo-nb-search">Buscar lote</label>
+          <div className="bo-nb-search"><span aria-hidden="true">⌕</span>
+            <input id="bo-nb-search" type="search" inputMode="search" enterKeyHint="search" autoComplete="off" spellCheck={false}
+              placeholder="Código, lote, campo o cliente" value={term} onChange={event => setTerm(event.target.value)} aria-describedby="bo-nb-count" /></div>
+        </div>
+        {base.error ? <p className="bo-error" role="alert">{base.error}</p> : base.data === undefined ? <Loading label="Cargando lotes…" /> : <>
+          <div className="bo-nb-count-bar">
+            <p id="bo-nb-count" className="bo-lot-count" role="status">
+              {!total ? 'Aún no hay lotes cargados.' : term.trim() ? `${found.total} de ${total} lotes` : `${total} lotes`}
+              {found.more && <> · Se muestran {searchLimit}: refina la búsqueda.</>}</p>
+            <ViewToggle id="bo-view-notebook-plots" view={view} onChange={setView} label="Vista de los lotes" />
+          </div>
+          {total > 0 && !found.total ? <p className="bo-empty">Sin lotes para “{term.trim()}”. Prueba con parte del código o del nombre.</p> :
+            // Each part is one line cut with an ellipsis; the button's tooltip reads the whole row.
+            <nav aria-label="Lotes"><ul className={view === 'cards' ? 'bo-nb-list bo-nb-cards' : 'bo-nb-list'} id="bo-nb-list">{found.results.map(item => {
+              const row = notebookPlotRow(item);
+              return <li key={row.id}>
+                <button type="button" id={`bo-nb-item-${row.id}`} className="bo-nb-item" aria-current={row.id === plotId ? 'page' : undefined}
+                  title={row.title} onClick={() => open(row.id)}>
+                  <span className="bo-nb-item-code">{row.code}</span>
+                  <span className="bo-nb-item-name">{row.name}</span>
+                  <span className="bo-nb-item-place">{row.place}</span>
+                  <span className="bo-nb-item-area">{row.area}</span>
+                  <span className="bo-nb-item-arrow" aria-hidden="true">↗</span>
+                </button></li>;
+            })}</ul></nav>}
+        </>}
+      </div>
     </aside>
     <div className="bo-nb-detail">
-      {entry ? <PlotPage key={entry.plot.id} entry={entry} refs={refs} imports={imports} onBack={back} focusOnOpen={focusOnOpen} />
+      <NotebookNotice />
+      {entry ? <PlotPage key={entry.plot.id} entry={entry} refs={refs} imports={imports} onBack={back} focusOnOpen={focusOnOpen}
+        view={sheetView} onView={setSheetView} note={note} />
         : plotId && base.data !== undefined ? <div className="bo-nb-placeholder">
           {backButton(back)}
           <p className="bo-empty">No encontramos el lote de este enlace. Búscalo en el índice.</p></div>
@@ -372,7 +477,7 @@ export function FieldNotebookApp({ identity, busy, onAccount, onLogout, notices 
     </header>
     <main className="bo-nb-main">
       {notices.map(message => <p key={message} className="bo-error bo-nb-notice" role="alert">{message}</p>)}
-      <FieldNotebookSection />
+      <FieldNotebookSection csrfToken={identity?.csrfToken} />
     </main>
     <HelpPanel />
   </div>;

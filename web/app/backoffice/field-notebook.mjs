@@ -96,7 +96,7 @@ const seasonLabel = name => `Campaña ${name}`;
 export function orderEntry(order, plotId, refs) {
   const worked = order.plots?.find(row => row.plotId === plotId)?.workedAreaHectares;
   return {
-    type: 'order', id: order.id, when: text(order.issuedOn), date: displayDate(order.issuedOn),
+    type: 'order', id: order.id, when: text(order.issuedOn), date: displayDate(order.issuedOn), number: order.number,
     title: orderLabel(byId(refs.firms, order.firmId), order.number), status: order.status, statusLabel: optionLabel(statuses, order.status),
     badge: isImported(order.status) ? importedBadge : null,
     labor: laborLabel(byId(refs.labors, order.laborTypeId)), stage: order.stageId ? byId(refs.stages, order.stageId)?.name ?? 'Sin referencia' : null,
@@ -332,6 +332,104 @@ export function plotOrdersStatus(state) {
     noData: Boolean(state.error) || (state.checked > 0 && state.failed === state.checked),
     unchecked: state.candidates ? state.candidates.length - state.checked : 0,
   };
+}
+
+// round-polish S7 b: the plot explorer (the index) can collapse to a slim rail at the side, remembered per user. The
+// choice is the panel choice of its own layout section, which the API already stores ('shown' or 'hidden'): pinned is
+// the explorer expanded (the default), hidden is collapsed.
+
+/** The layout section of the explorer's collapse choice. */
+export const notebookExplorerSection = 'notebook-explorer';
+/** Whether a stored panel choice collapses the explorer. */
+export const explorerCollapsed = panel => panel === 'hidden';
+/** The panel choice that stores the explorer collapsed or expanded. */
+export const explorerChoice = collapsed => (collapsed ? 'hidden' : 'pinned');
+export const explorerLabels = { hide: 'Ocultar explorador', show: 'Mostrar explorador' };
+
+// round-polish S7 c: the plot sheet in three views. The API keeps a view per section as 'list' or 'cards' only, so the
+// three views are two sections: `dense` is 'list' for Lista (the table) and 'cards' for the views of papers and cards;
+// `width` is 'cards' for Dos columnas and 'list' for Ancho completo (one column). Lista keeps the width chosen before it,
+// so leaving it returns there. Without a choice both are 'cards': Dos columnas.
+
+export const sheetViewSections = { dense: 'notebook-sheet-dense', width: 'notebook-sheet-width' };
+export const sheetViewDefaults = { view: 'cards' };
+export const sheetViewOptions = [
+  { value: 'columns', label: 'Dos columnas' }, { value: 'wide', label: 'Ancho completo' }, { value: 'list', label: 'Lista' },
+];
+
+/** The sheet view of the two stored section views. */
+export function sheetViewOf({ dense, width } = {}) {
+  if (dense === 'list') return 'list';
+  return width === 'list' ? 'wide' : 'columns';
+}
+
+/** The section views to store for a sheet view, [{ section, view }]; none for an unknown view. */
+export function sheetViewChoices(mode) {
+  const dense = view => ({ section: sheetViewSections.dense, view });
+  const width = view => ({ section: sheetViewSections.width, view });
+  if (mode === 'list') return [dense('list')];
+  if (mode === 'wide') return [dense('cards'), width('list')];
+  if (mode === 'columns') return [dense('cards'), width('cards')];
+  return [];
+}
+
+/** The class of the plot sheet in a view; an unknown one is Dos columnas. */
+export const sheetViewClass = mode => `bo-nb-page bo-nb-sheet-${sheetViewOptions.some(option => option.value === mode) ? mode : 'columns'}`;
+
+const listTypeLabel = { order: 'OT', crop: 'Cultivo', soil: 'Análisis', rotation: 'Rotación' };
+const listLaborLabel = { order: 'Labor', crop: 'Cultivo', soil: 'Laboratorio', rotation: 'Rotación' };
+const none = '—';
+const summary = (parts, max = 2) => {
+  const rest = parts.length - max;
+  return { text: parts.length ? `${parts.slice(0, max).join(' · ')}${rest > 0 ? ` +${rest}` : ''}` : none, title: parts.join(' · ') };
+};
+
+/**
+ * round-polish S7 c: the rows of the Lista view from history entries (notebookTimeline), newest first by date and those
+ * without a date last (ties keep their order). Each row is short text per column: Fecha, Tipo, Nº, Labor (the crop, lab or
+ * rotation text of other types, `laborLabel` names it), Etapa, Contratista, Superficie, Insumos (summary, all in
+ * `inputsTitle`) and one pill: the order's status, or "Importado, sin verificar" for an unverified rotation. `printId` is
+ * the order to print.
+ */
+export function notebookListRows(entries) {
+  const sorted = [...(entries ?? [])].sort((a, b) => Number(!a.when) - Number(!b.when) || text(b.when).localeCompare(text(a.when)));
+  return sorted.map(entry => {
+    const base = {
+      id: entry.id, type: entry.type, typeLabel: listTypeLabel[entry.type], laborLabel: listLaborLabel[entry.type], number: none, numberTitle: '',
+      stage: none, contractor: none, area: none, pill: null, printId: null, printLabel: '',
+    };
+    if (entry.type === 'order') {
+      const inputs = orderInputsSummary(entry.products);
+      return { ...base, date: entry.date, number: `Nº ${entry.number}`, numberTitle: entry.title, labor: entry.labor, stage: entry.stage ?? none,
+        contractor: entry.contractor, area: entry.worked ?? none, inputs: inputs.text, inputsTitle: inputs.title, pill: orderStatusPill(entry.status),
+        printId: entry.id, printLabel: `Imprimir o guardar en PDF la orden ${entry.title}` };
+    }
+    if (entry.type === 'crop') {
+      const details = summary([...entry.details, ...entry.yields], 4);
+      return { ...base, date: entry.season, labor: entry.title, inputs: details.text, inputsTitle: details.title };
+    }
+    if (entry.type === 'soil') {
+      const results = summary(entry.results);
+      return { ...base, date: entry.date, labor: entry.title, inputs: results.text, inputsTitle: results.title };
+    }
+    const source = ['Texto de la planilla', entry.source && `fila ${entry.source}`].filter(Boolean).join(' · ');
+    return { ...base, date: entry.season, labor: entry.title, inputs: source, inputsTitle: source,
+      pill: entry.verified ? null : { label: unverifiedLabel, className: 'bo-nb-unverified' } };
+  });
+}
+
+// round-polish S7 e: the informative message at the top of the notebook, closed for the browser session only.
+export const notebookNotice = 'Esta herramienta, como tantas otras, se trabajará en detalle con ustedes hasta encontrar la forma que mejor se ajuste a la operación.';
+export const noticeStorageKey = 'terra-ia.notebook-notice';
+
+/** Whether the message was closed in this session; storage failures read as not closed. */
+export function readNoticeDismissed(storage) {
+  try { return storage?.getItem(noticeStorageKey) === 'dismissed'; } catch { return false; }
+}
+
+/** Remembers the closed message for the session; a storage failure leaves it closed on this view only. */
+export function writeNoticeDismissed(storage) {
+  try { storage?.setItem(noticeStorageKey, 'dismissed'); } catch { /* closed for this view only */ }
 }
 
 /** The query param of the deep link /cuaderno?lote=<plotId>. */

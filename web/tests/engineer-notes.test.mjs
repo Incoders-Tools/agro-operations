@@ -69,7 +69,8 @@ test('S21 the client producers field is a full-row chips field with the Q25 note
 
 test('S15 S20 S21 every question key is valid for the API and its text is Q23-Q25 of docs/engineer-questions.md', () => {
   const doc = read('../docs/engineer-questions.md');
-  assert.deepEqual(Object.keys(engineerQuestions), ['contractor-labors', 'recipes-fixed', 'client-producers']);
+  // round-polish S7 d adds Q26 (tests/round-polish-notebook.test.mjs).
+  assert.deepEqual(Object.keys(engineerQuestions), ['contractor-labors', 'recipes-fixed', 'client-producers', 'notebook-filters']);
   for (const [key, question] of Object.entries(engineerQuestions)) {
     assert.match(key, noteKeyPattern, key);
     assert.match(key, /^[a-z0-9-]{1,64}$/, key);

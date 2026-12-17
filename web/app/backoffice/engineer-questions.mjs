@@ -19,6 +19,11 @@ export const engineerQuestions = {
     id: 'Q25',
     text: '¿Los productores de un cliente son eventuales o conviene darlos de alta en el sistema con su propio catálogo?',
   },
+  // round-polish S7 d: shown at the top of the plot sheet in Cuaderno de campo.
+  'notebook-filters': {
+    id: 'Q26',
+    text: '¿Hace falta filtrar el cuaderno por fecha y por campaña? ¿Está bien que el historial se ordene por fecha descendente (lo más reciente primero)?',
+  },
 };
 
 export const questionText = key => engineerQuestions[key]?.text ?? '';

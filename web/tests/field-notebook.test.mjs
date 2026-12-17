@@ -84,7 +84,7 @@ test('S3 the timeline merges orders, crops, soil analyses and imported rotations
     details: ['1.º cultivo', 'Renta', 'Baguette'], yields: ['Grano 4.200 kg/ha'] });
   assert.equal(second.title, 'Soja');
   assert.deepEqual(done, {
-    type: 'order', id: 'w7', when: '2024-11-02', date: '02/11/2024', title: 'Firma Ejemplo Nº 7', status: 'realizada', statusLabel: 'Realizada', badge: null,
+    type: 'order', id: 'w7', when: '2024-11-02', date: '02/11/2024', number: 7, title: 'Firma Ejemplo Nº 7', status: 'realizada', statusLabel: 'Realizada', badge: null,
     labor: 'Pulverización (PULV)', stage: 'Presiembra', contractor: 'Contratista Uno', worked: '10 ha', plotCount: 2,
     products: [{ id: 'w7-l1', name: 'Glifosato SL · orden de mezcla 2', dose: '2,5 L/ha', total: '25 L', orderTotal: '37,5 L' }],
   });

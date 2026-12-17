@@ -4,7 +4,7 @@ Open questions to resolve with the engineers before or during the next meetings.
 raised it and the current behaviour, so the answer can be applied directly. Mark an item `[x]` and add the answer
 underneath when it is resolved. Answers already given by the engineers' domain reference document are marked with it. Public repository: no client, contractor or person names here.
 
-Questions with an on-screen key (Q23-Q25) also show as a yellow note, "Pregunta para los ingenieros", on the screen they
+Questions with an on-screen key (Q23-Q26) also show as a yellow note, "Pregunta para los ingenieros", on the screen they
 concern. Engineers can answer on screen: each answer is stored in the app (append-only, with its author and date; table
 `engineer_note_answer`, read with `GET /engineer-notes?question=<key>`). Copy the answers here when an item is resolved.
 
@@ -91,3 +91,12 @@ concern. Engineers can answer on screen: each answer is stored in the app (appen
   dropped? Evidence: the team does not remember whether a recipe (plot, campaign, labor, stage, products and
   doses) is fixed, and no OT uses a recipe yet. Current behaviour: recipes and their lines are edited in place, with
   no history. On-screen key: `recipes-fixed` (Recetas and Líneas de receta share the note and its answers).
+
+## Field notebook
+
+- [ ] Q26. Does the field notebook need a filter by date and by campaign? Is it right that the history is sorted by date,
+  newest first? Evidence: the owner asked whether the notebook report needs those filters and whether its order is the
+  right one. Current behaviour: the history (and its Lista view) lists every entry of the plot newest first, filtered
+  only by type (Todo, Órdenes, Cultivos, Análisis, Rotaciones importadas); crops and imported rotations sort at the end
+  of their campaign. On-screen key: `notebook-filters` (Cuaderno de campo, "Pregunta para los ingenieros" at the top of
+  the plot sheet).
