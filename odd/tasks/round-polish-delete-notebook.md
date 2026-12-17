@@ -130,3 +130,17 @@ overflow, labels on one line, list and form side by side without page scroll at 
 - L3 (decision by the parent for S8, reported to the owner): deactivation is reversible and keeps history; hard delete
   only for unreferenced records, always confirmed; dependent records without history are delete-only; staff keeps its
   existing active flag; accounts keep their own deactivate flow.
+- L4 (T7 evidence): independent verify of c301d73: no blockers; 018 additive with no table rewrite, every FK RESTRICT,
+  nothing with history deletable (imported orders and provenance included), deletes transactional and revision
+  guarded, paging bounded and parameterized, auth and CSRF on every route. Follow-ups (not blockers): the workbook
+  importer would stop on a new field under a deactivated client; new orders check the firm but not its client or the
+  plots' fields for being active; deleting a decided comparison removes its decision. Local: before-018 dump taken,
+  018 applied (5,369 orders kept). Browser check at 1440x900 and 390: no page overflow; pin model unpin/hide/show/pin
+  and reload as specified; notice under the top bar aligned with the fields, 32 px centred close; edit focuses the
+  first field and shows Dar de baja/Eliminar with a confirmation that Escape closes; list header description below;
+  OT list and cards one pill; plot list column aligned; dashboard filters on one line, yields beside inputs; notebook
+  explorer rail, three views, list table, choices kept after reload; brand mark is SVG with apple-icon and
+  theme-color. Found and fixed: React warned about an unstable server snapshot in the blocking overlay (32aa01e,
+  guard test), Nuevo from a hidden panel did not focus the first field, Procedencia had the big header and a narrow
+  column (both fixed and re-measured: focus on the first field, 1132 of 1180 px, 30 px title).
+
