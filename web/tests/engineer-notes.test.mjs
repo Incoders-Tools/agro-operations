@@ -185,7 +185,7 @@ test('S20 the collapsed choice is remembered locally per question; a broken stor
 test('S15 S20 S21 the help of Contratistas, Clientes and Recetas describes the note and the chips', () => {
   const help = file => read(`../docs/help/${file}`);
   for (const file of ['contratistas.md', 'clientes.md', 'recetas.md']) {
-    assert.match(help(file), /^reviewed: 2026-12-16$/m, file);
+    assert.match(help(file), /^reviewed: 2026-12-(1[6-9]|2\d|3[01])$/m, file);
     assert.match(help(file), /Pregunta para los ingenieros/, file);
     assert.match(help(file), /Responder/, file);
   }

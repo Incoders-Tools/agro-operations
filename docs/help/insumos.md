@@ -3,7 +3,7 @@ screen: insumos
 title: Insumos
 summary: Catálogo de productos que se aplican en las labores, con categoría, formulación, orden de mezcla y rango de dosis.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [ordenes-de-trabajo, proveedores, comparacion-de-presupuestos, procedencia]
 ---
 
@@ -66,8 +66,8 @@ precios se cargan desde Proveedores.
 
 ## Reglas y validaciones
 
-Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar
-el aviso con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
+Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), el aviso se ve
+debajo de la barra del formulario y puedes cerrarlo con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
 estaba.
 
 | Situación | Mensaje |

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { api, apiPage, send } from './api.mjs';
 import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx';
-import { focusNextEmpty, submitButton } from './focus-flow.mjs';
+import { focusNextEmpty, formFocus, submitButton } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
@@ -522,10 +522,10 @@ export default function WorkOrdersSection({ identity, navigate }) {
         onSaved={saved} onCancel={() => show(view.record ? { mode: 'detail', id: view.record.id } : { mode: 'list' })}
         onOpenStaff={navigate && (() => navigate('staff'))} /></Busy>}
     {view.mode === 'detail' && <OrderDetail key={view.id} id={view.id} refs={refs} csrfToken={identity.csrfToken}
-      onBack={() => show({ mode: 'list' })} onEdit={record => show({ mode: 'form', record })} onChanged={loadOrders} />}
+      onBack={() => show({ mode: 'list' })} onEdit={record => { formFocus.request(); show({ mode: 'form', record }); }} onChanged={loadOrders} />}
     {view.mode === 'list' && <section className="bo-list" aria-label="Listado de órdenes de trabajo">
       <div className="bo-section-head"><h2>Órdenes</h2><div>
-        <button type="button" disabled={!refsReady} onClick={() => show({ mode: 'form', record: null })}>Nueva orden</button>
+        <button type="button" disabled={!refsReady} onClick={() => { formFocus.request(); show({ mode: 'form', record: null }); }}>Nueva orden</button>
         <button type="button" disabled={refsLoading || ordersLoading} onClick={() => { setNotice(''); loadOrders(); loadRefs(); }}>Actualizar</button>
         <ViewToggle id="bo-view-work-orders" view={listView} onChange={setListView} /></div></div>
       <div className="bo-filters">

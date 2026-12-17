@@ -1,9 +1,11 @@
 'use client';
 
-import { Fragment, useCallback, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { send } from './api.mjs';
+import { blocking } from './blocking.mjs';
 import { EngineerNote } from './engineer-note.jsx';
 import { Field, SchemaControl } from './field.jsx';
+import { formFocus } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { usePageHelp } from './help-panel.jsx';
@@ -26,12 +28,14 @@ export const Loading = ({ label }) => <p className="bo-loading" role="status">{l
 
 /**
  * Content that waits for its data (S5). Before the first load only the loader shows, never an empty list or a form;
- * while it reloads, the content stays in view but inert (no click, focus or submit) under the loader.
+ * while it reloads, the content stays in view but inert (no click, focus or submit) and the blocking loader shows centred
+ * over the viewport, with the whole app inert behind it (round-polish S13, blocking-overlay.jsx).
  */
 export function Busy({ ready = true, busy, label, className, children }) {
+  const blocked = ready && Boolean(busy);
+  useEffect(() => (blocked ? blocking.acquire(label ?? 'Cargando…') : undefined), [blocked, label]);
   if (!ready) return <Loading label={label} />;
   return <div className="bo-busy-zone">
-    {busy && <Loading label={label} />}
     <div className={className} aria-busy={busy || undefined} inert={busy || undefined}>{children}</div>
   </div>;
 }
@@ -57,7 +61,9 @@ const fieldConflicts = { 'Provider tax id already exists': 'taxId' };
 // Create or edit one record of a schema entity. The parent re-mounts it (key) when the target record changes. The top
 // bar (S3) discards back to the parent (`onCancel`) or, for the default "new" form, clears what was typed. `checks(form)`
 // returns live messages by field key, such as a provider CUIT already in use (S4c); each blocks the save while it lasts.
-// `panel` (layout-controls.jsx usePanelLayout) adds the hide or pin control of the side panel to the top bar (S14). An entity's
+// `panel` (layout-controls.jsx usePanelLayout) adds the panel's pin and hide controls to the top bar; a save or a discard
+// settles it (round-polish S9: an open panel closes, a pinned one stays). A create leaves the cursor in the first field of
+// the next new record (S2). An entity's
 // `note` shows its engineer note under the top bar and a field's `note` under that field (S20, S21).
 export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSaved, onCancel, missing, context, checks, panel }) {
   const meta = entities[entity];
@@ -69,6 +75,7 @@ export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSa
   const { dirty, initial } = useDirtyState(form);
   const fields = meta.fields.filter(field => fieldApplies(field, Boolean(record)));
   function discard() {
+    panel?.settle();
     if (onCancel) { onCancel(); return; }
     setForm(initial); setError(''); setRound(value => value + 1);
   }
@@ -78,7 +85,9 @@ export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSa
     try {
       const saved = await send(record ? `${entity}/${record.id}` : entity, record ? 'PUT' : 'POST',
         payloadFor(entity, form, { revision: record?.revision, parent, record }), csrfToken);
+      if (!record) formFocus.request();
       onSaved(saved, Boolean(record));
+      panel?.settle();
     } catch (cause) {
       const key = fieldConflicts[cause.apiError];
       if (key && fields.some(field => field.key === key)) setConflicts({ [key]: cause.message });
@@ -107,7 +116,7 @@ export function RecordForm({ entity, record, parent, optionSets, csrfToken, onSa
       {error && <p className="bo-error" role="alert">{error}</p>}
       {missing && <p>{missing}</p>}
       <div className="bo-actions"><button type="submit" disabled={busy || Boolean(missing)}>{submitLabel}</button>
-        {(record || onCancel) && <button type="button" onClick={onCancel}>Cancelar</button>}</div>
+        {(record || onCancel) && <button type="button" onClick={() => { panel?.settle(); onCancel?.(); }}>Cancelar</button>}</div>
     </ValidatedForm></section>;
 }
 
@@ -129,7 +138,7 @@ export function RecordList({
   return <section className="bo-list" aria-label={`Listado de ${(title ?? meta.title).toLowerCase()}`}>
     <div className="bo-section-head"><h2>{title ?? meta.title}</h2><div>
       {actions}
-      {onNew && <button type="button" onClick={onNew}>{newLabel}</button>}
+      {onNew && <button type="button" onClick={() => { formFocus.request(); onNew(); }}>{newLabel}</button>}
       {onRefresh && <button type="button" onClick={onRefresh}>Actualizar</button>}
       <ViewToggle id={`bo-view-${layoutKey}`} view={view} onChange={setView} /></div></div>
     {description && <p className="bo-list-note">{description}</p>}
@@ -145,7 +154,7 @@ export function RecordList({
             : <div className="bo-row">{text}</div>}
           {onSelect && selectLabel && <button type="button" className="bo-open" onClick={() => onSelect(row)}
             aria-label={`${selectLabel}: ${primary(row)}`}>{selectLabel}</button>}
-          {onEdit && <button type="button" onClick={() => onEdit(row)} aria-label={`Editar ${primary(row)}`}>Editar</button>}</li>;
+          {onEdit && <button type="button" onClick={() => { formFocus.request(); onEdit(row); }} aria-label={`Editar ${primary(row)}`}>Editar</button>}</li>;
       })}</ul>}
   </section>;
 }
@@ -153,7 +162,7 @@ export function RecordList({
 // Attribute summary of the selected record; empty optional attributes read "Sin indicar".
 export function RecordDetail({ title, items, onEdit }) {
   return <section className="bo-list bo-detail"><div className="bo-section-head"><h2>{title}</h2>
-    {onEdit && <button type="button" onClick={onEdit}>Editar</button>}</div>
+    {onEdit && <button type="button" onClick={() => { formFocus.request(); onEdit(); }}>Editar</button>}</div>
     <dl>{items.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value === null || value === undefined || value === '' ? <span className="bo-muted">Sin indicar</span> : value}</dd></div>)}</dl>
   </section>;
 }

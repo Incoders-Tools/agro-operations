@@ -3,7 +3,7 @@ screen: proveedores
 title: Proveedores
 summary: Proveedores de insumos y de servicios, con sus contactos, los clientes que les compran y sus precios de referencia.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [clientes, insumos, comparacion-de-presupuestos, analisis-de-suelo, analisis-de-semillas, contratistas]
 ---
 
@@ -98,8 +98,8 @@ proveedor.
 
 ## Reglas y validaciones
 
-Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar
-el aviso con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
+Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), el aviso se ve
+debajo de la barra del formulario y puedes cerrarlo con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
 estaba.
 
 | Situación | Mensaje |

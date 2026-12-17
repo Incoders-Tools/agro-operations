@@ -3,7 +3,7 @@ screen: personal
 title: Personal
 summary: Personal de la empresa (ingenieros, administrativos y otros); los ingenieros activos son los responsables elegibles en las OT.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [ordenes-de-trabajo, impresion-ot, acceso-local, usuarios]
 ---
 
@@ -72,8 +72,8 @@ una de ellas, elige al responsable de la lista.
 
 Los mensajes de un campo aparecen debajo de él al guardar, y un resumen arriba del formulario. Mientras escribes un
 email, el formulario avisa si el formato no es válido; el aviso se va cuando el email queda bien. Si al guardar aparece
-"Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar el aviso con la ×
-("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como estaba.
+"Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), el aviso se ve debajo de la barra del
+formulario y puedes cerrarlo con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como estaba.
 
 | Situación | Mensaje |
 | --- | --- |

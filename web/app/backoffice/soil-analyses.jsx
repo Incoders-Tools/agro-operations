@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, send } from './api.mjs';
 import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx';
+import { formFocus } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { HelpButton } from './help-panel.jsx';
@@ -66,10 +67,14 @@ function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, 
     try {
       const saved = await send(record ? `soil-analyses/${record.id}` : 'soil-analyses', record ? 'PUT' : 'POST',
         soilPayload(form, { plotId: plot?.id ?? record?.plotId ?? form.plotId, revision: record?.revision }), csrfToken);
+      if (!record) formFocus.request();
       onSaved(saved);
+      panel?.settle();
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   }
+  // round-polish S9: a discard settles the side panel (an open one closes, a pinned one stays).
+  const discard = () => { panel?.settle(); onCancel?.(); };
 
   const title = record ? 'Editar análisis de suelo' : 'Nuevo análisis de suelo';
   const fixedPlot = !plot && record && plotOptions.find(option => option.value === record.plotId);
@@ -79,7 +84,7 @@ function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, 
     {!plot && record && <p className="bo-context" id="bo-soil-plot-fixed">Lote <strong>{fixedPlot?.label ?? 'Sin referencia'}</strong>
       {fixedPlot && ` · ${fixedPlot.detail}`}. Un análisis no cambia de lote.</p>}
     <ValidatedForm onSubmit={save}>
-      <FormTopBar id="bo-soil-form" title={title} dirty={dirty} onDiscard={onCancel} canDiscard={canDiscard} busy={busy} disabled={Boolean(missing)}
+      <FormTopBar id="bo-soil-form" title={title} dirty={dirty} onDiscard={discard} canDiscard={canDiscard} busy={busy} disabled={Boolean(missing)}
         submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'} panelToggle={<PanelToggle panel={panel} />} />
       {/* round-density S7, S8: the plot ("code · plot" over "field · client"), the sampling method and the laboratory take two
         columns of the side form, so their values read whole; each sits beside a one-column field. */}
@@ -133,7 +138,7 @@ function SoilForm({ plot, plotOptions = [], record, campaigns, labs, csrfToken, 
       {error && <p className="bo-error" role="alert">{error}</p>}
       {missing && <p>{missing}</p>}
       <div className="bo-actions"><button type="submit" disabled={busy || Boolean(missing)}>{busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Crear análisis'}</button>
-        <button type="button" onClick={onCancel}>Cancelar</button></div>
+        <button type="button" onClick={discard}>Cancelar</button></div>
     </ValidatedForm></section>;
 }
 
@@ -164,7 +169,7 @@ export default function SoilAnalysesPanel({ plot, campaigns, csrfToken }) {
 
   async function edit(row) {
     setError(''); setNotice(''); setOpening(true);
-    try { setEditor({ record: await api(`soil-analyses/${row.id}`) }); }
+    try { const record = await api(`soil-analyses/${row.id}`); formFocus.request(); setEditor({ record }); }
     catch (cause) { setError(cause.message); }
     finally { setOpening(false); }
   }
@@ -183,7 +188,7 @@ export default function SoilAnalysesPanel({ plot, campaigns, csrfToken }) {
     <section className="bo-list" aria-label="Listado de análisis de suelo">
       <div className="bo-section-head"><div className="bo-title-row"><h2>Análisis de suelo</h2>
         <HelpButton helpKey="analisis-de-suelo" id="bo-help-open-soil" /></div><div>
-        <button type="button" disabled={!ready || loading || opening} onClick={() => { setEditor({ record: null }); setNotice(''); setError(''); }}>Nuevo análisis</button>
+        <button type="button" disabled={!ready || loading || opening} onClick={() => { formFocus.request(); setEditor({ record: null }); setNotice(''); setError(''); }}>Nuevo análisis</button>
         <button type="button" disabled={loading} onClick={() => { setNotice(''); load(); }}>Actualizar</button></div></div>
       <p className="bo-list-note">Todos los análisis del lote, de todas las campañas, del más reciente al más antiguo.</p>
       {notice && <p className="bo-notice" role="status">{notice}</p>}
@@ -261,14 +266,15 @@ export function SoilAnalysesSection({ identity }) {
   const loadRows = useCallback(() => track(api('soil-analyses').then(setAnalyses).catch(cause => setError(cause.message)))
     .finally(() => setLoaded(current => ({ ...current, rows: true }))), [track]);
   useEffect(() => { loadRefs(); loadRows(); }, [loadRefs, loadRows]);
-  // round-density S14, S16: the form can be hidden (editing an analysis shows it) and the list shows as a list or cards.
-  const panel = usePanelLayout('soil-analyses', { editing: Boolean(editing) });
+  // round-polish S9, round-density S16: the form can be pinned or hidden (editing an analysis opens it) and the list
+  // shows as a list or cards.
+  const panel = usePanelLayout('soil-analyses', { editing });
   const { view, setView } = useSectionLayout('soil-analyses');
 
   function reset() { setEditing(null); setFormKey(key => key + 1); }
   async function edit(row) {
     setError(''); setNotice('');
-    try { setEditing(await track(api(`soil-analyses/${row.id}`))); setFormKey(key => key + 1); }
+    try { const record = await track(api(`soil-analyses/${row.id}`)); formFocus.request(); setEditing(record); setFormKey(key => key + 1); }
     catch (cause) { setError(cause.message); }
   }
   function saved() {
@@ -292,7 +298,7 @@ export function SoilAnalysesSection({ identity }) {
       <section className="bo-list" aria-label="Listado de análisis de suelo">
         <div className="bo-section-head"><h2>Análisis</h2><div>
           <PanelShowButton panel={panel} label="Nuevo análisis" />
-          {editing && <button type="button" onClick={() => { setNotice(''); reset(); if (!panel.pinned) panel.show(); }}>Nuevo análisis</button>}
+          {editing && panel.visible && <button type="button" onClick={() => { formFocus.request(); setNotice(''); reset(); }}>Nuevo análisis</button>}
           <button type="button" onClick={refresh}>Actualizar</button>
           <ViewToggle id="bo-view-soil-analyses" view={view} onChange={setView} /></div></div>
         {/* round-density S4e: the filters inside the list panel, so the list starts level with the form. */}

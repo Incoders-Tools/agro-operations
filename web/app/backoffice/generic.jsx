@@ -5,6 +5,7 @@ import { api, send } from './api.mjs';
 import { sectionDescriptions } from './descriptions.mjs';
 import { EngineerNote } from './engineer-note.jsx';
 import { ComboField, Field, optionNodes } from './field.jsx';
+import { formFocus } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { PanelShowButton, PanelToggle, usePanelLayout } from './layout-controls.jsx';
@@ -66,8 +67,8 @@ export default function GenericSection({ group, identity }) {
     finally { setLoaded(true); }
   })()), [group, meta, track]);
   useEffect(() => { refresh(); }, [refresh]);
-  // round-density S14: the form can be hidden; editing a record shows it for that edit. Procedencia has no form.
-  const panel = usePanelLayout(group, { editing: Boolean(editing) });
+  // round-polish S9: the form can be pinned or hidden; editing a record opens a hidden one. Procedencia has no form.
+  const panel = usePanelLayout(group, { editing });
   const newTitle = `${meta.feminine ? 'Nueva' : 'Nuevo'} ${meta.singular}`;
 
   function edit(row) {
@@ -93,8 +94,10 @@ export default function GenericSection({ group, identity }) {
     if (editing) value.revision = editing.revision;
     try {
       await send(editing ? `${group}/${editing.id}` : group, editing ? 'PUT' : 'POST', value, identity.csrfToken);
+      if (!editing) formFocus.request();
       await refresh();
       start(emptyForm, null);
+      panel.settle();
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   }
@@ -118,7 +121,7 @@ export default function GenericSection({ group, identity }) {
       {!meta.readOnly && <section className="bo-editor"><h2>{editing ? `Editar ${meta.singular}` : newTitle}</h2>
         <ValidatedForm key={round} onSubmit={save}>
           <FormTopBar id={`bo-${group}-form`} title={editing ? `Editar ${meta.singular}` : newTitle} panelToggle={<PanelToggle panel={panel} />}
-            dirty={dirty} canDiscard={Boolean(editing)} onDiscard={() => { start(emptyForm, null); setError(''); }} busy={busy}
+            dirty={dirty} canDiscard={Boolean(editing)} onDiscard={() => { start(emptyForm, null); setError(''); panel.settle(); }} busy={busy}
             disabled={!editing && !parentsReady} submitLabel={busy ? 'Guardando…' : editing ? 'Guardar cambios' : `Crear ${meta.singular}`} />
           {meta.note && <EngineerNote questionKey={meta.note} csrfToken={identity.csrfToken} />}
           {!editing && meta.parents.map(parent => <ComboField key={parent.key} id={`bo-parent-${parent.key}`} label={parent.label}
@@ -138,7 +141,7 @@ export default function GenericSection({ group, identity }) {
             {text('bo-dose-unit', 'Unidad', 'doseUnit', { placeholder: 'Ej. l/ha', maxLength: 50 })}
           </>}
           <div className="bo-actions"><button type="submit" disabled={busy || (!editing && !parentsReady)}>{busy ? 'Guardando…' : editing ? 'Guardar cambios' : `Crear ${meta.singular}`}</button>
-            {editing && <button type="button" onClick={() => start(emptyForm, null)}>Cancelar</button>}</div>
+            {editing && <button type="button" onClick={() => { start(emptyForm, null); panel.settle(); }}>Cancelar</button>}</div>
           {!editing && !parentsReady && <p>Primero crea los registros relacionados: {meta.parents.map(parent => parent.label.toLowerCase()).join(', ')}.</p>}
         </ValidatedForm></section>}
     </Busy>

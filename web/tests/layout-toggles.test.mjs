@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  createLayoutPreference, emptyLayout, layoutStorageKey, panelColumnsClass, panelVisible, readLayout, sectionLayout, viewOptions, withChoice,
+  createLayoutPreference, emptyLayout, layoutStorageKey, panelColumnsClass, readLayout, sectionLayout, viewOptions, withChoice,
 } from '../app/backoffice/layout-preference.mjs';
 import { groupOf, navigationGroups, navigationPinned, sectionTitle } from '../app/backoffice/navigation.mjs';
 import { createThemePreference } from '../app/backoffice/theme-preference.mjs';
@@ -55,29 +55,28 @@ test('S14 S16 a stored layout keeps only valid sections and choices; text or obj
   assert.deepEqual(readLayout('not json'), { panels: {}, views: {} });
   assert.deepEqual(readLayout('[1]'), { panels: {}, views: {} });
   const raw = { panels: { contractors: 'hidden', staff: 'shown', 'Bad Key': 'hidden', crops: 'maybe' }, views: { 'work-orders': 'cards', clients: 'grid' }, extra: 1 };
-  const expected = { panels: { contractors: 'hidden', staff: 'shown' }, views: { 'work-orders': 'cards' } };
+  // round-polish S9: the earlier "shown" reads as pinned.
+  const expected = { panels: { contractors: 'hidden', staff: 'pinned' }, views: { 'work-orders': 'cards' } };
   assert.deepEqual(readLayout(raw), expected);
   assert.deepEqual(readLayout(JSON.stringify(raw)), expected);
   assert.deepEqual(readLayout({ panels: [], views: 'x' }), { panels: {}, views: {} });
   assert.deepEqual(readLayout({ panels: { [`a${'b'.repeat(64)}`]: 'hidden' } }), { panels: {}, views: {} }, 'a section has at most 64 characters');
 });
 
-test('S14 S16 each identity has its own cache key; a section defaults to the panel shown and the list view', () => {
+test('S14 S16 each identity has its own cache key; a section defaults to the panel pinned and the list view', () => {
   assert.equal(layoutStorageKey(' Ana@Example.com '), 'terra-ia.backoffice.layout:ana@example.com');
   assert.equal(layoutStorageKey(''), null);
   assert.equal(layoutStorageKey(undefined), null);
-  assert.deepEqual(sectionLayout(emptyLayout, 'contractors'), { panel: 'shown', view: 'list' });
-  assert.deepEqual(sectionLayout(emptyLayout, 'plot-search', { view: 'cards' }), { panel: 'shown', view: 'cards' });
+  assert.deepEqual(sectionLayout(emptyLayout, 'contractors'), { panel: 'pinned', view: 'list' });
+  assert.deepEqual(sectionLayout(emptyLayout, 'plot-search', { view: 'cards' }), { panel: 'pinned', view: 'cards' });
   const layout = withChoice(emptyLayout, 'contractors', { panel: 'hidden' });
   assert.deepEqual(sectionLayout(layout, 'contractors'), { panel: 'hidden', view: 'list' });
   assert.deepEqual(withChoice(layout, 'contractors', { view: 'cards' }), { panels: { contractors: 'hidden' }, views: { contractors: 'cards' } });
   assert.deepEqual(emptyLayout, { panels: {}, views: {} }, 'withChoice never changes its input');
 });
 
-test('S14 a hidden panel shows while a record is edited; the columns name the state and the motion', () => {
-  assert.equal(panelVisible('shown', false), true);
-  assert.equal(panelVisible('hidden', false), false);
-  assert.equal(panelVisible('hidden', true), true, 'Editar shows the panel for that edit');
+// The panel states themselves (round-polish S9) are covered in round-polish-shell.test.mjs.
+test('S14 the columns name the hidden state and the motion', () => {
   assert.equal(panelColumnsClass(true, false), 'bo-columns');
   assert.equal(panelColumnsClass(false, false), 'bo-columns bo-panel-hidden');
   assert.equal(panelColumnsClass(false, true), 'bo-columns bo-panel-hidden bo-panel-motion');
@@ -109,7 +108,7 @@ test('S14 S16 the API layout hydrates the cache; local-only sections stay; a cho
   await Promise.resolve();
   resolve({ theme: 'dark', revision: 3, layout: { panels: { contractors: 'shown' }, views: { inputs: 'list', 'work-orders': 'cards' } } });
   await h.settle();
-  const expected = { panels: { contractors: 'shown', staff: 'hidden' }, views: { crops: 'cards', inputs: 'cards', 'work-orders': 'cards' } };
+  const expected = { panels: { contractors: 'pinned', staff: 'hidden' }, views: { crops: 'cards', inputs: 'cards', 'work-orders': 'cards' } };
   assert.deepEqual(h.store.get(), expected);
   assert.deepEqual(h.cached.at(-1), expected, 'the cache holds the merged layout');
   assert.ok(notified >= 3, 'subscribers hear the connect, the choice and the hydration');
@@ -321,7 +320,7 @@ test('S18 S20 the help describes the new menu places', () => {
   assert.match(help('contratistas.md'), /Catálogos → Contratistas/);
   assert.match(help('comparacion-de-presupuestos.md'), /Planificación → Comparación de presupuestos/);
   for (const file of ['contratistas.md', 'comparacion-de-presupuestos.md', 'ordenes-de-trabajo.md', 'buscar-lote.md', 'index.md']) {
-    if (file !== 'index.md') assert.match(help(file), /^reviewed: 2026-12-16$/m, file);
+    if (file !== 'index.md') assert.match(help(file), /^reviewed: 2026-12-(1[6-9]|2\d|3[01])$/m, file);
   }
   const index = help('index.md');
   assert.match(index, /Ocultar formulario/);
@@ -338,10 +337,12 @@ test('S14 every CRUD section with a side form has the hide control and the "Nuev
     assert.match(source, /PanelShowButton/, file);
     assert.match(source, /panelToggle=|panel=\{panel\}/, file);
   }
+  // round-polish S9: the labels live in layout-preference.mjs panelButtons; the control renders them.
   const layout = read('app/backoffice/layout-controls.jsx');
-  assert.match(layout, /aria-label="Ocultar formulario"/);
-  assert.match(layout, /aria-label="Fijar formulario"/);
+  assert.match(layout, /aria-label=\{button\.label\}/);
   assert.match(layout, /aria-pressed/);
+  const labels = read('app/backoffice/layout-preference.mjs');
+  for (const label of ['Ocultar formulario', 'Fijar formulario', 'Desfijar formulario']) assert.ok(labels.includes(`label: '${label}'`), label);
   assert.match(read('app/backoffice/form-actions.jsx'), /panelToggle/);
 });
 

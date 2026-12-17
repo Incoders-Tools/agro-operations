@@ -225,8 +225,8 @@ export default function ProvidersSection({ identity }) {
   }, [load, track]);
   useEffect(() => { setContacts([]); loadContacts(); }, [loadContacts]);
   const ready = loaded.base && (!providerId || loaded.providerId === providerId);
-  // round-density S14: the side form can be hidden; editing a provider or a contact (or "Nuevo contacto") shows it.
-  const panel = usePanelLayout('providers', { editing: Boolean(editor) });
+  // round-polish S9: the side form can be pinned or hidden; editing a provider or a contact (or "Nuevo contacto") opens it.
+  const panel = usePanelLayout('providers', { editing: editor });
 
   const provider = rows.find(row => row.id === providerId);
   function open(entity, record = null) { setEditor({ entity, record }); setFormKey(key => key + 1); setError(''); }

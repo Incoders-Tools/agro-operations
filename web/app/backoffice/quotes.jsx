@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, send } from './api.mjs';
 import { ComboField, Field, useFocusAfterRender } from './field.jsx';
+import { formFocus } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { InputPicker, Select } from './providers.jsx';
@@ -233,7 +234,7 @@ function ComparisonDetail({ id, refs, csrfToken, onBack, onChanged }) {
   const chosenLabel = chosen && `${nameOf(refs.providers, chosen.providerId)} · ${formatMoney(chosen.total, chosen.currency)}`;
   return <div className="bo-stack">
     <div className="bo-section-head">{back}<div>
-      {open && <button type="button" onClick={() => { setNotice(''); setEditing({ kind: 'comparison' }); }}>Editar</button>}
+      {open && <button type="button" onClick={() => { formFocus.request(); setNotice(''); setEditing({ kind: 'comparison' }); }}>Editar</button>}
       {!open && <button type="button" disabled={busy} onClick={reopen}>{busy ? 'Reabriendo…' : 'Reabrir'}</button>}
       <button type="button" disabled={loading} onClick={() => { setNotice(''); load(); }}>Actualizar</button></div></div>
     {notice && <p className="bo-notice" role="status">{notice}</p>}
@@ -249,7 +250,7 @@ function ComparisonDetail({ id, refs, csrfToken, onBack, onChanged }) {
       onCancel={() => setEditing(null)} onSaved={() => changed('Comparación actualizada.')} />}
     <section className="bo-list" aria-label="Presupuestos recibidos">
       <div className="bo-section-head"><h2>Presupuestos</h2><div>
-        {open && <button type="button" onClick={() => { setNotice(''); setEditing({ kind: 'quote', record: null }); }}>Agregar presupuesto</button>}</div></div>
+        {open && <button type="button" onClick={() => { formFocus.request(); setNotice(''); setEditing({ kind: 'quote', record: null }); }}>Agregar presupuesto</button>}</div></div>
       {!quotes.length ? <p className="bo-empty">Aún no hay presupuestos en esta comparación.{open && ' Agrega el primero con “Agregar presupuesto”.'}</p> :
         <table className="bo-table"><thead><tr><th>Proveedor</th><th>Fecha de recepción</th><th>Moneda</th><th>Total</th><th><span className="bo-sr">Acciones</span></th></tr></thead>
           <tbody>{quotes.map(quote => <tr key={quote.id} className={quote.id === chosen?.id && !open ? 'bo-chosen' : undefined}>
@@ -258,7 +259,7 @@ function ComparisonDetail({ id, refs, csrfToken, onBack, onChanged }) {
             <td data-label="Fecha de recepción">{displayDate(quote.receivedOn)}</td>
             <td data-label="Moneda">{quote.currency}</td>
             <td data-label="Total">{formatMoney(quote.total, quote.currency)}</td>
-            <td data-label="Acciones">{open ? <button type="button" className="bo-link" onClick={() => { setNotice(''); setEditing({ kind: 'quote', record: quote }); }}
+            <td data-label="Acciones">{open ? <button type="button" className="bo-link" onClick={() => { formFocus.request(); setNotice(''); setEditing({ kind: 'quote', record: quote }); }}
               aria-label={`Editar presupuesto de ${nameOf(refs.providers, quote.providerId)}`}>Editar</button> : <span className="bo-muted">Solo lectura</span>}</td>
           </tr>)}</tbody></table>}
     </section>
@@ -344,7 +345,7 @@ export default function QuoteComparisonsSection({ identity, initial = {} }) {
     </Busy>}
     {view.mode === 'list' && <section className="bo-list" aria-label="Listado de comparaciones de presupuestos">
       <div className="bo-section-head"><h2>Comparaciones</h2><div>
-        <button type="button" disabled={!loaded.refs || refsLoading} onClick={() => show({ mode: 'new' })}>Nueva comparación</button>
+        <button type="button" disabled={!loaded.refs || refsLoading} onClick={() => { formFocus.request(); show({ mode: 'new' }); }}>Nueva comparación</button>
         <button type="button" disabled={refsLoading || rowsLoading} onClick={() => { setNotice(''); loadRows(); loadRefs(); }}>Actualizar</button>
         <ViewToggle id="bo-view-quote-comparisons" view={listView} onChange={setListView} /></div></div>
       <div className="bo-filters">

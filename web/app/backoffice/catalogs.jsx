@@ -19,7 +19,7 @@ function contractorDetail(row) {
 const details = { contractors: contractorDetail };
 
 // A flat catalog (contractors, inputs, labors, stages, crops, campaigns): list plus create/edit form, which the user can
-// hide (round-density S14); editing a record shows it for that edit.
+// hide or pin (round-polish S9); editing a record opens a hidden one.
 export default function CatalogSection({ entity, identity }) {
   const meta = entities[entity];
   const [rows, setRows] = useState([]);
@@ -34,7 +34,7 @@ export default function CatalogSection({ entity, identity }) {
     return track(api(entity).then(setRows).catch(cause => setError(cause.message))).finally(() => setLoaded(true));
   }, [entity, track]);
   useEffect(() => { load(); }, [load]);
-  const panel = usePanelLayout(entity, { editing: Boolean(editing) });
+  const panel = usePanelLayout(entity, { editing });
 
   function reset() { setEditing(null); setFormKey(key => key + 1); }
   const form = <RecordForm key={`${editing?.id ?? 'new'}-${formKey}`} entity={entity} record={editing} csrfToken={identity.csrfToken}

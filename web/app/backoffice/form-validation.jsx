@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Icon } from './icons.jsx';
 import {
   formErrorsIdle, formErrorsReducer, liveError, phoneInput, showsSummary, summaryMessage, validateAll,
 } from './validation.mjs';
@@ -9,9 +10,11 @@ import {
 // this field" bubble appears; on submit each control is checked with the rules in its attributes (required or
 // aria-required, type, min, max, step, maxLength) and its Spanish message shows under it (see Field in field.jsx).
 // round-density S4b: an email is also checked while typing and on blur, a phone on blur (validation.mjs liveError);
-// S10: the notice at the top closes with "Cerrar aviso", which also removes the field messages of the form.
+// S10: the notice closes with "Cerrar aviso", which also removes the field messages of the form. round-polish S3: in a
+// form with a top bar (FormTopBar) the notice sits right under the bar, in the form body, aligned with the fields;
+// elsewhere (the login, an inline form) it stays at the top of the form.
 
-const FormErrors = createContext({ errors: {}, clear: () => {}, set: () => {} });
+const FormErrors = createContext({ errors: {}, clear: () => {}, set: () => {}, notice: null, host: () => () => {} });
 
 /** The message shown under the control `id`, if any. */
 export const useFieldError = id => useContext(FormErrors).errors[id];
@@ -92,19 +95,36 @@ export function ValidatedForm({ onSubmit, className, children }) {
     dispatch({ type: 'live', id: element.id, rules, input, trigger });
   }
   // Closing keeps the values; the focus goes to the first control that had a message, so it is not lost with the button.
-  function close() {
+  const close = useCallback(() => {
     const first = Object.keys(state.errors)[0];
     dispatch({ type: 'close' });
     if (first) document.getElementById(first)?.focus();
-  }
-  const value = useMemo(() => ({ errors: state.errors, clear, set }), [state.errors, clear, set]);
+  }, [state.errors]);
+  // A top bar in the form hosts the notice under itself (FormNotice); `hosted` counts the hosts mounted.
+  const [hosted, setHosted] = useState(0);
+  const host = useCallback(() => { setHosted(count => count + 1); return () => setHosted(count => count - 1); }, []);
+  const message = showsSummary(state) ? summaryMessage(Object.keys(state.errors).length) : null;
+  const notice = useMemo(() => message && { message, close }, [message, close]);
+  const value = useMemo(() => ({ errors: state.errors, clear, set, notice, host }), [state.errors, clear, set, notice, host]);
   return <FormErrors.Provider value={value}>
     <form noValidate className={className} onSubmit={submit} onChange={event => live(event, 'input')} onBlur={event => live(event, 'blur')}>
-      {showsSummary(state) && <div className="bo-error bo-form-summary">
-        <span role="alert">{summaryMessage(Object.keys(state.errors).length)}</span>
-        <button type="button" className="bo-notice-close" aria-label="Cerrar aviso" title="Cerrar aviso" onClick={close}>
-          <span aria-hidden="true">×</span></button></div>}
+      {!hosted && <NoticeBox notice={notice} />}
       {children}
     </form>
   </FormErrors.Provider>;
+}
+
+function NoticeBox({ notice }) {
+  if (!notice) return null;
+  return <div className="bo-error bo-form-summary">
+    <span role="alert">{notice.message}</span>
+    <button type="button" className="bo-notice-close" aria-label="Cerrar aviso" title="Cerrar aviso" onClick={notice.close}>
+      <Icon name="close" size={18} /></button></div>;
+}
+
+/** The notice of a failed submit, placed by the form's top bar right under itself (round-polish S3). */
+export function FormNotice() {
+  const { notice, host } = useContext(FormErrors);
+  useLayoutEffect(() => host(), [host]);
+  return <NoticeBox notice={notice} />;
 }

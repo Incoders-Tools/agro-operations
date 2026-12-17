@@ -156,7 +156,6 @@
 .bo-loading::before{content:'';flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--brand-line);border-top-color:var(--brand-primary);animation:bo-spin .8s linear infinite}
 @keyframes bo-spin{to{transform:rotate(360deg)}}
 .bo-busy-zone{position:relative;min-width:0}
-.bo-busy-zone>.bo-loading{position:absolute;z-index:30;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);box-shadow:0 8px 24px color-mix(in srgb,var(--brand-shadow) 16%,transparent)}
 .bo-busy-zone>[aria-busy=true]{opacity:.5;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.bo-loading::before{animation:none}}
 /* S2: entity combobox (combobox.jsx): one search field with its listbox popup. */
@@ -602,12 +601,15 @@
 .bo-app .bo-combobox>input[role=combobox][aria-expanded=true]{border-bottom-left-radius:0;border-bottom-right-radius:0}
 .bo-combobox-popup{top:100%;border-top-width:0;border-top-left-radius:0;border-top-right-radius:0}
 .bo-app .bo-combobox li[role=option]{overflow-wrap:break-word}
-/* S10: the notice of a failed submit closes with "Cerrar aviso", which also clears the field messages. */
-.bo-form-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.bo-notice-close{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;margin:-6px -8px -6px 0;padding:0;border:0;border-radius:3px;
+/* S10: the notice of a failed submit closes with "Cerrar aviso", which also clears the field messages. round-polish S3: in a
+   form with a top bar it sits right under the bar, a grid item of the form as wide as the fields; the icon button is
+   centred at its right. */
+.bo-form-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 14px}
+.bo-form-summary>[role=alert]{flex:1 1 auto;min-width:0}
+.bo-notice-close{flex:none;display:inline-grid;place-items:center;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:3px;
   background:transparent;color:inherit;font:inherit;font-size:20px;line-height:1;cursor:pointer}
 .bo-notice-close:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
-.bo-app .bo-notice-close:focus-visible,.bo-login .bo-notice-close:focus-visible{outline:2px solid var(--brand-accent);outline-offset:-2px}
+.bo-app .bo-notice-close:focus-visible,.bo-login .bo-notice-close:focus-visible{outline:2px solid var(--brand-accent);outline-offset:2px}
 /* S1: Buscar lote cards of one size: equal rows and columns, one line each for the code and name and for "field ·
    client" (an ellipsis, the whole text in the tooltip), the area right-aligned. */
 .bo-lot-results{grid-auto-rows:1fr}
@@ -655,6 +657,8 @@
 /* S14: the panel's own control (in its top bar) and the "Nuevo" button of a hidden panel (in the list header). */
 .bo-form-topbar .bo-panel-toggle{flex:none;width:36px;height:36px;padding:0;border-radius:50%;border:1px solid var(--brand-line);background:var(--brand-paper);color:var(--brand-ink)}
 .bo-form-topbar .bo-panel-toggle:hover{border-color:var(--brand-primary);color:var(--brand-primary)}
+/* round-polish S9: "Desfijar formulario" is the pressed pin. */
+.bo-form-topbar .bo-panel-toggle[aria-pressed=true]{border-color:var(--brand-primary);background:var(--brand-tint);color:var(--brand-primary)}
 .bo-app .bo-section-head .bo-panel-show{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--brand-primary);border-radius:3px;
   color:var(--brand-primary);font-weight:700;text-decoration:none}
 .bo-app .bo-section-head .bo-panel-show:hover{background:var(--brand-tint)}
@@ -788,3 +792,23 @@
 .bo-app .bo-chip>button:focus-visible{outline:2px solid var(--brand-accent);outline-offset:0}
 .bo-app .bo-editor .bo-chips>input{flex:1 1 140px;min-width:0;width:auto;min-height:30px;margin:0;padding:4px 6px;border:0;background:transparent;color:inherit;font:inherit}
 .bo-app .bo-chips>input:focus-visible{outline:none}
+/* odd/tasks/round-polish-delete-notebook.md, T2. S1: no page-level horizontal scroll. The root clips the x axis (clip,
+   not hidden, so the sticky bars keep working): a hidden side panel slides 32 px past the edge and a long value never
+   widens the page; grid children may shrink below their content. */
+.bo-root{overflow-x:clip}
+.bo-columns>*,.bo-busy-zone>*{min-width:0}
+/* S5: a list panel header keeps its title and its actions (Nuevo, Actualizar, Lista/Tarjetas) on one row; when they do
+   not fit, the actions move below as one group, right-aligned. The description is its own full-width row under it. */
+.bo-section-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
+.bo-app .bo-section-head>:is(h2,.bo-title-row){flex:1 1 auto;min-width:0;margin:0}
+.bo-app .bo-section-head>.bo-title-row>h2{margin:0}
+.bo-section-head>div:last-child:not(.bo-title-row){flex:0 1 auto;max-width:100%;margin-left:auto;justify-content:flex-end}
+.bo-app .bo-list>.bo-section-head{margin:0 0 12px}
+.bo-app .bo-list>.bo-section-head+.bo-list-note{margin:0 0 12px}
+/* S13: the blocking loader, centred over the viewport whatever the scroll; the app behind it is inert
+   (blocking-overlay.jsx). It fades in after a moment, so a quick reload does not flash. */
+.bo-blocking{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:16px;cursor:progress;
+  background:color-mix(in srgb,var(--brand-canvas) 35%,transparent)}
+.bo-blocking>.bo-loading{margin:0;max-width:min(440px,100%);box-shadow:0 8px 24px color-mix(in srgb,var(--brand-shadow) 16%,transparent)}
+@media(prefers-reduced-motion:no-preference){.bo-blocking{animation:bo-blocking-in .2s ease .15s both}}
+@keyframes bo-blocking-in{from{opacity:0}}

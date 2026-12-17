@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { accountCreatePayload, accountForm, accountRoles, accountUpdatePayload, filterAccounts, roleLabel } from './accounts.mjs';
 import { api, send } from './api.mjs';
 import { ComboField, Field } from './field.jsx';
+import { formFocus } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { listViewClass, PanelShowButton, PanelToggle, usePanelLayout, useSectionLayout, ViewToggle } from './layout-controls.jsx';
@@ -75,6 +76,7 @@ function AccountForm({ account, staffOptions, csrfToken, onSaved, onReset, onCan
   const title = account ? 'Editar cuenta' : 'Nueva cuenta';
 
   function discard() {
+    panel?.settle();
     if (onCancel) { onCancel(); return; }
     setForm(initial); setError(''); setRound(value => value + 1);
   }
@@ -85,6 +87,7 @@ function AccountForm({ account, staffOptions, csrfToken, onSaved, onReset, onCan
         ? await send(`accounts/${account.id}`, 'PUT', accountUpdatePayload(form, account.revision), csrfToken)
         : await send('accounts', 'POST', accountCreatePayload(form), csrfToken);
       onSaved(saved, form);
+      panel?.settle();
     } catch (cause) { setError(cause.message); }
     finally { setBusy(false); }
   }
@@ -119,7 +122,7 @@ function AccountForm({ account, staffOptions, csrfToken, onSaved, onReset, onCan
           onChange={event => set('active')(event.target.checked)} />}</Field>}
       {error && <p className="bo-error" role="alert">{error}</p>}
       <div className="bo-actions"><button type="submit" disabled={busy}>{submitLabel}</button>
-        {onCancel && <button type="button" onClick={onCancel}>Cancelar</button>}</div>
+        {onCancel && <button type="button" onClick={() => { panel?.settle(); onCancel(); }}>Cancelar</button>}</div>
       {account && <div className="bo-account-reset">
         <button ref={resetButton} type="button" id="bo-account-reset" className="bo-secondary" disabled={busy || confirming}
           onClick={() => setConfirming(true)}>Restablecer contraseña</button>
@@ -154,8 +157,9 @@ export default function UsersSection({ identity }) {
       .catch(cause => setError(cause.message))).finally(() => setLoaded(true));
   }, [track]);
   useEffect(() => { load(); }, [load]);
-  // round-density S14, S16: the form can be hidden (editing an account shows it) and the list shows as a list or cards.
-  const panel = usePanelLayout('users', { editing: Boolean(editing) });
+  // round-polish S9, round-density S16: the form can be pinned or hidden (editing an account opens it) and the list shows
+  // as a list or cards.
+  const panel = usePanelLayout('users', { editing });
   const { view, setView } = useSectionLayout('users');
 
   const staffNames = new Map(staff.map(person => [person.id, person.fullName]));
@@ -205,7 +209,7 @@ export default function UsersSection({ identity }) {
             : shown.length === 0 ? <p className="bo-empty">{filtered ? 'Ninguna cuenta coincide con la búsqueda o los filtros.' : 'Aún no hay cuentas.'}</p>
               : <ul className={listViewClass(view, 'bo-scroll')}>{shown.map(row => <li key={row.id} className={row.id === editing?.id ? 'bo-current' : undefined}>
                 <div className="bo-row"><strong>{row.displayName}</strong><small>{accountDetail(row, staffNames)}</small></div>
-                <button type="button" onClick={() => { setEditing(row); setFormKey(key => key + 1); setNotice(''); }}
+                <button type="button" onClick={() => { formFocus.request(); setEditing(row); setFormKey(key => key + 1); setNotice(''); }}
                   aria-label={`Editar ${row.displayName}`}>Editar</button></li>)}</ul>}
         </section>
       </div>

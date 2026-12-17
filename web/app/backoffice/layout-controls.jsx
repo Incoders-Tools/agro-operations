@@ -1,8 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icon } from './icons.jsx';
-import { createLayoutPreference, emptyLayout, panelColumnsClass, panelVisible, sectionLayout, viewOptions } from './layout-preference.mjs';
+import { formFocus } from './focus-flow.mjs';
+import {
+  createLayoutPreference, emptyLayout, panelButtons, panelColumnsClass, panelState, panelStep, sectionLayout, viewOptions,
+} from './layout-preference.mjs';
 
 // The per-user layout controls (odd/tasks/round-density-notes-dashboard.md, S14 and S16): one store outside React
 // (layout-preference.mjs) that the theme connection (account.jsx) connects at login; sections read it while rendering,
@@ -14,7 +17,7 @@ export const layoutPreference = createLayoutPreference({
 const serverLayout = () => emptyLayout;
 
 /**
- * One section's stored choices and their setters: `panel` ('shown' or 'hidden') and `view` ('list' or 'cards').
+ * One section's stored choices and their setters: `panel` ('pinned' or 'hidden') and `view` ('list' or 'cards').
  * `defaults.view` is the view before any choice ('list' unless a screen starts as cards).
  */
 export function useSectionLayout(section, defaults) {
@@ -36,39 +39,61 @@ function useMotionReady() {
 }
 
 /**
- * S14: the create panel of a list-and-form section. `editing` (a record open in the form) shows a hidden panel for that
- * edit without changing the stored choice. Returns the grid classes (`columns`), whether the panel shows (`visible`), is
- * pinned (`pinned`, the stored choice is shown) or only shows for the edit (`temporary`), and `hide()` and `show()`,
- * which store the choice.
+ * The create panel of a list-and-form section (odd/tasks/round-polish-delete-notebook.md, S9): 'hidden', 'open' or
+ * 'pinned' (layout-preference.mjs panelState). `editing` is the record (or editor target) open in the form: a new one
+ * opens a hidden panel. Returns the grid classes (`columns`), `state`, `visible`, `pinned` and the steps `open()`, `pin()`,
+ * `unpin()`, `hide()` and `settle()` (after a save or a discard). Pinning and hiding are stored per user and section.
  */
 export function usePanelLayout(section, { editing } = {}) {
-  const { panel, setPanel } = useSectionLayout(section);
+  const { panel: stored, setPanel } = useSectionLayout(section);
   const motion = useMotionReady();
-  const visible = panelVisible(panel, editing);
-  const pinned = panel !== 'hidden';
+  const [open, setOpen] = useState(false);
+  // Another record opened to edit opens the panel in the same render, so its form mounts visible and takes the focus (S2).
+  const target = editing ?? null;
+  const [seen, setSeen] = useState(target);
+  if (target !== seen) {
+    setSeen(target);
+    if (target) setOpen(true);
+  }
+  const state = panelState(stored, open);
+  const step = action => {
+    const next = panelStep({ stored, open }, action);
+    if (next.stored !== stored) setPanel(next.stored);
+    setOpen(next.open);
+  };
+  // A panel that closes with the focus inside it hands the focus to "Nuevo ..." in the list header.
+  const previous = useRef(state);
+  useEffect(() => {
+    const closed = previous.current !== 'hidden' && state === 'hidden';
+    previous.current = state;
+    if (!closed) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || active.closest('.bo-panel-hidden')) document.getElementById(`bo-panel-${section}-show`)?.focus();
+  }, [state, section]);
+  const visible = state !== 'hidden';
   return {
-    section, visible, pinned, temporary: visible && !pinned, columns: panelColumnsClass(visible, motion),
-    hide: () => setPanel('hidden'), show: () => setPanel('shown'),
+    section, state, visible, pinned: state === 'pinned', columns: panelColumnsClass(visible, motion),
+    open: () => step('open'), pin: () => step('pin'), unpin: () => step('unpin'), hide: () => step('hide'), settle: () => step('settle'),
   };
 }
 
 /**
- * The panel's own control, in its header (FormTopBar `panelToggle`): "Ocultar formulario" while pinned; while the panel
- * only shows for an edit, "Fijar formulario" (not pressed) keeps it shown from then on.
+ * The panel's own controls, in its top bar (FormTopBar `panelToggle`): "Fijar formulario" and "Ocultar formulario"
+ * while open; only "Desfijar formulario" (pressed) while pinned, since a pinned panel is unpinned before it can hide.
  */
 export function PanelToggle({ panel }) {
   if (!panel) return null;
   const id = `bo-panel-${panel.section}`;
-  if (panel.temporary) return <button type="button" id={`${id}-pin`} className="bo-icon-button bo-panel-toggle" aria-pressed="false"
-    aria-label="Fijar formulario" title="Fijar formulario" onClick={panel.show}><Icon name="pin" size={18} /></button>;
-  return <button type="button" id={`${id}-hide`} className="bo-icon-button bo-panel-toggle" aria-label="Ocultar formulario" title="Ocultar formulario"
-    onClick={panel.hide}><Icon name="panel-hide" size={18} /></button>;
+  return panelButtons(panel.state).map(button => <button key={button.action} type="button" id={`${id}-${button.action}`}
+    className="bo-icon-button bo-panel-toggle" aria-pressed={button.pressed === undefined ? undefined : String(button.pressed)}
+    aria-label={button.label} title={button.label} onClick={panel[button.action]}><Icon name={button.icon} size={18} /></button>);
 }
 
-/** In the list header while the panel is hidden: "Nuevo <entity>" shows the panel again and keeps it shown. */
+/** In the list header while the panel is hidden: "Nuevo <entity>" opens it with the cursor in its first field (S2). */
 export function PanelShowButton({ panel, label }) {
   if (!panel || panel.visible) return null;
-  return <button type="button" id={`bo-panel-${panel.section}-show`} className="bo-panel-show" aria-expanded="false" onClick={panel.show}>
+  return <button type="button" id={`bo-panel-${panel.section}-show`} className="bo-panel-show" aria-expanded="false"
+    onClick={() => { formFocus.request(); panel.open(); }}>
     <Icon name="panel-show" size={16} />{label}</button>;
 }
 

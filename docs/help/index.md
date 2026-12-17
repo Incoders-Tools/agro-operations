@@ -2,12 +2,23 @@
 
 Una ayuda por pantalla del backoffice. Formato, carga en la interfaz y regla de revisión: [README](README.md).
 
-**Controles comunes** (revisado 2026-12-16). En las pantallas con un formulario de alta al costado (catálogos,
-Clientes, Proveedores, Personal, Usuarios, Análisis de suelo y Planificación), el botón **Ocultar formulario** de la
-barra del formulario lo esconde y el listado ocupa todo el ancho; **Nuevo ...**, en el encabezado del listado, lo vuelve
-a mostrar. Con el formulario oculto, **Editar** lo abre solo para esa edición; **Fijar formulario** lo deja visible.
-Cada listado tiene el selector **Vista**: **Lista** o **Tarjetas**, todas del mismo tamaño. Las dos elecciones se
-guardan para tu usuario en cada pantalla: se aplican al instante y te siguen en cualquier navegador.
+**Controles comunes** (revisado 2026-12-17). En las pantallas con un formulario de alta al costado (catálogos,
+Clientes, Proveedores, Personal, Usuarios, Análisis de suelo y Planificación), el formulario está **fijado**, **abierto**
+u **oculto**:
+
+- **Fijado** (así empieza): siempre a la vista; su barra solo muestra **Desfijar formulario**. Guardar o descartar no lo
+  cierra: vuelve a un registro nuevo. Para ocultarlo, primero se desfija.
+- **Abierto**: al desfijarlo, o al abrirlo desde oculto. Su barra muestra **Fijar formulario** y **Ocultar formulario**;
+  se cierra solo después de guardar o descartar.
+- **Oculto**: el listado ocupa todo el ancho. **Nuevo ...**, en el encabezado del listado, o **Editar** en una fila lo
+  abren.
+
+La última elección (fijado u oculto) se guarda para tu usuario en cada pantalla. Al pulsar **Nuevo ...**, **Editar** o
+**Descartar**, y después de crear un registro, el cursor queda en el primer campo del formulario. Si al guardar falta
+algo, el aviso aparece debajo de la barra del formulario, alineado con los campos, y se cierra con la × (**Cerrar
+aviso**). Mientras se cargan datos, el aviso **Cargando…** se muestra en el centro de la pantalla y nada se puede tocar
+hasta que termina. Cada listado tiene el selector **Vista**: **Lista** o **Tarjetas**, todas del mismo tamaño; también
+se guarda para tu usuario. Las elecciones se aplican al instante y te siguen en cualquier navegador.
 
 | Clave | Título | Resumen |
 | --- | --- | --- |

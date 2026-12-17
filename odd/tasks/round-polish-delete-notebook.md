@@ -72,7 +72,7 @@ overflow, labels on one line, list and form side by side without page scroll at 
 
 ## Tasks
 - T1 (S8 API, S12 API): migration 018 (active flags), delete and deactivate routes, import-records paging. worker | done
-- T2 (S1, S2, S3, S5, S9, S13): shell and form behaviour. worker
+- T2 (S1, S2, S3, S5, S9, S13): shell and form behaviour. worker | done
 - T3 (S8 web, S12 web): delete, deactivate and reactivate UI; Procedencia paging. worker
 - T4 (S4, S10, S11, S14): lists, pills, cards, brand mark. worker
 - T5 (S6): dashboard layout. worker

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, send } from './api.mjs';
 import { ComboField, Field, optionNodes } from './field.jsx';
+import { formFocus } from './focus-flow.mjs';
 import { FormTopBar, useDirtyState } from './form-actions.jsx';
 import { ValidatedForm } from './form-validation.jsx';
 import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
@@ -213,11 +214,11 @@ export default function SeedAnalysesSection({ identity }) {
       {view.mode === 'form' && <SeedForm key={view.record?.id ?? 'new'} record={view.record} refs={refs} labs={labs} csrfToken={identity.csrfToken}
         onSaved={saved} onCancel={() => show(view.record ? { mode: 'detail', id: view.record.id } : { mode: 'list' })} />}
       {view.mode === 'detail' && <SeedDetail key={view.id} id={view.id} refs={refs} labs={labs}
-        onBack={() => show({ mode: 'list' })} onEdit={record => show({ mode: 'form', record })} />}
+        onBack={() => show({ mode: 'list' })} onEdit={record => { formFocus.request(); show({ mode: 'form', record }); }} />}
     </Busy>}
     {view.mode === 'list' && <section className="bo-list" aria-label="Listado de análisis de semillas">
       <div className="bo-section-head"><h2>Análisis</h2><div>
-        <button type="button" disabled={!loaded.refs || refsLoading} onClick={() => show({ mode: 'form', record: null })}>Nuevo análisis</button>
+        <button type="button" disabled={!loaded.refs || refsLoading} onClick={() => { formFocus.request(); show({ mode: 'form', record: null }); }}>Nuevo análisis</button>
         <button type="button" disabled={refsLoading || rowsLoading} onClick={() => { setNotice(''); loadRows(); loadRefs(); }}>Actualizar</button>
         <ViewToggle id="bo-view-seed-analyses" view={listView} onChange={setListView} /></div></div>
       <div className="bo-filters">

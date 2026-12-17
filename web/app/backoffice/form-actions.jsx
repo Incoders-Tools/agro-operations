@@ -2,11 +2,15 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { isDirty } from './form-actions.mjs';
+import { focusFirstField, formFocus } from './focus-flow.mjs';
+import { FormNotice } from './form-validation.jsx';
 
 // S3: a full form keeps its actions at hand. FormTopBar is the first child of the form (a ValidatedForm): a sticky bar
 // with "Descartar" and the primary save action, so leaving or saving never needs a scroll to the bottom buttons, which
 // stay as they were. "Descartar" asks first only when something would be lost; Escape does the same unless an open
-// combobox, the help panel or the user menu takes it.
+// combobox, the help panel or the user menu takes it. round-polish S2: a form the user opened (Nuevo, Editar, Descartar,
+// after a create) gets the cursor in its first field when its bar mounts; S3: the notice of a failed submit sits right
+// under the bar.
 
 /**
  * { dirty, initial, rebase }: whether `value` differs from the value the form opened with (form-actions.mjs isDirty).
@@ -40,8 +44,24 @@ export function FormTopBar({ title, dirty, onDiscard, canDiscard = true, submitL
   const discard = useCallback(() => {
     if (!enabled) return;
     if (dirty) setConfirming(true);
-    else onDiscard?.();
+    else { formFocus.request(); onDiscard?.(); }
   }, [dirty, enabled, onDiscard]);
+
+  // A form in a hidden side panel (.bo-panel-hidden, layout-controls.jsx) is out of view and never takes the focus. The
+  // panel may open in the next frames, so a field that did not take the focus is tried again a few times.
+  useEffect(() => {
+    if (!formFocus.take()) return undefined;
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
+      const form = bar.current?.closest('form');
+      if (!form || form.closest('.bo-panel-hidden > :nth-child(2)')) return;
+      const field = focusFirstField(form);
+      if (field && document.activeElement !== field && ++tries < 5) frame = requestAnimationFrame(attempt);
+    };
+    attempt();
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => { if (confirming) keep.current?.focus(); }, [confirming]);
   // Escape inside the form (or with nothing focused, when this is the only form bar) discards like the button.
@@ -64,7 +84,7 @@ export function FormTopBar({ title, dirty, onDiscard, canDiscard = true, submitL
     setConfirming(false);
     discardButton.current?.focus();
   }
-  return <div ref={bar} className="bo-form-topbar" role="group" aria-label="Acciones del formulario">
+  return <><div ref={bar} className="bo-form-topbar" role="group" aria-label="Acciones del formulario">
     {panelToggle}
     {title && <span className="bo-form-topbar-title" aria-hidden="true">{title}</span>}
     <div className="bo-form-topbar-actions">
@@ -78,9 +98,10 @@ export function FormTopBar({ title, dirty, onDiscard, canDiscard = true, submitL
       <p id={`${base}-confirm-title`} className="bo-confirm-title">¿Descartar los cambios?</p>
       <p id={`${base}-confirm-text`}>Se pierde lo que cambiaste desde que abriste el formulario.</p>
       <div className="bo-confirm-actions">
-        <button type="button" id={`${base}-confirm-discard`} className="bo-danger" onClick={() => { setConfirming(false); onDiscard?.(); }}>Descartar cambios</button>
+        <button type="button" id={`${base}-confirm-discard`} className="bo-danger" onClick={() => { setConfirming(false); formFocus.request(); onDiscard?.(); }}>Descartar cambios</button>
         <button ref={keep} type="button" id={`${base}-confirm-keep`} onClick={stay}>Seguir editando</button>
       </div>
     </div>}
-  </div>;
+  </div>
+  <FormNotice /></>;
 }

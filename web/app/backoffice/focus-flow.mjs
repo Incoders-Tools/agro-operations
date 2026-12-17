@@ -41,3 +41,48 @@ export function focusNextEmpty(root, currentId) {
   const target = nextEmptyId(flowControls(root), currentId);
   (target ? root.ownerDocument.getElementById(target) : submitButton(root))?.focus();
 }
+
+// odd/tasks/round-polish-delete-notebook.md, S2: starting a new record (Nuevo, Descartar, after a create) or opening one
+// to edit puts the cursor in the form's first field. The action asks for it (formFocus.request()) and the form's top bar
+// takes the request when it mounts, so the first load of a screen never moves the focus.
+
+/** The id of the first control that can be typed in: enabled, visible and not read-only; null without one. */
+export const firstEditableId = controls => controls.find(control => !control.disabled && !control.hidden && !control.readOnly)?.id ?? null;
+
+/**
+ * request() marks that the user started a new or edit action; take() answers whether one is pending (once) and drops a
+ * request older than `ttl` ms, such as one whose form never opened.
+ */
+export function createFocusRequests({ now = () => Date.now(), ttl = 1500 } = {}) {
+  let at = null;
+  return {
+    request() { at = now(); },
+    take() {
+      const pending = at !== null && now() - at <= ttl;
+      at = null;
+      return pending;
+    },
+  };
+}
+
+export const formFocus = createFocusRequests();
+
+// Fields of the form body: the top bar and an engineer note (its answer box) are not the record's fields.
+const editableSelector = `${flowSelector},input[type=checkbox]`;
+const outsideFields = '.bo-form-topbar, .bo-engineer-note, .bo-confirm';
+
+/** The first editable field of `form` (firstEditableId), or null. */
+export function firstFieldOf(form) {
+  const controls = [...form.querySelectorAll(editableSelector)].filter(element => element.id && !element.closest(outsideFields));
+  const id = firstEditableId(controls.map(element => ({
+    id: element.id, disabled: Boolean(element.disabled), readOnly: Boolean(element.readOnly), hidden: element.getClientRects().length === 0,
+  })));
+  return id ? controls.find(element => element.id === id) : null;
+}
+
+/** Puts the cursor in the first editable field of `form`; returns that field, or null. */
+export function focusFirstField(form) {
+  const field = form ? firstFieldOf(form) : null;
+  field?.focus();
+  return field;
+}

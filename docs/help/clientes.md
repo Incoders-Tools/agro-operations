@@ -3,7 +3,7 @@ screen: clientes
 title: Clientes
 summary: Clientes con sus firmas comerciales, campos y proveedores; punto de entrada a los lotes de cada campo.
 video:
-reviewed: 2026-12-16
+reviewed: 2026-12-17
 related: [lotes, ordenes-de-trabajo, proveedores, comparacion-de-presupuestos, procedencia]
 ---
 
@@ -110,8 +110,8 @@ cargadas, cada una con las iniciales y el nombre de quien respondió y la fecha 
 
 ## Reglas y validaciones
 
-Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), puedes cerrar
-el aviso con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
+Si al guardar aparece "Revisa el campo marcado antes de guardar." (o "Revisa los N campos marcados..."), el aviso se ve
+debajo de la barra del formulario y puedes cerrarlo con la × ("Cerrar aviso"): se borran el aviso y los mensajes de los campos, y lo que escribiste queda como
 estaba.
 
 | Situación | Mensaje |

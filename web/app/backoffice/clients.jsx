@@ -54,8 +54,8 @@ export default function ClientsSection({ identity, navigate, initial }) {
   useEffect(() => { if (path.fieldId) load('plots', `fieldId=${path.fieldId}`).then(settle('fieldId', path.fieldId)); }, [path.fieldId, load]);
   useEffect(() => { if (path.plotId) load('plot-crops', `plotId=${path.plotId}`).then(settle('plotId', path.plotId)); }, [path.plotId, load]);
   const ready = loaded.base && ['clientId', 'fieldId', 'plotId'].every(key => !path[key] || loaded[key] === path[key]);
-  // round-density S14: the side form can be hidden; an edit or a "Nuevo ..." of a level shows it for that record.
-  const panel = usePanelLayout('clients', { editing: Boolean(editor) });
+  // round-polish S9: the side form can be pinned or hidden; an edit or a "Nuevo ..." of a level opens a hidden one.
+  const panel = usePanelLayout('clients', { editing: editor });
 
   const client = rows.clients.find(row => row.id === path.clientId);
   const field = path.clientId && rows.fields.find(row => row.id === path.fieldId && row.clientId === path.clientId);

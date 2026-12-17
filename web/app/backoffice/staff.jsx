@@ -26,8 +26,8 @@ export default function StaffSection({ identity }) {
     return track(api(staffQuery(filters)).then(setRows).catch(cause => setError(cause.message))).finally(() => setLoaded(true));
   }, [filters, track]);
   useEffect(() => { load(); }, [load]);
-  // round-density S14: the form can be hidden; editing a member shows it for that edit.
-  const panel = usePanelLayout('staff', { editing: Boolean(editing) });
+  // round-polish S9: the form can be pinned or hidden; editing a member opens a hidden one.
+  const panel = usePanelLayout('staff', { editing });
 
   function reset() { setEditing(null); setFormKey(key => key + 1); }
   function saved(member, edited) {
