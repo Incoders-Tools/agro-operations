@@ -143,14 +143,14 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
     return () => { active = false; };
   }, []);
 
-  // S4: the first lot brings its latest campaign with a crop, that crop and variety, and its area of that campaign, as
-  // long as it is still the only lot and its ha were not typed over.
-  function lotPrefill(plot) {
+  // S4: the first lot of a new order brings its latest campaign with a crop, that crop and variety, and its area of that
+  // campaign, as long as it is still the only lot, the campaign was not changed meanwhile and its ha were not typed over.
+  function lotPrefill(plot, campaignId) {
     api(`plot-crops?plotId=${plot.id}`).then(rows => {
       const crop = latestCampaignCrop(rows, pickable(refs.campaigns));
       if (!crop) return;
       setForm(current => {
-        if (current.plots.length !== 1 || current.plots[0].plotId !== plot.id) return current;
+        if (current.plots.length !== 1 || current.plots[0].plotId !== plot.id || current.campaignId !== campaignId) return current;
         const [row] = current.plots;
         const worked = row.worked === campaignArea(areas, plot, current.campaignId) ? campaignArea(areas, plot, crop.campaignId) : row.worked;
         return { ...current, ...crop, plots: [{ ...row, worked }] };
@@ -162,7 +162,8 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
     if (!entry) return;
     const first = !form.plots.length;
     setForm(withLot(form, entry, { firms: pickable(refs['commercial-firms']), worked: campaignArea(areas, entry.plot, form.campaignId), fixedClient }));
-    if (first) lotPrefill(entry.plot);
+    // An edited order keeps its stored campaign and crop (L4).
+    if (first && !record) lotPrefill(entry.plot, form.campaignId);
   }
   const removeLot = plotId => setForm(current => withoutLot(current, plotId, { fixedClient }));
 
@@ -253,7 +254,7 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
       <div className="bo-wo-head">
         {/* S1: the lot comes first; picking one adds it and leaves the search empty for the next one. */}
         <Cell span={3}><ComboField id="bo-wo-lot" label="Lote" noun="el lote" required={false} value="" onChange={chooseLot} onPick={advanceFrom('bo-wo-lot')} options={lots}
-          disabled={plotsLoading} placeholder="Lote, campo o cliente" hint={lotHint} /></Cell>
+          placeholder="Lote, campo o cliente" hint={lotHint} /></Cell>
         {record ? <Cell span={3}><div className="bo-wo-fixed">
           <Readout label="Cliente">{client?.name ?? 'Sin referencia'}</Readout>
           <Readout label="Firma comercial">{firm?.name ?? 'Sin referencia'}</Readout>

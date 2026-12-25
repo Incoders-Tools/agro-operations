@@ -177,17 +177,21 @@ export function plotCropPrefill(plotCrops, campaignId) {
 
 /**
  * ot-lot-first S1, S3: the Lote search of the sheet, from the plotSearchIndex entries (client, field, code order). It
- * offers the active lots with a field and a client, plus `keep` (an edited order's lots, marked "(de baja)" when
- * inactive), without the `chosen` ones; with `clientId` (the first lot's client), only that client's lots. The detail
+ * offers the active lots of an active field and client (round-polish S8), plus `keep` (an edited order's lots, marked
+ * "(de baja)" when inactive), without the `chosen` ones; with `clientId` (the first lot's client), only that client's lots. The detail
  * carries the field, the client and the area, so typing any of them finds the lot.
  */
 export function lotOptions(index, { clientId = '', chosen = [], keep = [] } = {}) {
   const taken = new Set(chosen);
   const kept = new Set(keep);
-  return index.filter(({ plot, field, client }) => field && client && !taken.has(plot.id) && (!isInactive(plot) || kept.has(plot.id))
-    && (!clientId || client.id === clientId))
-    .map(({ plot, field, client }) => ({ value: plot.id, label: pickerLabel(rowLabel('plots', plot), plot),
-      detail: `${field.name} · ${client.name} · ${formatAmount(plot.areaHectares)} ha` }));
+  const offered = ({ plot, field, client }) => kept.has(plot.id) || ![plot, field, client].some(isInactive);
+  return index.filter(entry => entry.field && entry.client && !taken.has(entry.plot.id) && offered(entry)
+    && (!clientId || entry.client.id === clientId))
+    .map(({ plot, field, client }) => {
+      const area = formatAmount(plot.areaHectares);
+      return { value: plot.id, label: pickerLabel(rowLabel('plots', plot), plot),
+        detail: [field.name, client.name, area && `${area} ha`].filter(Boolean).join(' · ') };
+    });
 }
 
 /**

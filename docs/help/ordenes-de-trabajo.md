@@ -123,7 +123,8 @@ acepta se reemplazan por `-`.
 **Editar una OT emitida**
 
 1. Abre el detalle y pulsa **Editar**.
-2. Cambia lo necesario. La firma y el número no cambian. Si la OT tenía el responsable escrito a mano, elige a la
+2. Cambia lo necesario. La firma y el número no cambian. **Lote** ofrece solo los lotes del cliente de la OT; al sumar
+   un lote, la campaña, el cultivo y la variedad guardados no cambian. Si la OT tenía el responsable escrito a mano, elige a la
    persona de la lista; si el responsable ya no es un ingeniero activo, elige otro.
 3. Pulsa **Guardar cambios**.
 

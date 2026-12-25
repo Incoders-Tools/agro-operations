@@ -317,3 +317,29 @@ test('ot-lot-first S4 a campaign name without a season year never counts as the 
   assert.equal(latestCampaignCrop(rows.slice(0, 2), campaigns).campaignId, 'k9');
   assert.equal(latestCampaignCrop(rows.slice(0, 1), campaigns).campaignId, 'test');
 });
+
+test('ot-lot-first S1 S3 a new order never offers lots of an inactive client or field; an edited order keeps its own', () => {
+  const index = plotSearchIndex({
+    clients: [{ id: 'c1', name: 'Activo' }, { id: 'c2', name: 'De baja', active: false }],
+    fields: [{ id: 'f1', clientId: 'c1', name: 'Uno' }, { id: 'f2', clientId: 'c1', name: 'Viejo', active: false }, { id: 'f3', clientId: 'c2', name: 'Otro' }],
+    plots: [{ id: 'p1', fieldId: 'f1', code: 'A', name: 'a', areaHectares: 1 }, { id: 'p2', fieldId: 'f2', code: 'B', name: 'b', areaHectares: 1 },
+      { id: 'p3', fieldId: 'f3', code: 'C', name: 'c', areaHectares: 1 }],
+  });
+  assert.deepEqual(lotOptions(index).map(option => option.value), ['p1']);
+  assert.deepEqual(lotOptions(index, { keep: ['p2'] }).map(option => option.value).sort(), ['p1', 'p2']);
+});
+
+test('ot-lot-first S4 the ranking takes the year from any part of the name and positions given as text', () => {
+  const campaigns = [{ id: 'a', name: '2024-25' }, { id: 'c', name: 'Campaña 2009/10' }, { id: 'd', name: 'Prueba' }];
+  const row = (campaignId, cropId, position) => ({ campaignId, cropId, position, variety: null });
+  assert.equal(latestCampaignCrop([row('c', 'x', 1), row('a', 'y', 1)], campaigns).campaignId, 'a');
+  assert.equal(latestCampaignCrop([row('d', 'x', 1), row('c', 'y', 1)], campaigns).campaignId, 'c');
+  assert.deepEqual(latestCampaignCrop([row('a', 'second', '2'), row('a', 'first', '1')], campaigns), { campaignId: 'a', cropId: 'first', variety: '' });
+});
+
+test('ot-lot-first S4 a lot without an area starts with empty ha and its option shows no area', () => {
+  assert.equal(campaignArea([], { id: 'p', areaHectares: null }, ''), '');
+  const index = plotSearchIndex({ clients: [{ id: 'c', name: 'C' }], fields: [{ id: 'f', clientId: 'c', name: 'F' }],
+    plots: [{ id: 'p', fieldId: 'f', code: 'X', name: 'x', areaHectares: null }] });
+  assert.equal(lotOptions(index)[0].detail, 'F · C');
+});

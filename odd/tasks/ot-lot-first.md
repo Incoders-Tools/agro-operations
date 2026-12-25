@@ -33,9 +33,9 @@ lot first, and the sheet loads the data that hangs from it. Web only; the API an
 
 ## Tasks
 - T1 [S1, S3, S4] Pure helpers in `web/app/backoffice/work-orders.mjs` (lot options, latest campaign crop, campaign area,
-  add/remove lot), with tests in `web/tests/work-orders.test.mjs`. Route: inline. Commit: see Log.
+  add/remove lot), with tests in `web/tests/work-orders.test.mjs`. Route: inline. Commits: 3e506cf, fixes in the next commit (L4).
 - T2 [S1-S5] `OrderForm` in `web/app/backoffice/orders.jsx`: the Lote combobox first, the chosen lots grouped by field
-  with ha and Quitar, the client readout and the prefill. Update the static source tests. Route: inline.
+  with ha and Quitar, the client readout and the prefill. Update the static source tests. Route: inline. Commits: 3e506cf + L4 fixes.
 - T3 [S1-S5] Help `docs/help/ordenes-de-trabajo.md`. Route: inline.
 - T4 [S1-S5] Browser check on the local stack at 1440x900 and 390 px. Route: inline.
 
@@ -50,3 +50,10 @@ lot first, and the sheet loads the data that hangs from it. Web only; the API an
 - L3 (browser check, 2026-12-25): the local data has the campaign "Testing Campaña 23/11". Sorting by name alone ranked
   it above "2026-27", so S4 now ranks by the season year in the name. The local DB has no plot crops (0 rows), so the
   browser check served invented `plot-crops` and `plot-campaign-areas` responses over real ids and wrote no data.
+- L4 (independent verify of 3e506cf, 2026-12-25):
+  - B1: lots of inactive clients or fields were offered; now hidden unless the edited order already has them
+    (round-polish S8).
+  - B2: the cursor opened on Fecha because Lote was disabled while lots loaded; Lote now stays enabled.
+  - A1: a campaign changed before the crop response arrives is no longer overwritten.
+  - A2: the S4 prefill applies only to new orders, so an edited order keeps its stored campaign and crop.
+  - A3: a lot without an area shows no "ha" in its option.
