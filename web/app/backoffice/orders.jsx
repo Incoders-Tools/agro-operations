@@ -10,11 +10,11 @@ import { ValidatedForm } from './form-validation.jsx';
 import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { pickable, pickerLabel } from './lifecycle.mjs';
 import { Busy, Loading, SectionHeader, usePending } from './records.jsx';
-import { plotSearchIndex } from './plot-search.mjs';
+import { plotAreaLabel, plotSearchIndex } from './plot-search.mjs';
 import { rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 import {
-  campaignArea, clientFirms, costTotals, defaultOrderSort, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, isImported,
+  applyLotPrefill, campaignArea, clientFirms, costTotals, defaultOrderSort, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, isImported,
   laborLabel, laborOptionGroups, latestCampaignCrop, lineCost, lineTotal, lotOptions, newLine, nextOrderSort, orderFromRecord, orderLabel, orderPageSize, orderPagesIdle, orderPagesReducer,
   orderPagesView, orderPayload, orderQuery, orderSortColumns, orderStatusPill, orderSortOptions, plotCropPrefill, plotGroups, readOrderSortOption, responsibleLabel,
   responsibleNote, sortState, statusFilters, withLot, withoutLot, workedTotal, formatAmount } from './work-orders.mjs';
@@ -144,17 +144,11 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
   }, []);
 
   // S4: the first lot of a new order brings its latest campaign with a crop, that crop and variety, and its area of that
-  // campaign, as long as it is still the only lot, the campaign was not changed meanwhile and its ha were not typed over.
-  function lotPrefill(plot, campaignId) {
+  // campaign; applyLotPrefill keeps anything the user changed before the answer.
+  function lotPrefill(plot, before) {
     api(`plot-crops?plotId=${plot.id}`).then(rows => {
       const crop = latestCampaignCrop(rows, pickable(refs.campaigns));
-      if (!crop) return;
-      setForm(current => {
-        if (current.plots.length !== 1 || current.plots[0].plotId !== plot.id || current.campaignId !== campaignId) return current;
-        const [row] = current.plots;
-        const worked = row.worked === campaignArea(areas, plot, current.campaignId) ? campaignArea(areas, plot, crop.campaignId) : row.worked;
-        return { ...current, ...crop, plots: [{ ...row, worked }] };
-      });
+      setForm(current => applyLotPrefill(current, { plot, before, crop, areas }));
     }).catch(cause => setError(cause.message));
   }
   function chooseLot(plotId) {
@@ -163,7 +157,7 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
     const first = !form.plots.length;
     setForm(withLot(form, entry, { firms: pickable(refs['commercial-firms']), worked: campaignArea(areas, entry.plot, form.campaignId), fixedClient }));
     // An edited order keeps its stored campaign and crop (L4).
-    if (first && !record) lotPrefill(entry.plot, form.campaignId);
+    if (first && !record) lotPrefill(entry.plot, { campaignId: form.campaignId, cropId: form.cropId, variety: form.variety });
   }
   const removeLot = plotId => setForm(current => withoutLot(current, plotId, { fixedClient }));
 
@@ -301,7 +295,7 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
                       const name = rowLabel('plots', plot);
                       // A chosen plot takes its worked area in the same row, like the workbook's Has / Has tarea columns.
                       return <div key={plot.id} className="bo-plot bo-plot-on">
-                        <p className="bo-wo-plot-name"><span title={name}>{pickerLabel(name, plot)}</span> <small>{formatAmount(plot.areaHectares)} ha</small></p>
+                        <p className="bo-wo-plot-name"><span title={name}>{pickerLabel(name, plot)}</span> <small>{plotAreaLabel(plot.areaHectares)}</small></p>
                         <div className="bo-wo-worked">
                           <Field id={workedId} label={`Has tarea de ${name}`} noun="las ha a trabajar">
                             <input id={workedId} type="number" min="0.0001" max="99999999.9999" step="0.0001" required value={row.worked}

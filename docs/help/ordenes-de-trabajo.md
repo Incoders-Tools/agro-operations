@@ -70,6 +70,9 @@ acepta se reemplazan por `-`.
    - el campo del lote, como título del grupo en **Lotes**;
    - la **Campaña** más reciente del lote que tenga cultivo cargado, con su **Cultivo** y su **Variedad o híbrido**;
    - las **ha a trabajar**: la superficie del lote en esa campaña o, si no está cargada, la superficie del lote.
+
+   Si cambias la campaña, el cultivo o la variedad antes de que terminen de cargarse, se respetan tus valores. Un lote
+   sin superficie cargada dice "Sin superficie".
 3. Para sumar otro lote del mismo cliente, vuelve a buscar en **Lote**. Usa **Quitar** para sacar un lote.
 4. Revisa la **Firma comercial**; si el cliente tiene varias, elige una. La ayuda debajo indica con qué número se
    emitirá.

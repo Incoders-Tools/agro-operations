@@ -38,6 +38,14 @@ lot first, and the sheet loads the data that hangs from it. Web only; the API an
   with ha and Quitar, the client readout and the prefill. Update the static source tests. Route: inline. Commits: 3e506cf + L4 fixes.
 - T3 [S1-S5] Help `docs/help/ordenes-de-trabajo.md`. Route: inline.
 - T4 [S1-S5] Browser check on the local stack at 1440x900 and 390 px. Route: inline.
+- T5 [S1, S4, S5] (L5) Close the round:
+  - add the verifier's regression tests;
+  - a crop or variety typed before the lot's crops arrive is kept;
+  - a lot row without an area reads "Sin superficie";
+  - a kept lot of an inactive field or client is marked "(de baja)";
+  - move the prefill guard to a tested pure helper;
+  - deliver and check staging with a lot that has crops.
+  Route: inline.
 
 ## Log
 - L1 (owner, 2026-12-25): "En la herramienta OT actualmente el lote se carga con dependencia de sus relaciones. Debemos
@@ -57,3 +65,5 @@ lot first, and the sheet loads the data that hangs from it. Web only; the API an
   - A1: a campaign changed before the crop response arrives is no longer overwritten.
   - A2: the S4 prefill applies only to new orders, so an edited order keeps its stored campaign and crop.
   - A3: a lot without an area shows no "ha" in its option.
+- L5 (owner, 2026-12-25): "Hace todo lo que debas y avanza para cerrar la ronda". The second verify of 5c9626b found no
+  blockers and left advisories Ad1-Ad3, which T5 covers.

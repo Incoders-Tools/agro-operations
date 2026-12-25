@@ -98,3 +98,11 @@ test('S4 the help README and index list ingresar; usuarios keeps acceso-local as
   assert.match(index, /\| \[ingresar\]\(ingresar\.md\) \| Ingresar \|/);
   assert.ok(parseFrontMatter(readFileSync(path.join(helpDir, 'usuarios.md'), 'utf8')).meta.related.includes('acceso-local'));
 });
+
+test('ot-lot-first S1 the sheet opens on Lote: the lot search is never disabled, and only a new order runs the prefill', () => {
+  const source = readFileSync(path.join(backofficeDir, 'orders.jsx'), 'utf8');
+  const lot = /<ComboField id="bo-wo-lot"[^>]*\/>/s.exec(source)?.[0] ?? '';
+  assert.ok(lot, 'Lote combobox found');
+  assert.ok(!lot.includes('disabled='), lot);
+  assert.match(source, /first && !record\) lotPrefill\(/);
+});

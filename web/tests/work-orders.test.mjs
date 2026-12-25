@@ -5,7 +5,7 @@ import { formFor, payloadFor } from '../app/backoffice/schema.mjs';
 import {
   clientFirms, cropLabel, displayDate, documentTitle, doseRange, emptyOrder, exceedsPlot, fieldNames, lineTotal, orderFromRecord, orderLabel,
   formatAmount, orderPayload, orderQuery, plotCropPrefill, plotGroups, productLabel, todayIso, workedTotal,
-  campaignArea, latestCampaignCrop, lotOptions, withLot, withoutLot,
+  applyLotPrefill, campaignArea, latestCampaignCrop, lotOptions, withLot, withoutLot,
 } from '../app/backoffice/work-orders.mjs';
 import { plotSearchIndex } from '../app/backoffice/plot-search.mjs';
 
@@ -342,4 +342,36 @@ test('ot-lot-first S4 a lot without an area starts with empty ha and its option 
   const index = plotSearchIndex({ clients: [{ id: 'c', name: 'C' }], fields: [{ id: 'f', clientId: 'c', name: 'F' }],
     plots: [{ id: 'p', fieldId: 'f', code: 'X', name: 'x', areaHectares: null }] });
   assert.equal(lotOptions(index)[0].detail, 'F · C');
+});
+
+test('ot-lot-first S3 an edited order of an inactive client offers only its own lots, marked "(de baja)"', () => {
+  const index = plotSearchIndex({ clients: [{ id: 'c', name: 'C', active: false }], fields: [{ id: 'f', clientId: 'c', name: 'F' }],
+    plots: [{ id: 'p', fieldId: 'f', code: 'A', name: 'a', areaHectares: 1 }, { id: 'q', fieldId: 'f', code: 'B', name: 'b', areaHectares: 1 }] });
+  assert.deepEqual(lotOptions(index, { clientId: 'c', keep: ['p'] }).map(o => [o.value, o.label]), [['p', 'A · a (de baja)']]);
+  assert.deepEqual(lotOptions(index, { clientId: 'c', keep: ['p'], chosen: ['p'] }), []);
+});
+
+test('ot-lot-first S1 a zero-area lot still shows 0 ha', () => {
+  const index = plotSearchIndex({ clients: [{ id: 'c', name: 'C' }], fields: [{ id: 'f', clientId: 'c', name: 'F' }],
+    plots: [{ id: 'p', fieldId: 'f', code: 'X', name: 'x', areaHectares: 0 }] });
+  assert.equal(lotOptions(index)[0].detail, 'F · C · 0 ha');
+});
+
+test('ot-lot-first S4 the late prefill fills an untouched sheet and never overwrites what the user changed meanwhile', () => {
+  const plot = { id: 'p1', areaHectares: 40 };
+  const areas = [{ plotId: 'p1', campaignId: 'k25', areaHectares: 38.25 }];
+  const crop = { campaignId: 'k25', cropId: 'maiz', variety: 'DK 72' };
+  const picked = { ...emptyOrder('2026-12-25'), clientId: 'c1', plots: [{ plotId: 'p1', worked: '40' }] };
+  const before = { campaignId: '', cropId: '', variety: '' };
+  const filled = applyLotPrefill(picked, { plot, before, crop, areas });
+  assert.deepEqual([filled.campaignId, filled.cropId, filled.variety, filled.plots[0].worked], ['k25', 'maiz', 'DK 72', '38.25']);
+  // Typed ha are kept.
+  assert.equal(applyLotPrefill({ ...picked, plots: [{ plotId: 'p1', worked: '12' }] }, { plot, before, crop, areas }).plots[0].worked, '12');
+  // A campaign, crop or variety changed before the answer, another lot, or a second lot: nothing changes.
+  for (const changed of [{ campaignId: 'k24' }, { cropId: 'soja' }, { variety: 'propia' }, { plots: [{ plotId: 'p2', worked: '1' }] },
+    { plots: [{ plotId: 'p1', worked: '40' }, { plotId: 'p2', worked: '1' }] }]) {
+    const current = { ...picked, ...changed };
+    assert.equal(applyLotPrefill(current, { plot, before, crop, areas }), current, JSON.stringify(changed));
+  }
+  assert.equal(applyLotPrefill(picked, { plot, before, crop: null, areas }), picked);
 });

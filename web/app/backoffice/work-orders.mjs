@@ -184,12 +184,14 @@ export function plotCropPrefill(plotCrops, campaignId) {
 export function lotOptions(index, { clientId = '', chosen = [], keep = [] } = {}) {
   const taken = new Set(chosen);
   const kept = new Set(keep);
-  const offered = ({ plot, field, client }) => kept.has(plot.id) || ![plot, field, client].some(isInactive);
-  return index.filter(entry => entry.field && entry.client && !taken.has(entry.plot.id) && offered(entry)
+  const inactive = ({ plot, field, client }) => [plot, field, client].some(isInactive);
+  return index.filter(entry => entry.field && entry.client && !taken.has(entry.plot.id) && (kept.has(entry.plot.id) || !inactive(entry))
     && (!clientId || entry.client.id === clientId))
-    .map(({ plot, field, client }) => {
+    .map(entry => {
+      const { plot, field, client } = entry;
       const area = formatAmount(plot.areaHectares);
-      return { value: plot.id, label: pickerLabel(rowLabel('plots', plot), plot),
+      // A kept lot of an inactive plot, field or client reads "(de baja)".
+      return { value: plot.id, label: pickerLabel(rowLabel('plots', plot), { active: !inactive(entry) }),
         detail: [field.name, client.name, area && `${area} ha`].filter(Boolean).join(' · ') };
     });
 }
@@ -228,6 +230,20 @@ export function latestCampaignCrop(plotCrops, campaigns) {
   const rank = row => order.indexOf(row.campaignId);
   const [first] = plotCrops.filter(row => rank(row) >= 0).sort((a, b) => rank(a) - rank(b) || Number(a.position) - Number(b.position));
   return first ? { campaignId: first.campaignId, cropId: first.cropId, variety: text(first.variety) } : null;
+}
+
+/**
+ * ot-lot-first S4: the form once the first lot's crops arrive. `before` holds the campaign, crop and variety when the lot
+ * was picked. The crop (from latestCampaignCrop) applies only while that lot is still the only one and none of the three
+ * changed meanwhile, so nothing typed by hand is overwritten. The ha move to the campaign area unless they were typed
+ * over. Returns `current` itself when nothing applies.
+ */
+export function applyLotPrefill(current, { plot, before, crop, areas }) {
+  const untouched = ['campaignId', 'cropId', 'variety'].every(key => text(current[key]) === text(before[key]));
+  if (!crop || !untouched || current.plots.length !== 1 || current.plots[0].plotId !== plot.id) return current;
+  const [row] = current.plots;
+  const worked = row.worked === campaignArea(areas, plot, current.campaignId) ? campaignArea(areas, plot, crop.campaignId) : row.worked;
+  return { ...current, ...crop, plots: [{ ...row, worked }] };
 }
 
 /** ot-lot-first S4: the ha a trabajar of a lot: its Superficie por campaña of the campaign when recorded, else its area. */
