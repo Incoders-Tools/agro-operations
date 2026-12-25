@@ -67,3 +67,11 @@ lot first, and the sheet loads the data that hangs from it. Web only; the API an
   - A3: a lot without an area shows no "ha" in its option.
 - L5 (owner, 2026-12-25): "Hace todo lo que debas y avanza para cerrar la ronda". The second verify of 5c9626b found no
   blockers and left advisories Ad1-Ad3, which T5 covers.
+- L6 (staging data, read-only, 2026-12-25):
+  - Staging has 0 `plot_crops` rows, 1 `plot_campaign_areas` row and a campaign "Testing Campaña 2026/2027".
+  - Until plot crops are loaded, choosing a lot fills the client, firm, field and ha, but campaign, crop and variety
+    stay empty (S4 has nothing to read).
+  - The workbook importer does not import plot crops. Importing them from the season columns (Q13) is a separate
+    owner decision.
+  - Staging UI login needs the owner's credentials, which the agent does not have. S4 was checked with unit tests and
+    in the local browser with invented crop responses.
