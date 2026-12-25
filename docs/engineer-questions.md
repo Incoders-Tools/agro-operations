@@ -39,6 +39,8 @@ concern. Engineers can answer on screen: each answer is stored in the app (appen
   which area is authoritative, and does it change per campaign?
   Partly answered (domain reference, point 2): a plot's area can change between campaigns. Still open: which area an
   OT should propose when the campaign area and the master area differ.
+  Owner decision 2026-12-25 (odd/tasks/ot-lot-first.md, S4): the OT proposes the plot's area for the chosen lot's
+  latest campaign when one is recorded, else the master area; the user can change it. Pending the engineers' confirmation.
 - [x] Q13. Season columns hold crop sequences such as "TRIGO/SOJA". Confirm it means first and second crop of the
   same campaign, and how pastures lasting several campaigns should be recorded.
   Answer (domain reference, point 3): one or two crops per campaign, each for income (renta) or service (servicio);

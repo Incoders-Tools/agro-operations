@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { api, apiPage, send } from './api.mjs';
 import { Breakable } from './breakable.jsx';
 import { ComboField, Field, optionNodes, useFocusAfterRender } from './field.jsx';
@@ -10,13 +10,14 @@ import { ValidatedForm } from './form-validation.jsx';
 import { tableViewClass, useSectionLayout, ViewToggle } from './layout-controls.jsx';
 import { pickable, pickerLabel } from './lifecycle.mjs';
 import { Busy, Loading, SectionHeader, usePending } from './records.jsx';
-import { fieldPlotCount, rowLabel } from './schema.mjs';
+import { plotSearchIndex } from './plot-search.mjs';
+import { rowLabel } from './schema.mjs';
 import { displayUnit } from './units.mjs';
 import {
-  clientFirms, costTotals, defaultOrderSort, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, isImported,
-  laborLabel, laborOptionGroups, lineCost, lineTotal, newLine, nextOrderSort, orderFromRecord, orderLabel, orderPageSize, orderPagesIdle, orderPagesReducer,
+  campaignArea, clientFirms, costTotals, defaultOrderSort, displayDate, doseRange, doseState, editableOrder, emptyOrder, exceedsPlot, fieldNames, isImported,
+  laborLabel, laborOptionGroups, latestCampaignCrop, lineCost, lineTotal, lotOptions, newLine, nextOrderSort, orderFromRecord, orderLabel, orderPageSize, orderPagesIdle, orderPagesReducer,
   orderPagesView, orderPayload, orderQuery, orderSortColumns, orderStatusPill, orderSortOptions, plotCropPrefill, plotGroups, readOrderSortOption, responsibleLabel,
-  responsibleNote, sortState, statusFilters, workedTotal, formatAmount } from './work-orders.mjs';
+  responsibleNote, sortState, statusFilters, withLot, withoutLot, workedTotal, formatAmount } from './work-orders.mjs';
 
 // Catalogs the list, form and detail resolve ids against; firms come back with their next work order number. The
 // responsible engineer is chosen among the active engineers of the staff (S3).
@@ -104,14 +105,15 @@ function OrderChecks({ lines, inputs, worked, crop }) {
 
 // Alta and edit of one OT as one screen (S5), like the workbook `Orden` sheet: the header band, then the plots, the
 // inputs and the checks side by side, and the observations. The number always comes from the server. The form starts
-// from the client (S4); its plots may come from any of its fields (S3). round-polish S8: the pickers and the plot list offer
-// active records only, plus the ones the edited order already references, marked "(de baja)".
+// from the lot (ot-lot-first S1): the first lot sets the client, its firm, its latest campaign and crop and the ha; later
+// lots come from any field of that client (S3). round-polish S8: the pickers offer active records only, plus the ones the
+// edited order already references, marked "(de baja)".
 function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) {
   const [form, setForm] = useState(() => record ? orderFromRecord(record, { engineers: refs.engineers }) : emptyOrder());
   const { dirty } = useDirtyState(form);
-  const [plotTerm, setPlotTerm] = useState('');
-  const [clientPlots, setClientPlots] = useState([]);
-  const [plotsLoading, setPlotsLoading] = useState(false);
+  const [allPlots, setAllPlots] = useState([]);
+  const [areas, setAreas] = useState([]);
+  const [plotsLoading, setPlotsLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const focusLater = useFocusAfterRender();
@@ -127,20 +129,42 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
   const clientId = record ? firm?.clientId ?? '' : form.clientId;
   const client = byId(refs.clients, clientId);
   const keptPlots = (record?.plots ?? []).map(row => row.plotId);
-  const keptFields = refs.fields.filter(row => clientPlots.some(plot => plot.fieldId === row.id && keptPlots.includes(plot.id))).map(row => row.id);
-  const fields = clientId ? pickable(refs.fields.filter(row => row.clientId === clientId), keptFields) : [];
-  const fieldKey = clientId ? refs.fields.filter(row => row.clientId === clientId).map(row => row.id).join(',') : '';
+  const lotIndex = useMemo(() => plotSearchIndex({ clients: refs.clients, fields: refs.fields, plots: allPlots }), [refs.clients, refs.fields, allPlots]);
   const set = changes => setForm(current => ({ ...current, ...changes }));
+  const fixedClient = Boolean(record);
 
+  // Every lot with its field and client, and the areas per campaign, read once: the Lote search runs on the device (S1).
   useEffect(() => {
     let active = true;
-    if (!fieldKey) { setClientPlots([]); setPlotsLoading(false); return undefined; }
-    setPlotsLoading(true);
-    Promise.all(fieldKey.split(',').map(fieldId => api(`plots?fieldId=${fieldId}`)))
-      .then(lists => { if (active) setClientPlots(lists.flat()); }).catch(cause => { if (active) setError(cause.message); })
+    Promise.all([api('plots'), api('plot-campaign-areas')])
+      .then(([plots, campaignAreas]) => { if (active) { setAllPlots(plots); setAreas(campaignAreas); } })
+      .catch(cause => { if (active) setError(cause.message); })
       .finally(() => { if (active) setPlotsLoading(false); });
     return () => { active = false; };
-  }, [fieldKey]);
+  }, []);
+
+  // S4: the first lot brings its latest campaign with a crop, that crop and variety, and its area of that campaign, as
+  // long as it is still the only lot and its ha were not typed over.
+  function lotPrefill(plot) {
+    api(`plot-crops?plotId=${plot.id}`).then(rows => {
+      const crop = latestCampaignCrop(rows, pickable(refs.campaigns));
+      if (!crop) return;
+      setForm(current => {
+        if (current.plots.length !== 1 || current.plots[0].plotId !== plot.id) return current;
+        const [row] = current.plots;
+        const worked = row.worked === campaignArea(areas, plot, current.campaignId) ? campaignArea(areas, plot, crop.campaignId) : row.worked;
+        return { ...current, ...crop, plots: [{ ...row, worked }] };
+      });
+    }).catch(cause => setError(cause.message));
+  }
+  function chooseLot(plotId) {
+    const entry = lotIndex.find(item => item.plot.id === plotId);
+    if (!entry) return;
+    const first = !form.plots.length;
+    setForm(withLot(form, entry, { firms: pickable(refs['commercial-firms']), worked: campaignArea(areas, entry.plot, form.campaignId), fixedClient }));
+    if (first) lotPrefill(entry.plot);
+  }
+  const removeLot = plotId => setForm(current => withoutLot(current, plotId, { fixedClient }));
 
   // With a campaign and a single plot, the crop and variety start from that plot's first crop of the campaign.
   function prefill(next) {
@@ -152,14 +176,6 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
       if (crop) setForm(current => current.campaignId === campaignId && current.plots.length === 1 && current.plots[0].plotId === plotId
         ? { ...current, ...crop } : current);
     }).catch(cause => setError(cause.message));
-  }
-  function chooseClient(next) {
-    set({ clientId: next, firmId: clientFirms(pickable(refs['commercial-firms']), next).preselected, plots: [] });
-    setPlotTerm('');
-  }
-  function togglePlot(plot, checked) {
-    const plots = checked ? [...form.plots, { plotId: plot.id, worked: String(plot.areaHectares) }] : form.plots.filter(row => row.plotId !== plot.id);
-    set({ plots }); prefill({ ...form, plots });
   }
   const setWorked = (plotId, worked) => set({ plots: form.plots.map(row => row.plotId === plotId ? { ...row, worked } : row) });
   const setLine = (key, changes) => set({ lines: form.lines.map(line => line.key === key ? { ...line, ...changes } : line) });
@@ -190,14 +206,17 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
   const laborGroups = laborOptionGroups(pickable(refs['labor-types'], record?.laborTypeId)).map(group => ({
     ...group, options: group.options.map(option => ({ ...option, label: pickerLabel(option.label, byId(refs['labor-types'], option.value)) })),
   }));
-  const groups = plotGroups(fields, pickable(clientPlots, keptPlots), plotTerm);
-  const shownPlots = groups.reduce((sum, group) => sum + group.plots.length, 0);
-  const offeredPlots = pickable(clientPlots, keptPlots).length;
+  const lots = lotOptions(lotIndex, { clientId, chosen: form.plots.map(row => row.plotId), keep: keptPlots });
+  const chosenPlots = form.plots.map(row => allPlots.find(plot => plot.id === row.plotId)).filter(Boolean);
+  const groups = plotGroups(refs.fields.filter(field => chosenPlots.some(plot => plot.fieldId === field.id)), chosenPlots, '');
+  const lotHint = plotsLoading ? 'Cargando lotes…' : client ? `Cliente: ${client.name}. Suma otros lotes de este cliente.`
+    : `${lots.length} lotes. Busca por código, lote, campo o cliente.`;
   const total = workedTotal(form.plots);
   const ready = refs['commercial-firms'].length && refs['labor-types'].length && refs.contractors.length;
   const title = record ? `Editar orden ${orderLabel(firm, record.number)}` : 'Nueva orden de trabajo';
   const firmHint = firm ? `Se emitirá con el Nº ${firm.nextWorkOrderNumber}.`
-    : client && !firms.length ? 'Este cliente aún no tiene firmas comerciales. Créala en Clientes.' : undefined;
+    : client && !firms.length ? 'Este cliente aún no tiene firmas comerciales. Créala en Clientes.'
+    : client ? 'El cliente tiene varias firmas: elige una.' : undefined;
   // An order written before staff existed keeps its free text until a staff member is chosen; a new order needs one.
   const note = responsibleNote(record, refs.engineers);
   const engineerHint = note.legacy ? `Registrado como texto: “${note.legacy}”. Elige a la persona de la lista para reemplazarlo; si no eliges, se conserva el texto.`
@@ -218,9 +237,7 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
     }
     if (event.defaultPrevented || event.altKey || event.shiftKey || target.tagName !== 'INPUT' || ['checkbox', 'radio'].includes(target.type)) return;
     event.preventDefault();
-    // The plot filter leads to its plots: Enter goes to the first one shown.
-    if (target.id === 'bo-wo-plot-filter') sheet.current?.querySelector('.bo-wo-plot-pick input[type=checkbox]')?.focus();
-    else advance(target.id);
+    advance(target.id);
   }
   function sheetChange(event) {
     const { target } = event;
@@ -234,16 +251,15 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
       <FormTopBar id="bo-wo-form" title={title} dirty={dirty} onDiscard={onCancel} busy={busy} disabled={!ready}
         submitLabel={busy ? 'Guardando…' : record ? 'Guardar cambios' : 'Emitir orden'} />
       <div className="bo-wo-head">
-        {record ? <Cell span={6}><div className="bo-wo-fixed">
+        {/* S1: the lot comes first; picking one adds it and leaves the search empty for the next one. */}
+        <Cell span={3}><ComboField id="bo-wo-lot" label="Lote" noun="el lote" required={false} value="" onChange={chooseLot} onPick={advanceFrom('bo-wo-lot')} options={lots}
+          disabled={plotsLoading} placeholder="Lote, campo o cliente" hint={lotHint} /></Cell>
+        {record ? <Cell span={3}><div className="bo-wo-fixed">
           <Readout label="Cliente">{client?.name ?? 'Sin referencia'}</Readout>
           <Readout label="Firma comercial">{firm?.name ?? 'Sin referencia'}</Readout>
           <p className="bo-hint">La firma y el número no cambian.</p></div></Cell>
-          : <>
-            <Cell span={3}><ComboField id="bo-wo-client" label="Cliente" value={clientId} onChange={chooseClient} onPick={advanceFrom('bo-wo-client')} options={options(refs.clients)}
-              placeholder="Nombre o CUIT" hint={`${pickable(refs.clients).length} clientes. Escribe para filtrar y elige con las flechas y Enter.`} /></Cell>
-            <Cell span={3}><ComboField id="bo-wo-firm" label="Firma comercial" value={form.firmId} disabled={!client} onChange={firmId => set({ firmId })} onPick={advanceFrom('bo-wo-firm')}
-              options={options(firms)} placeholder={client ? 'Nombre de la firma' : 'Elige el cliente'} hint={firmHint} /></Cell>
-          </>}
+          : <Cell span={3}><ComboField id="bo-wo-firm" label="Firma comercial" value={form.firmId} disabled={!client} onChange={firmId => set({ firmId })} onPick={advanceFrom('bo-wo-firm')}
+            options={options(firms)} placeholder={client ? 'Nombre de la firma' : 'Elige el lote'} hint={firmHint} /></Cell>}
         <Cell span={2}><Field id="bo-wo-date" label="Fecha" noun="la fecha de la orden">
           <input id="bo-wo-date" type="date" value={form.issuedOn} required onChange={event => set({ issuedOn: event.target.value })} /></Field></Cell>
         <Cell span={4}><ComboField id="bo-wo-labor" label="Labor" value={form.laborTypeId} onChange={laborTypeId => set({ laborTypeId })} onPick={advanceFrom('bo-wo-labor')}
@@ -268,34 +284,32 @@ function OrderForm({ record, refs, csrfToken, onSaved, onCancel, onOpenStaff }) 
 
       <div className="bo-wo-body">
         <fieldset className="bo-group bo-wo-plots"><legend>Lotes</legend>
-          {!client ? <p className="bo-muted">Elige un cliente para ver sus campos y lotes.</p>
-            : !fields.length ? <p className="bo-muted">Este cliente aún no tiene campos. Cárgalos en Clientes.</p>
-            : plotsLoading ? <Loading label="Cargando campos y lotes…" /> : <>
-              <Field id="bo-wo-plot-filter" label="Filtrar campos y lotes" optional
-                hint={`${shownPlots} de ${offeredPlots} lotes a la vista · ${form.plots.length} seleccionados. Busca por campo, lote o código.`}>{hintId =>
-                  <input id="bo-wo-plot-filter" type="search" value={plotTerm} aria-describedby={hintId} onChange={event => setPlotTerm(event.target.value)}
-                    data-flow-empty={form.plots.length ? 'false' : 'true'} />}</Field>
+          {plotsLoading ? <Loading label="Cargando lotes…" />
+            : !form.plots.length ? <p className="bo-muted">Busca un lote en “Lote”: se cargan su cliente, su firma, su última campaña con el cultivo y las ha. Luego puedes cambiar lo que haga falta.</p>
+            : <>
+              {/* S5: the client follows from the lots and is never edited here. */}
+              <Readout label="Cliente">{client?.name ?? 'Sin referencia'}</Readout>
               <div className="bo-wo-plot-pick">
-                {!groups.length ? <p className="bo-muted">Sin coincidencias para “{plotTerm}”.</p> : groups.map(({ field, plots }) =>
+                {groups.map(({ field, plots }) =>
                   <section key={field.id} className="bo-field-group" aria-labelledby={`bo-wo-group-${field.id}`}>
-                    <h3 id={`bo-wo-group-${field.id}`}>{field.name} <small>{fieldPlotCount(clientPlots, field.id)}</small></h3>
-                    {!plots.length ? <p className="bo-muted">Este campo aún no tiene lotes.</p> : <div className="bo-plots">{plots.map(plot => {
-                      const chosen = form.plots.some(row => row.plotId === plot.id);
+                    <h3 id={`bo-wo-group-${field.id}`}>Campo {field.name}{field.locality ? <small>{field.locality}</small> : null}</h3>
+                    <div className="bo-plots">{plots.map(plot => {
                       const id = `bo-wo-plot-${plot.id}`;
                       const row = form.plots.find(item => item.plotId === plot.id);
                       const workedId = `${id}-worked`;
+                      const name = rowLabel('plots', plot);
                       // A chosen plot takes its worked area in the same row, like the workbook's Has / Has tarea columns.
-                      return <div key={plot.id} className={chosen ? 'bo-plot bo-plot-on' : 'bo-plot'}>
-                        <Field id={id} label={<span title={rowLabel('plots', plot)}>{rowLabel('plots', plot)}</span>} hint={`${formatAmount(plot.areaHectares)} ha`} check>{hintId =>
-                          <input id={id} type="checkbox" checked={chosen} aria-describedby={hintId} onChange={event => togglePlot(plot, event.target.checked)} />}</Field>
-                        {row && <div className="bo-wo-worked">
-                          <Field id={workedId} label={`Has tarea de ${rowLabel('plots', plot)}`} noun="las ha a trabajar">
+                      return <div key={plot.id} className="bo-plot bo-plot-on">
+                        <p className="bo-wo-plot-name"><span title={name}>{pickerLabel(name, plot)}</span> <small>{formatAmount(plot.areaHectares)} ha</small></p>
+                        <div className="bo-wo-worked">
+                          <Field id={workedId} label={`Has tarea de ${name}`} noun="las ha a trabajar">
                             <input id={workedId} type="number" min="0.0001" max="99999999.9999" step="0.0001" required value={row.worked}
                               onChange={event => setWorked(row.plotId, event.target.value)} /></Field>
                           {exceedsPlot(row.worked, plot.areaHectares) && <span className="bo-warning-inline" role="status">⚠ Supera la superficie ({formatAmount(plot.areaHectares)} ha).</span>}
-                        </div>}
+                          <button type="button" className="bo-link" onClick={() => removeLot(plot.id)} aria-label={`Quitar lote ${name}`}>Quitar</button>
+                        </div>
                       </div>;
-                    })}</div>}
+                    })}</div>
                   </section>)}
               </div>
             </>}

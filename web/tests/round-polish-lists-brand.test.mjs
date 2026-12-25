@@ -121,7 +121,8 @@ test('S4 S10 S11 the help of Buscar lote, Órdenes de trabajo and Cuaderno de ca
   assert.match(lot, /^reviewed: 2026-12-17$/m);
   assert.ok(lot.includes('campo · cliente (centrado en su columna)'));
   const ordersHelp = help('ordenes-de-trabajo.md');
-  assert.match(ordersHelp, /^reviewed: 2026-12-17$/m);
+  // Reviewed again for ot-lot-first.
+  assert.match(ordersHelp, /^reviewed: 2026-12-25$/m);
   assert.ok(ordersHelp.includes('Su etiqueta dice **Importada, sin verificar** (una sola etiqueta)'));
   assert.ok(ordersHelp.includes('nunca en medio de una palabra'));
   const notebookHelp = help('cuaderno-de-campo.md');

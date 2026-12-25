@@ -1,6 +1,7 @@
 // Pure work order (OT) helpers: form state, request payloads and the live totals shown before the server stores them.
 
-import { fold, laborGroups, optionLabel } from './schema.mjs';
+import { isInactive, pickerLabel } from './lifecycle.mjs';
+import { fold, laborGroups, optionLabel, rowLabel } from './schema.mjs';
 
 export const statuses = [
   { value: 'emitida', label: 'Emitida' },
@@ -172,6 +173,63 @@ export function plotCropPrefill(plotCrops, campaignId) {
   if (!campaignId) return null;
   const first = plotCrops.find(row => row.campaignId === campaignId && Number(row.position) === 1);
   return first ? { cropId: first.cropId, variety: text(first.variety) } : null;
+}
+
+/**
+ * ot-lot-first S1, S3: the Lote search of the sheet, from the plotSearchIndex entries (client, field, code order). It
+ * offers the active lots with a field and a client, plus `keep` (an edited order's lots, marked "(de baja)" when
+ * inactive), without the `chosen` ones; with `clientId` (the first lot's client), only that client's lots. The detail
+ * carries the field, the client and the area, so typing any of them finds the lot.
+ */
+export function lotOptions(index, { clientId = '', chosen = [], keep = [] } = {}) {
+  const taken = new Set(chosen);
+  const kept = new Set(keep);
+  return index.filter(({ plot, field, client }) => field && client && !taken.has(plot.id) && (!isInactive(plot) || kept.has(plot.id))
+    && (!clientId || client.id === clientId))
+    .map(({ plot, field, client }) => ({ value: plot.id, label: pickerLabel(rowLabel('plots', plot), plot),
+      detail: `${field.name} · ${client.name} · ${formatAmount(plot.areaHectares)} ha` }));
+}
+
+/**
+ * ot-lot-first S1, S3: the form with one more lot. The first lot of a new order sets the client and, when the client has
+ * a single firm, that firm; later lots and an edited order (`fixedClient`) keep both. A lot already chosen is not added.
+ */
+export function withLot(form, entry, { firms = [], worked, fixedClient = false } = {}) {
+  if (form.plots.some(row => row.plotId === entry.plot.id)) return form;
+  const plots = [...form.plots, { plotId: entry.plot.id, worked: text(worked) }];
+  if (fixedClient || form.clientId) return { ...form, plots };
+  const clientId = entry.client?.id ?? '';
+  return { ...form, plots, clientId, firmId: clientFirms(firms, clientId).preselected };
+}
+
+/** ot-lot-first S3: the form without a lot; without any lot left, a new order frees the client and its firm. */
+export function withoutLot(form, plotId, { fixedClient = false } = {}) {
+  const plots = form.plots.filter(row => row.plotId !== plotId);
+  return plots.length || fixedClient ? { ...form, plots } : { ...form, plots, clientId: '', firmId: '' };
+}
+
+// The season's first year in a campaign name ("2025-26", "2009/10"); null for a name without one.
+const seasonYear = name => { const match = /(?:^|\D)((?:19|20)\d{2})(?!\d)/.exec(text(name)); return match ? Number(match[1]) : null; };
+const byNameDesc = (a, b) => text(b.name).localeCompare(text(a.name), 'es', { sensitivity: 'base', numeric: true });
+// Newest season first; names without a season year go last, so a test campaign never counts as the latest one.
+const bySeasonDesc = (a, b) => (seasonYear(b.name) ?? -1) - (seasonYear(a.name) ?? -1) || byNameDesc(a, b);
+
+/**
+ * ot-lot-first S4: the lot's latest campaign (by the season year in its name, "2025-26" first; names without one last)
+ * among `campaigns` (the ones the picker offers) that has a crop record, with its lowest-position crop and its variety.
+ * Null without one.
+ */
+export function latestCampaignCrop(plotCrops, campaigns) {
+  const order = [...campaigns].sort(bySeasonDesc).map(campaign => campaign.id);
+  const rank = row => order.indexOf(row.campaignId);
+  const [first] = plotCrops.filter(row => rank(row) >= 0).sort((a, b) => rank(a) - rank(b) || Number(a.position) - Number(b.position));
+  return first ? { campaignId: first.campaignId, cropId: first.cropId, variety: text(first.variety) } : null;
+}
+
+/** ot-lot-first S4: the ha a trabajar of a lot: its Superficie por campaña of the campaign when recorded, else its area. */
+export function campaignArea(areas, plot, campaignId) {
+  const row = campaignId ? areas.find(item => item.plotId === plot.id && item.campaignId === campaignId) : null;
+  return text(row ? row.areaHectares : plot.areaHectares);
 }
 
 export const laborLabel = labor => labor ? (labor.abbreviation ? `${labor.name} (${labor.abbreviation})` : labor.name) : 'Sin referencia';

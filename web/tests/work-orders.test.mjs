@@ -5,7 +5,9 @@ import { formFor, payloadFor } from '../app/backoffice/schema.mjs';
 import {
   clientFirms, cropLabel, displayDate, documentTitle, doseRange, emptyOrder, exceedsPlot, fieldNames, lineTotal, orderFromRecord, orderLabel,
   formatAmount, orderPayload, orderQuery, plotCropPrefill, plotGroups, productLabel, todayIso, workedTotal,
+  campaignArea, latestCampaignCrop, lotOptions, withLot, withoutLot,
 } from '../app/backoffice/work-orders.mjs';
+import { plotSearchIndex } from '../app/backoffice/plot-search.mjs';
 
 const generic = 'Revisa los datos e intenta de nuevo.';
 
@@ -223,4 +225,95 @@ test('print amounts use the Argentine decimal comma like the issued orders', () 
   assert.equal(formatAmount(1234.5), '1.234,5');
   assert.equal(formatAmount(11.4375), '11,4375');
   assert.equal(formatAmount(null), '');
+});
+
+// odd/tasks/ot-lot-first.md: the sheet starts from the lot.
+const lotRefs = {
+  clients: [{ id: 'c1', name: 'Estancia Norte' }, { id: 'c2', name: 'Agro Sur' }],
+  fields: [{ id: 'f1', clientId: 'c1', name: 'La Loma' }, { id: 'f2', clientId: 'c2', name: 'El Bajo' }],
+  plots: [
+    { id: 'p1', fieldId: 'f1', code: 'L1', name: 'Uno', areaHectares: 40 },
+    { id: 'p2', fieldId: 'f1', code: 'L2', name: 'Dos', areaHectares: 25.5, active: false },
+    { id: 'p3', fieldId: 'f2', code: 'B7', name: 'Siete', areaHectares: 1234.5 },
+    { id: 'p4', fieldId: 'missing', code: 'X', name: 'Huérfano', areaHectares: 1 },
+  ],
+};
+const lotIndex = plotSearchIndex(lotRefs);
+const entryOf = id => lotIndex.find(entry => entry.plot.id === id);
+
+test('ot-lot-first S1 the lot search offers every active lot with its field, client and area', () => {
+  assert.deepEqual(lotOptions(lotIndex), [
+    { value: 'p3', label: 'B7 · Siete', detail: 'El Bajo · Agro Sur · 1.234,5 ha' },
+    { value: 'p1', label: 'L1 · Uno', detail: 'La Loma · Estancia Norte · 40 ha' },
+  ]);
+});
+
+test('ot-lot-first S3 after the first lot only the lots of its client are offered, never the chosen ones', () => {
+  assert.deepEqual(lotOptions(lotIndex, { clientId: 'c1' }).map(option => option.value), ['p1']);
+  assert.deepEqual(lotOptions(lotIndex, { clientId: 'c1', chosen: ['p1'] }), []);
+  // An edited order keeps its inactive lot, marked "(de baja)".
+  assert.deepEqual(lotOptions(lotIndex, { clientId: 'c1', keep: ['p2'] }).map(option => option.label), ['L1 · Uno', 'L2 · Dos (de baja)']);
+});
+
+test('ot-lot-first S1 S3 the first lot sets the client and its only firm; later lots keep them', () => {
+  const firms = [{ id: 'm1', clientId: 'c1' }, { id: 'm2', clientId: 'c2' }, { id: 'm3', clientId: 'c2' }];
+  const first = withLot(emptyOrder('2026-12-25'), entryOf('p1'), { firms, worked: '40' });
+  assert.equal(first.clientId, 'c1');
+  assert.equal(first.firmId, 'm1');
+  assert.deepEqual(first.plots, [{ plotId: 'p1', worked: '40' }]);
+  // A client with several firms leaves the firm to the user.
+  assert.equal(withLot(emptyOrder('2026-12-25'), entryOf('p3'), { firms, worked: '1' }).firmId, '');
+  const again = withLot({ ...first, firmId: 'm1' }, entryOf('p2'), { firms, worked: '25.5' });
+  assert.deepEqual(again.plots.map(row => row.plotId), ['p1', 'p2']);
+  assert.equal(again.firmId, 'm1');
+  assert.equal(withLot(again, entryOf('p1'), { firms, worked: '9' }), again, 'a chosen lot is not added twice');
+  // In edit mode the client and firm come from the stored order and never change.
+  const edited = withLot({ ...emptyOrder('2026-12-25'), firmId: 'm2' }, entryOf('p3'), { firms, worked: '5', fixedClient: true });
+  assert.equal(edited.clientId, '');
+  assert.equal(edited.firmId, 'm2');
+});
+
+test('ot-lot-first S3 removing every lot frees the search, except in edit mode', () => {
+  const form = { ...emptyOrder('2026-12-25'), clientId: 'c1', firmId: 'm1', plots: [{ plotId: 'p1', worked: '40' }, { plotId: 'p2', worked: '1' }] };
+  const one = withoutLot(form, 'p2');
+  assert.deepEqual([one.clientId, one.firmId, one.plots.length], ['c1', 'm1', 1]);
+  const none = withoutLot(one, 'p1');
+  assert.deepEqual([none.clientId, none.firmId, none.plots], ['', '', []]);
+  const kept = withoutLot({ ...one, clientId: '' }, 'p1', { fixedClient: true });
+  assert.deepEqual([kept.firmId, kept.plots], ['m1', []]);
+});
+
+test('ot-lot-first S4 the latest campaign with a crop record gives the campaign, its first crop and its variety', () => {
+  const campaigns = [{ id: 'k23', name: '2023-24' }, { id: 'k25', name: '2025-26' }, { id: 'k24', name: '2024-25' }];
+  const rows = [
+    { plotId: 'p1', campaignId: 'k24', cropId: 'soja', position: 1, variety: 'DM 46' },
+    { plotId: 'p1', campaignId: 'k25', cropId: 'trigo', position: 2, variety: null },
+    { plotId: 'p1', campaignId: 'k25', cropId: 'maiz', position: 1, variety: 'DK 72' },
+    { plotId: 'p1', campaignId: 'gone', cropId: 'sorgo', position: 1, variety: '' },
+  ];
+  assert.deepEqual(latestCampaignCrop(rows, campaigns), { campaignId: 'k25', cropId: 'maiz', variety: 'DK 72' });
+  assert.deepEqual(latestCampaignCrop(rows.slice(1, 2), campaigns), { campaignId: 'k25', cropId: 'trigo', variety: '' });
+  assert.equal(latestCampaignCrop([], campaigns), null);
+  assert.equal(latestCampaignCrop(rows.slice(3), campaigns), null, 'a campaign the picker does not offer is skipped');
+});
+
+test('ot-lot-first S4 the ha a trabajar are the campaign area when recorded, else the plot area', () => {
+  const areas = [{ plotId: 'p1', campaignId: 'k25', areaHectares: 38.25 }, { plotId: 'p3', campaignId: 'k25', areaHectares: 1 }];
+  const plot = lotRefs.plots[0];
+  assert.equal(campaignArea(areas, plot, 'k25'), '38.25');
+  assert.equal(campaignArea(areas, plot, 'k24'), '40');
+  assert.equal(campaignArea(areas, plot, ''), '40');
+  assert.equal(campaignArea([], plot, 'k25'), '40');
+});
+
+test('ot-lot-first S4 a campaign name without a season year never counts as the latest one', () => {
+  const campaigns = [{ id: 'test', name: 'Testing Campaña 23/11' }, { id: 'k26', name: '2026-27' }, { id: 'k9', name: '2009/10' }];
+  const rows = [
+    { plotId: 'p1', campaignId: 'test', cropId: 'a', position: 1, variety: '' },
+    { plotId: 'p1', campaignId: 'k9', cropId: 'b', position: 1, variety: '' },
+    { plotId: 'p1', campaignId: 'k26', cropId: 'c', position: 1, variety: '' },
+  ];
+  assert.equal(latestCampaignCrop(rows, campaigns).campaignId, 'k26');
+  assert.equal(latestCampaignCrop(rows.slice(0, 2), campaigns).campaignId, 'k9');
+  assert.equal(latestCampaignCrop(rows.slice(0, 1), campaigns).campaignId, 'test');
 });

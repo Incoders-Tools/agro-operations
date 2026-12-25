@@ -3,7 +3,7 @@ screen: ordenes-de-trabajo
 title: Órdenes de trabajo
 summary: Alta, búsqueda, edición, cierre e impresión de las órdenes de trabajo (OT), numeradas por firma comercial.
 video:
-reviewed: 2026-12-17
+reviewed: 2026-12-25
 related: [impresion-ot, clientes, lotes, labores, etapas, contratistas, insumos, personal, campanas, cultivos]
 ---
 
@@ -23,17 +23,18 @@ los lotes de la OT.
 
 | Campo | Significado y reglas |
 | --- | --- |
-| Cliente | Solo en el alta. Filtra las firmas y los lotes que se pueden elegir. |
-| Firma comercial | Nombre con el que se emite la OT. Si el cliente tiene una sola firma, queda elegida. No cambia al editar. |
+| Lote | El primer campo de la hoja. Buscas el lote por código, nombre, campo o cliente, y al elegirlo se cargan sus datos (ver "Cómo se hace"). Cada lote elegido se suma a la lista de **Lotes** y la búsqueda queda libre para el siguiente. |
+| Cliente | Sale del primer lote y no se edita. Desde ese lote, la búsqueda ofrece solo los lotes de ese cliente. Si quitas todos los lotes de una OT nueva, la búsqueda vuelve a ofrecer los lotes de todos los clientes. |
+| Firma comercial | Nombre con el que se emite la OT. Si el cliente del lote tiene una sola firma, queda elegida; si tiene varias, eliges una. No cambia al editar. |
 | Nº | Lo asigna el sistema al emitir: el próximo número de la firma. No se elige ni se cambia. |
 | Fecha | Obligatoria. Por defecto, la fecha del día. |
 | Labor | Obligatoria y única. La lista se agrupa por categoría (Aplicación, Labranza y preparación, etc.). |
 | Etapa | Opcional. Momento del ciclo del cultivo (por ejemplo Presiembra). |
 | Contratista | Obligatorio y único. |
-| Campos y lotes | Al menos un lote. Puedes marcar lotes de varios campos del mismo cliente. |
-| ha a trabajar | Por lote, obligatoria. Empieza con la superficie del lote; puede ser menor o mayor. |
-| Campaña | Opcional. |
-| Cultivo, Variedad o híbrido | Opcionales. Se completan solos en un caso (ver "Cómo se hace"). |
+| Lotes | Al menos un lote. Puedes sumar lotes de varios campos del mismo cliente; se agrupan por campo. **Quitar** saca un lote de la OT. |
+| ha a trabajar | Por lote, obligatoria. Empieza con la superficie del lote en la campaña (Superficie por campaña) o, si no está cargada, con la superficie del lote. Puede ser menor o mayor. |
+| Campaña | Opcional. El primer lote trae su campaña más reciente con cultivo cargado; puedes cambiarla. |
+| Cultivo, Variedad o híbrido | Opcionales. Se completan solos con el cultivo del lote en esa campaña; puedes cambiarlos. |
 | Insumos | Cero o más líneas: insumo y dosis por ha. La unidad viene del insumo; los litros se muestran como `L`. Una línea sin insumo ni dosis no se guarda; una con dosis necesita su insumo. |
 | Total de un insumo | Dosis por ha × total de ha a trabajar de la OT, con hasta 4 decimales. |
 | Observaciones | Opcional, hasta 2000 caracteres. |
@@ -63,13 +64,19 @@ acepta se reemplazan por `-`.
 **Emitir una OT**
 
 1. Pulsa **Nueva orden**.
-2. Elige el **Cliente**: escribe para filtrar, muévete con las flechas y confirma con Enter.
-3. Revisa la **Firma comercial**. La ayuda debajo indica con qué número se emitirá.
-4. Completa **Fecha**, **Labor**, **Etapa** (si corresponde) y **Contratista**.
-5. En **Campos y lotes**, marca los lotes. Usa "Filtrar campos y lotes" para buscar por campo, lote o código. Ajusta
-   las **ha a trabajar** de cada lote si no es la superficie completa.
-6. Si eliges una **Campaña** y marcaste un solo lote, el cultivo y la variedad se completan con el primer cultivo de
-   ese lote en esa campaña. Puedes cambiarlos.
+2. En **Lote**, escribe el código o el nombre del lote, de su campo o de su cliente. Muévete con las flechas y confirma
+   con Enter. Al elegir el lote se cargan:
+   - el **Cliente** y su **Firma comercial**, si el cliente tiene una sola;
+   - el campo del lote, como título del grupo en **Lotes**;
+   - la **Campaña** más reciente del lote que tenga cultivo cargado, con su **Cultivo** y su **Variedad o híbrido**;
+   - las **ha a trabajar**: la superficie del lote en esa campaña o, si no está cargada, la superficie del lote.
+3. Para sumar otro lote del mismo cliente, vuelve a buscar en **Lote**. Usa **Quitar** para sacar un lote.
+4. Revisa la **Firma comercial**; si el cliente tiene varias, elige una. La ayuda debajo indica con qué número se
+   emitirá.
+5. Completa **Fecha**, **Labor**, **Etapa** (si corresponde) y **Contratista**.
+6. Cambia lo que haga falta de los datos cargados: las **ha a trabajar** de cada lote si no es la superficie completa,
+   y la **Campaña**, el **Cultivo** o la **Variedad**. Si cambias la campaña y la OT tiene un solo lote, el cultivo y
+   la variedad pasan a los de ese lote en la nueva campaña.
 7. En **Insumos**, elige el insumo de cada línea; el cursor pasa a **Dosis por ha**. Usa **Agregar insumo** para otra
    línea y **Quitar** para borrarla. Una línea sin insumo ni dosis no se guarda.
 8. Completa **Observaciones** y elige el **Ingeniero responsable**. Si no hay ingenieros activos, el formulario lo
@@ -82,8 +89,8 @@ acepta se reemplazan por `-`.
    opción de una lista, al elegir una fecha en el calendario y al pulsar Enter en un campo de texto o número.
 2. Mientras escribes, el cursor no se mueve: la variedad, una dosis o las ha se escriben enteras y Enter las da por
    completas.
-3. Si todavía no marcaste lotes, el siguiente paso es **Filtrar campos y lotes**; Enter en ese filtro lleva al primer
-   lote de la lista. Los lotes se marcan con la barra espaciadora y Tab pasa de uno a otro.
+3. La hoja empieza en **Lote**. Al elegir un lote, el cursor pasa a la **Firma comercial** si falta elegirla, y si no,
+   al siguiente campo vacío.
 4. Al elegir el insumo de una línea, el cursor va a su **Dosis por ha**.
 5. Cuando no queda nada vacío, el cursor va a **Emitir orden** (o **Guardar cambios**). Enter ya no emite la orden
    desde un campo: para emitirla pulsa el botón o Ctrl+Enter.
@@ -157,7 +164,7 @@ resume cuántos hay que revisar y el cursor va al primero. El mensaje se borra a
 | ha a trabajar vacías, en cero o negativas | Indica las ha a trabajar. / Las ha a trabajar deben ser mayores que 0. |
 | Dosis en cero o negativa | La dosis debe ser mayor que 0. |
 | Dosis o ha a trabajar con más de 4 decimales | La dosis admite hasta 4 decimales. / Las ha a trabajar admiten hasta 4 decimales. |
-| Ningún lote marcado | Selecciona al menos un lote. |
+| Ningún lote elegido | Selecciona al menos un lote. |
 | Fecha vacía | Indica la fecha de la orden. |
 | ha a trabajar en cero, negativas o con más de 4 decimales | Las ha a trabajar deben ser mayores que cero y tener hasta 4 decimales. |
 | Dosis en cero, negativa o con más de 4 decimales | La dosis debe ser mayor que cero y tener hasta 4 decimales. |
@@ -189,10 +196,14 @@ tanto:
 - Q9: teléfonos de contacto del pie del PDF.
 - Q10: advertencias por evento genético del cultivo.
 - Q11: relación entre la OT y la receta agronómica digital.
-- Q12: qué superficie proponer cuando la de la campaña y la del lote difieren.
+- Q12: qué superficie proponer cuando la de la campaña y la del lote difieren. Hoy se propone la de la campaña del
+  lote, y puedes cambiarla.
 
 ## Notas técnicas
 
+- La búsqueda de **Lote** carga una vez `GET /plots` (todos los lotes) y `GET /plot-campaign-areas`, y filtra en el
+  navegador con los clientes y campos ya cargados. Al elegir el primer lote lee `GET /plot-crops?plotId=<id>`. La OT
+  sigue enviando solo la firma y los lotes: el cliente y el campo salen de ellos.
 - El selector de responsable carga `GET /staff?role=ingeniero&active=true`; el detalle lee `GET /staff/{id}` para
   mostrar título y matrícula aunque la persona ya no esté activa. La OT envía `responsibleStaffId`.
 - El listado pide páginas: `GET /work-orders?limit=100&offset=<n>` con los filtros; la respuesta es la página (de la más

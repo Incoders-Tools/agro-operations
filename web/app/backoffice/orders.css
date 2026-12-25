@@ -32,7 +32,7 @@
 .bo-wo-sheet .bo-group legend{font-size:13px}
 .bo-wo-sheet .bo-total{font-size:13px}
 
-/* Header band: auto-filled cells, a 12-column grid from 1200 px (Cliente 3 · Firma 3 · Fecha 2 · Labor 4, then six of 2). */
+/* Header band: auto-filled cells, a 12-column grid from 1200 px (Lote 3 · Firma 3 · Fecha 2 · Labor 4, then six of 2). */
 .bo-wo-head{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 12px;align-items:start}
 .bo-wo-cell{min-width:0}
 .bo-wo-span-6{grid-column:1/-1}
@@ -133,6 +133,9 @@
 .bo-wo-sheet .bo-wo-plot-pick{max-height:none}
 .bo-wo-sheet .bo-plot{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
 .bo-wo-worked{display:flex;align-items:center;gap:6px}
+/* ot-lot-first S1: a chosen lot reads "code · name  area", wrapping when long; its ha and Quitar at the right. */
+.bo-wo-plot-name{margin:0;min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:16px}
+.bo-wo-plot-name small{font-size:11px;color:var(--brand-muted)}
 .bo-wo-worked .bo-field>label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .bo-app .bo-wo-sheet .bo-wo-worked .bo-field>input{width:92px;height:28px;min-height:28px;padding:2px 6px;text-align:right}
 .bo-wo-worked .bo-warning-inline{font-size:11px;max-width:140px}

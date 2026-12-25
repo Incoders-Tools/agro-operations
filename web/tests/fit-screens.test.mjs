@@ -50,7 +50,7 @@ test('S2 every placeholder is short enough to show whole in its control (25 char
 
 test('S2 the OT sheet uses the short placeholders', () => {
   const source = readFileSync(path.join(backofficeDir, 'orders.jsx'), 'utf8');
-  for (const text of ['Nombre o CUIT', 'Elige el cliente', 'Nombre o abreviatura', 'Contratista', 'Ingeniero', 'Nombre o principio activo']) {
+  for (const text of ['Lote, campo o cliente', 'Elige el lote', 'Nombre o abreviatura', 'Contratista', 'Ingeniero', 'Nombre o principio activo']) {
     assert.ok(source.includes(`'${text}'`) || source.includes(`"${text}"`), text);
   }
 });
